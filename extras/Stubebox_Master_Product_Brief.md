@@ -35,7 +35,7 @@ Signature for stricter portals).
 | **Built for scale** | Tested at ~50k channels / ~168k films |
 | **Open source** | GPLv3, original code, built with the help of AI |
 
-A companion **[Stubebox Mobile](https://github.com/DEINNAME/Stubebox_Mobile)** app for phones and tablets
+A companion **[Stubebox Mobile](https://github.com/sir-crackalot/Stubebox_Mobile)** app for phones and tablets
 shares the same engine through a common core library.
 
 ---
@@ -576,9 +576,9 @@ the playlist reports; the provider's refusal still stops a stream with its sente
 
 | Repo | Holds |
 |---|---|
-| **[Stubebox_Core](https://github.com/DEINNAME/Stubebox_Core)** | Database, sync, parsers, EPG, backup, profiles, downloads, recording, settings storage, both playback engines, **and every translated string** |
-| **[Stubebox](https://github.com/DEINNAME/Stubebox)** | This app — Compose-for-TV interface, navigation, player HUD |
-| **[Stubebox_Mobile](https://github.com/DEINNAME/Stubebox_Mobile)** | The phone and tablet interface |
+| **[Stubebox_Core](https://github.com/sir-crackalot/Stubebox_Core)** | Database, sync, parsers, EPG, backup, profiles, downloads, recording, settings storage, both playback engines, **and every translated string** |
+| **[Stubebox](https://github.com/sir-crackalot/Stubebox)** | This app — Compose-for-TV interface, navigation, player HUD |
+| **[Stubebox_Mobile](https://github.com/sir-crackalot/Stubebox_Mobile)** | The phone and tablet interface |
 
 Core is published as `de.stubebox.tv:core` and `de.stubebox.tv:player-core`; both apps always consume the
 same version.

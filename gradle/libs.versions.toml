@@ -75,7 +75,7 @@ orgJson = "20260814"
 junitExt = "1.3.0"
 espressoCore = "3.7.0"
 
-# --- Stubebox core library (https://github.com/DEINNAME/Stubebox_Core) ---
+# --- Stubebox core library (https://github.com/sir-crackalot/Stubebox_Core) ---
 # Both artifacts always ship on the same version; never split them. Bumping this is how the TV app
 # takes a core change. For local work, stubebox.corePath in ~/.gradle/gradle.properties substitutes
 # core's source for these artifacts, and this number is then ignored.

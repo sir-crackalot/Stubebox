@@ -18,7 +18,7 @@ permissions:
   contents: write   # required so tag builds can create a Release
 
 # Core (de.stubebox.tv:core, :player-core) and the mpv engine (de.stubebox.tv:libmpv) resolve from Stubebox's
-# public Maven repository, https://deinname.github.io/Stubebox_Core/maven — no token, so fork pull requests
+# public Maven repository, https://sir-crackalot.github.io/Stubebox_Core/maven — no token, so fork pull requests
 # build exactly like the maintainer's. There is no stubebox.corePath here: CI deliberately builds against
 # the PINNED artifact, which is what a release actually ships. Local builds use the composite.
 
@@ -64,7 +64,7 @@ jobs:
 
           # Core publishes the release only AFTER its tests pass and both artifacts are pushed, so a
           # release existing is proof the version is real and installable.
-          LATEST=$(gh api repos/DEINNAME/Stubebox_Core/releases/latest --jq .tag_name)
+          LATEST=$(gh api repos/sir-crackalot/Stubebox_Core/releases/latest --jq .tag_name)
           LATEST="${LATEST#core-}"
           if [ "$PIN" != "$LATEST" ]; then
             echo "::error::Pinned $PIN but core's newest release is $LATEST."
@@ -75,7 +75,7 @@ jobs:
           # reads it at configure time to build localeFilters, and core's own copy never reaches
           # here. A stale copy silently strips a language out of the APK with a green build.
           curl -fsSL -o /tmp/locales.core.json \
-            "https://raw.githubusercontent.com/DEINNAME/Stubebox_Core/core-$PIN/tools/i18n/locales.json"
+            "https://raw.githubusercontent.com/sir-crackalot/Stubebox_Core/core-$PIN/tools/i18n/locales.json"
           if ! diff -u /tmp/locales.core.json tools/i18n/locales.json; then
             echo "::error::tools/i18n/locales.json differs from core's copy at core-$PIN."
             exit 1

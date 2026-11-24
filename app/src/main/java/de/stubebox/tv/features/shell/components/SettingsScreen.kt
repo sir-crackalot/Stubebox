@@ -1956,7 +1956,7 @@ private fun CatchupSourceValueHost(settingsVm: SettingsViewModel, src: de.stubeb
 }
 
 /** The repository line More › About shows. */
-internal const val GITHUB_REPO = "github.com/DEINNAME/Stubebox"
+internal const val GITHUB_REPO = "github.com/sir-crackalot/Stubebox"
 internal const val TELEGRAM_LINK = "t.me/stubebox"
 
 /**

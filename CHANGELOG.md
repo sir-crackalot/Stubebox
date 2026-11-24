@@ -155,7 +155,7 @@
 - **📡 A guide download cut off midway no longer deletes the rest of the guide**
 - **📺 Live comes back by itself at the live edge when the TV is switched off and on (#343)**
 - **⏯️ Play after a pause of over a minute on a live channel goes to the live edge**
-- **🔗 Panels that serve some channels as HLS behind a .ts address open faster and no longer fail after an offline channel** (community PRs DEINNAME/Stubebox_Core#76 and #77 by @SirKitboard)
+- **🔗 Panels that serve some channels as HLS behind a .ts address open faster and no longer fail after an offline channel** (community PRs sir-crackalot/Stubebox_Core#76 and #77 by @SirKitboard)
 - **🏁 Sports: Formula 1 no longer lists Formula E channels, nor the Premier League the Indian Premier League's**
 - **📺 Sports: a broadcaster's unrelated channels are no longer "likely"**
 - **📥 Adding an Xtream playlist no longer fails with "Expected a string but was BOOLEAN" (#349)**
@@ -246,7 +246,7 @@
 - **📡 Pause and rewind live TV: a channel comes back by itself after a network outage**
 - **⚡ A single CH+/CH− press opens the channel without the half-second wait** (community PR #255 by @sarmadsoomro)
 - **🗓️ Auto-match EPG finishes in seconds on large playlists** (community PR #252 by @camchis)
-- **🎬 A longer Film buffer really holds more of a high-bitrate film** (community PR DEINNAME/Stubebox_Core#31 by @sarmadsoomro)
+- **🎬 A longer Film buffer really holds more of a high-bitrate film** (community PR sir-crackalot/Stubebox_Core#31 by @sarmadsoomro)
 - **⚡ Opening a channel from its preview goes straight to full screen, no black gap** (community PR #242 by @tvdev-android)
 - **😴 The screensaver no longer starts when a film stops to buffer**
 - **Customize no longer keeps a removed item's actions on screen**

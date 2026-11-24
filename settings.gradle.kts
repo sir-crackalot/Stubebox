@@ -30,11 +30,11 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         // Stubebox's own Maven repository — public, no login: de.stubebox.tv:core and :player-core
-        // (built from https://github.com/DEINNAME/Stubebox_Core) and de.stubebox.tv:libmpv, the mpv engine
-        // (https://github.com/DEINNAME/Stubebox_libmpv). Served from Stubebox_Core's gh-pages branch.
+        // (built from https://github.com/sir-crackalot/Stubebox_Core) and de.stubebox.tv:libmpv, the mpv engine
+        // (https://github.com/sir-crackalot/Stubebox_libmpv). Served from Stubebox_Core's gh-pages branch.
         maven {
             name = "Stubebox"
-            url = uri("https://deinname.github.io/Stubebox_Core/maven")
+            url = uri("https://sir-crackalot.github.io/Stubebox_Core/maven")
             content { includeGroup("de.stubebox.tv") }
         }
     }

@@ -2,7 +2,7 @@
 
 ## Before you open this PR (required)
 <!-- These are mandatory — PRs that duplicate an existing in-app feature are closed. -->
-- [ ] I read the **[User Guide](https://github.com/DEINNAME/Stubebox/blob/main/extras/USER_GUIDE.md)** and checked the app's **Settings** and existing **functions** — this change isn't already possible in the app.
+- [ ] I read the **[User Guide](https://github.com/sir-crackalot/Stubebox/blob/main/extras/USER_GUIDE.md)** and checked the app's **Settings** and existing **functions** — this change isn't already possible in the app.
 - [ ] I searched existing issues/PRs and this isn't a duplicate.
 
 ## What does this PR do?

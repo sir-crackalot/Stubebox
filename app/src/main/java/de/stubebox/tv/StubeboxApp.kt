@@ -113,7 +113,7 @@ class StubeboxApp : Application(), SingletonImageLoader.Factory, androidx.work.C
         // this value, so the line changes nothing today — it is here so the television names its own
         // repository instead of relying on core to guess it, the same as the phone app does. A
         // default that happens to be right for one app is a trap for every other one.
-        de.stubebox.tv.core.CoreBuildInfo.releaseRepo = "DEINNAME/Stubebox"
+        de.stubebox.tv.core.CoreBuildInfo.releaseRepo = "sir-crackalot/Stubebox"
         // Fixed for this process before any player exists: the setting applies only after a restart.
         de.stubebox.tv.core.player.FfmpegAudioSetting.load(this)
         // First thing after the context exists: a crash from here on leaves a trace on disk that the

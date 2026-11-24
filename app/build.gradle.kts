@@ -4,7 +4,7 @@ import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
 // Packaged locale qualifiers are read from tools/i18n/locales.json entries where packaged = true.
-// That catalogue is owned by the core repo (DEINNAME/Stubebox_Core), which holds the strings; the copy
+// That catalogue is owned by the core repo (sir-crackalot/Stubebox_Core), which holds the strings; the copy
 // here exists only because Gradle needs the list before any dependency is resolved. Change it there
 // first, then copy it across, or the app will package a locale set core does not translate.
 // The build consumes the ``resourceQualifier`` field specifically (NOT languageTag, NOT weblateCode): a
@@ -351,7 +351,7 @@ tasks.named("preBuild") { dependsOn(verifyI18nLiterals) }
 
 dependencies {
     // The shared data/settings/sync module. It lives in its own repository now — see
-    // https://github.com/DEINNAME/Stubebox_Core. Set stubebox.corePath in ~/.gradle/gradle.properties to
+    // https://github.com/sir-crackalot/Stubebox_Core. Set stubebox.corePath in ~/.gradle/gradle.properties to
     // build against its source instead of this pinned version.
     implementation(libs.stubebox.core)
 

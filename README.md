@@ -1,7 +1,7 @@
 > **Stubebox - Fork von OwnTV by ahXN00 (GPLv3).**
 > Rebranding: App-ID de.stubebox.tv, Backup *.stubebox (liest auch alte *.own), Deep-Link stubebox://, Name Stubebox.
 > Eigenstaendige App - installiert parallel zu OwnTV, keine Datenuebernahme ausser via Backup-Restore.
-> Eigenes GitHub einrichten: DEINNAME/deinname durch deinen Namen ersetzen (siehe REBRANDING-CHECKLISTE.md), Core 1.0.0 publizieren, dann APK bauen.
+> Eigenes GitHub einrichten: sir-crackalot/sir-crackalot durch deinen Namen ersetzen (siehe REBRANDING-CHECKLISTE.md), Core 1.0.0 publizieren, dann APK bauen.
 
 <p align="center">
   <picture>
@@ -28,8 +28,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/DEINNAME/Stubebox/actions/workflows/android.yml">
-    <img alt="Android CI" src="https://github.com/DEINNAME/Stubebox/actions/workflows/android.yml/badge.svg">
+  <a href="https://github.com/sir-crackalot/Stubebox/actions/workflows/android.yml">
+    <img alt="Android CI" src="https://github.com/sir-crackalot/Stubebox/actions/workflows/android.yml/badge.svg">
   </a>
 </p>
 
@@ -165,7 +165,7 @@ More in **[extras/screenshots/](extras/screenshots/)**.
 
 This repository is the **Android TV app**. Everything underneath it — database, sync, parsers, EPG,
 backup, settings storage, the playback engines and every translated string — is a separate core
-library, shared with the [**Stubebox Mobile**](https://github.com/DEINNAME/Stubebox_Mobile) app for phones
+library, shared with the [**Stubebox Mobile**](https://github.com/sir-crackalot/Stubebox_Mobile) app for phones
 and tablets.
 
 ```
@@ -185,9 +185,9 @@ Stubebox_Mobile/  (separate repo, the phone and tablet app on the same core)
 
 **Related repositories**
 
-- 📱 **[Stubebox Mobile](https://github.com/DEINNAME/Stubebox_Mobile)** — the phone and tablet app, built on
+- 📱 **[Stubebox Mobile](https://github.com/sir-crackalot/Stubebox_Mobile)** — the phone and tablet app, built on
   the same core.
-- 🧩 **[Stubebox Core](https://github.com/DEINNAME/Stubebox_Core)** — the shared engine both apps run on.
+- 🧩 **[Stubebox Core](https://github.com/sir-crackalot/Stubebox_Core)** — the shared engine both apps run on.
 
 ## 📚 Docs (`extras/`)
 
@@ -197,11 +197,11 @@ Stubebox_Mobile/  (separate repo, the phone and tablet app on the same core)
 
 ## 📥 Installing (Fire TV / Android TV)
 
-Grab the signed APK from the [**latest release**](https://github.com/DEINNAME/Stubebox/releases/latest).
+Grab the signed APK from the [**latest release**](https://github.com/sir-crackalot/Stubebox/releases/latest).
 This link always points at the newest build:
 
 ```
-https://github.com/DEINNAME/Stubebox/releases/latest/download/Stubebox.apk
+https://github.com/sir-crackalot/Stubebox/releases/latest/download/Stubebox.apk
 ```
 
 - **Fire TV** — install **Downloader** (by AFTVnews), then enter code **`4308278`**. Enable *Apps from
@@ -218,10 +218,10 @@ https://github.com/DEINNAME/Stubebox/releases/latest/download/Stubebox.apk
 > Only if you want to build from source — otherwise just
 > **[install the APK](#-installing-fire-tv--android-tv)**.
 
-Half the app lives in the separate [Stubebox_Core](https://github.com/DEINNAME/Stubebox_Core) repository;
+Half the app lives in the separate [Stubebox_Core](https://github.com/sir-crackalot/Stubebox_Core) repository;
 Gradle downloads it from Stubebox's public Maven repository by itself — **no account or token needed**.
 
-1. **Get the code** — `git clone https://github.com/DEINNAME/Stubebox.git` (or download the ZIP).
+1. **Get the code** — `git clone https://github.com/sir-crackalot/Stubebox.git` (or download the ZIP).
 2. **Open it** in [Android Studio](https://developer.android.com/studio) and let Gradle sync.
 3. **Pick the build variant** — `standard` for real devices and arm emulators, `x86_64` for x86_64
    emulators. This matters: the native player only loads on a matching ABI.
@@ -240,7 +240,7 @@ project's player-only, bring-your-own-source positioning and match the existing 
 <!-- i18n-contribution:start -->
 ## Help translate Stubebox
 
-If your language is already available, contribute interface translations across Stubebox's six Android resource components on [Hosted Weblate](https://hosted.weblate.org/projects/stubebox/). If it is not listed, [open a language request ticket](https://github.com/DEINNAME/Stubebox/issues/new?template=feature_request.yml&title=%5BLanguage%5D%20Add%20) first. A maintainer will review the request, register the locale, and prepare its base translation files on Hosted Weblate. Once the language appears on Hosted Weblate, you can start translating it there. The strings themselves live in [Stubebox's core library repository](https://github.com/DEINNAME/Stubebox_Core), together with the language contributor guide covering identifiers, validation, and promotion policy.
+If your language is already available, contribute interface translations across Stubebox's six Android resource components on [Hosted Weblate](https://hosted.weblate.org/projects/stubebox/). If it is not listed, [open a language request ticket](https://github.com/sir-crackalot/Stubebox/issues/new?template=feature_request.yml&title=%5BLanguage%5D%20Add%20) first. A maintainer will review the request, register the locale, and prepare its base translation files on Hosted Weblate. Once the language appears on Hosted Weblate, you can start translating it there. The strings themselves live in [Stubebox's core library repository](https://github.com/sir-crackalot/Stubebox_Core), together with the language contributor guide covering identifiers, validation, and promotion policy.
 <!-- i18n-contribution:end -->
 
 ## 🙏 Credits
@@ -265,7 +265,7 @@ in with your own OpenSubtitles account and are subject to their terms and downlo
 ### 🎨 Brand
 
 The lowercase **stubebox** wordmark was designed for Stubebox by [@m3th0d93](https://github.com/m3th0d93)
-in [issue #227](https://github.com/DEINNAME/Stubebox/issues/227).
+in [issue #227](https://github.com/sir-crackalot/Stubebox/issues/227).
 
 ### ▶️ Playback engines
 
