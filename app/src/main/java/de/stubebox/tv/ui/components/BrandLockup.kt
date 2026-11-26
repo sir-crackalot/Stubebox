@@ -34,6 +34,7 @@ import de.stubebox.tv.core.brand.AppIconSwitcher
 import de.stubebox.tv.core.brand.PixelMark as CorePixelMark
 import de.stubebox.tv.core.settings.SettingsRepository
 import de.stubebox.tv.ui.theme.stageAccent
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * The icon colour the launcher shows right now. The in-app logo follows it, not the saved choice, so
@@ -120,12 +121,14 @@ fun Wordmark(width: Dp, modifier: Modifier = Modifier, tv: Color = stageAccent.a
         BasicText(
             "Stube",
             style = TextStyle(fontSize = fs, fontWeight = FontWeight.ExtraBold, letterSpacing = ls, color = own),
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         BasicText(
             "box",
             style = TextStyle(fontSize = fs, fontWeight = FontWeight.ExtraBold, letterSpacing = ls, color = tv),
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

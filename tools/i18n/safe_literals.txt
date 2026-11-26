@@ -24,8 +24,8 @@
 1	log	app/src/main/java/de/stubebox/tv/BlurredBackdropLoader.kt	blur: crop/scale/blur threw ${t.javaClass.simpleName}: ${t.message}
 1	log	app/src/main/java/de/stubebox/tv/BlurredBackdropLoader.kt	blur: decodeFile returned null for $path
 1	log	app/src/main/java/de/stubebox/tv/BlurredBackdropLoader.kt	blur: produceState failed: ${it.javaClass.simpleName}: ${it.message}
-1	log	app/src/main/java/de/stubebox/tv/MainActivity.kt	StubeboxHome
 1	compiler	app/src/main/java/de/stubebox/tv/MainActivity.kt	RememberReturnType
+1	log	app/src/main/java/de/stubebox/tv/MainActivity.kt	StubeboxHome
 1	log	app/src/main/java/de/stubebox/tv/MainActivity.kt	database probe failed: $error
 1	performance	app/src/main/java/de/stubebox/tv/MainActivity.kt	db-probed
 1	performance	app/src/main/java/de/stubebox/tv/MainActivity.kt	destination-ready
@@ -36,9 +36,9 @@
 1	performance	app/src/main/java/de/stubebox/tv/MainActivity.kt	profile-id-loaded
 1	performance	app/src/main/java/de/stubebox/tv/MainActivity.kt	profiles-loaded
 1	compiler	app/src/main/java/de/stubebox/tv/StubeboxApp.kt	DEPRECATION
-1	technical	app/src/main/java/de/stubebox/tv/StubeboxApp.kt	sir-crackalot/Stubebox
 1	file-path	app/src/main/java/de/stubebox/tv/StubeboxApp.kt	image_cache
 1	performance	app/src/main/java/de/stubebox/tv/StubeboxApp.kt	koin-started
+1	technical	app/src/main/java/de/stubebox/tv/StubeboxApp.kt	sir-crackalot/Stubebox
 3	empty	app/src/main/java/de/stubebox/tv/core/i18n/LocalizedContent.kt	\0
 1	empty	app/src/main/java/de/stubebox/tv/features/autostart/AutoStart.kt	\0
 1	file-path	app/src/main/java/de/stubebox/tv/features/autostart/AutoStart.kt	/proc/self/cmdline
@@ -289,9 +289,9 @@
 1	technical	app/src/main/java/de/stubebox/tv/features/series/SeriesViewModel.kt	${StorageAccess.sanitize(ep.name.ifBlank { "episode-${ep.episodeNumber}" })}.$ext
 1	technical	app/src/main/java/de/stubebox/tv/features/series/SeriesViewModel.kt	${StorageAccess.sanitize(episode.name.ifBlank { "episode-${episode.episodeNumber}" })}.$ext
 3	technical	app/src/main/java/de/stubebox/tv/features/series/SeriesViewModel.kt	EPISODE
-1	log	app/src/main/java/de/stubebox/tv/features/series/SeriesViewModel.kt	StubeboxHome
 1	technical	app/src/main/java/de/stubebox/tv/features/series/SeriesViewModel.kt	SERIES
 1	technical	app/src/main/java/de/stubebox/tv/features/series/SeriesViewModel.kt	Series
+1	log	app/src/main/java/de/stubebox/tv/features/series/SeriesViewModel.kt	StubeboxHome
 1	technical	app/src/main/java/de/stubebox/tv/features/series/SeriesViewModel.kt	episode-${ep.episodeNumber}
 1	technical	app/src/main/java/de/stubebox/tv/features/series/SeriesViewModel.kt	episode-${episode.episodeNumber}
 2	log	app/src/main/java/de/stubebox/tv/features/series/SeriesViewModel.kt	external play episode history record failed episodeId=${episode.id} profile=$pid
@@ -566,9 +566,9 @@
 1	technical	app/src/main/java/de/stubebox/tv/features/settings/SettingsViewModel.kt	FIT
 1	log	app/src/main/java/de/stubebox/tv/features/settings/SettingsViewModel.kt	Metadata cache wipe after language change failed: ${it.message}
 1	protocol	app/src/main/java/de/stubebox/tv/features/settings/SettingsViewModel.kt	Network is unreachable
-1	log	app/src/main/java/de/stubebox/tv/features/settings/SettingsViewModel.kt	StubeboxHome
 2	technical	app/src/main/java/de/stubebox/tv/features/settings/SettingsViewModel.kt	Proxy-Authorization
 1	log	app/src/main/java/de/stubebox/tv/features/settings/SettingsViewModel.kt	SettingsViewModel
+1	log	app/src/main/java/de/stubebox/tv/features/settings/SettingsViewModel.kt	StubeboxHome
 1	log	app/src/main/java/de/stubebox/tv/features/settings/SettingsViewModel.kt	delete sourceId=${source.id}
 1	url	app/src/main/java/de/stubebox/tv/features/settings/SettingsViewModel.kt	https://www.gstatic.com/generate_204
 1	technical	app/src/main/java/de/stubebox/tv/features/settings/SettingsViewModel.kt	manual_clean_resync
@@ -660,6 +660,11 @@
 14	empty	app/src/main/java/de/stubebox/tv/features/setup/SetupViewModel.kt	\0
 5	empty	app/src/main/java/de/stubebox/tv/features/setup/SetupWizard.kt	\0
 2	technical	app/src/main/java/de/stubebox/tv/features/setup/SetupWizard.kt	+
+8	technical	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	\0
+1	log	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	StubeboxHome
+1	log	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	activeProfileChanged profile=$pid androidTvHomeEnabled=${settings.androidTvHomeEnabled.first()}
+1	technical	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	manual_resync
+1	log	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	resync enqueue sourceId=${source.id} from=playlist_menu
 3	technical	app/src/main/java/de/stubebox/tv/features/shell/StubeboxShell.kt	\0
 1	protocol	app/src/main/java/de/stubebox/tv/features/shell/StubeboxShell.kt	ass
 1	performance	app/src/main/java/de/stubebox/tv/features/shell/StubeboxShell.kt	epg-preload
@@ -670,11 +675,6 @@
 1	protocol	app/src/main/java/de/stubebox/tv/features/shell/StubeboxShell.kt	vtt
 1	protocol	app/src/main/java/de/stubebox/tv/features/shell/StubeboxShell.kt	webvtt
 1	technical	app/src/main/java/de/stubebox/tv/features/shell/StubeboxShell.kt	·
-8	technical	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	\0
-1	log	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	StubeboxHome
-1	log	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	activeProfileChanged profile=$pid androidTvHomeEnabled=${settings.androidTvHomeEnabled.first()}
-1	technical	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	manual_resync
-1	log	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	resync enqueue sourceId=${source.id} from=playlist_menu
 1	technical	app/src/main/java/de/stubebox/tv/features/shell/components/AutoStartSettingsRows.kt	auto_start_boot
 1	technical	app/src/main/java/de/stubebox/tv/features/shell/components/AutoStartSettingsRows.kt	auto_start_wake
 1	technical	app/src/main/java/de/stubebox/tv/features/shell/components/AvatarPickerDialog.kt	\0
@@ -1026,6 +1026,8 @@
 1	file-path	app/src/main/java/de/stubebox/tv/ui/components/BackgroundImageChooserDialog.kt	png
 1	log	app/src/main/java/de/stubebox/tv/ui/components/BackgroundPicture.kt	BgImage
 1	log	app/src/main/java/de/stubebox/tv/ui/components/BackgroundPicture.kt	background image load failed: ${it.result.throwable.message}
+1	technical	app/src/main/java/de/stubebox/tv/ui/components/BrandLockup.kt	Stube
+1	technical	app/src/main/java/de/stubebox/tv/ui/components/BrandLockup.kt	box
 1	protocol	app/src/main/java/de/stubebox/tv/ui/components/GenreColor.kt	+18
 1	protocol	app/src/main/java/de/stubebox/tv/ui/components/GenreColor.kt	18+
 1	protocol	app/src/main/java/de/stubebox/tv/ui/components/GenreColor.kt	Action
@@ -1449,10 +1451,10 @@
 1	protocol	app/src/main/java/de/stubebox/tv/ui/components/GenreColor.kt	کارتون
 1	protocol	app/src/main/java/de/stubebox/tv/ui/components/GenreColor.kt	کودک
 1	empty	app/src/main/java/de/stubebox/tv/ui/components/NumberInputDialog.kt	\0
-1	technical	app/src/main/java/de/stubebox/tv/ui/components/StubeboxAvatar.kt	\0
 1	empty	app/src/main/java/de/stubebox/tv/ui/components/SetTmdbNameDialog.kt	\0
 1	technical	app/src/main/java/de/stubebox/tv/ui/components/SetTmdbNameDialog.kt	TMDB
 1	empty	app/src/main/java/de/stubebox/tv/ui/components/StorageBrowser.kt	\0
+1	technical	app/src/main/java/de/stubebox/tv/ui/components/StubeboxAvatar.kt	\0
 1	technical	app/src/main/java/de/stubebox/tv/ui/components/TimeWheel.kt	▲
 1	technical	app/src/main/java/de/stubebox/tv/ui/components/TimeWheel.kt	▼
 1	locale	app/src/main/java/de/stubebox/tv/ui/components/TrackOptionText.kt	und
