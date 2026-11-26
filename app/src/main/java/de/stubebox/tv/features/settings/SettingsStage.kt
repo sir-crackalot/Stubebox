@@ -383,7 +383,7 @@ fun panelEditor(onDismiss: () -> Unit, content: @Composable androidx.compose.fou
     val token = remember { Any() }
     val editor = PanelEditor(token, onDismiss, content)
     androidx.compose.runtime.SideEffect { panel.editor = editor }
-    androidx.compose.runtime.DisposableEffect(panel) { onDispose { if (panel.editor?.stubeboxer === token) panel.editor = null } }
+    androidx.compose.runtime.DisposableEffect(panel) { onDispose { if (panel.editor?.owner === token) panel.editor = null } }
     return true
 }
 
@@ -391,7 +391,7 @@ fun panelEditor(onDismiss: () -> Unit, content: @Composable androidx.compose.fou
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.SettingPanelEditor(editor: PanelEditor, help: SettingHelp?, onClosed: () -> Unit) {
     val view = androidx.compose.ui.platform.LocalView.current
-    androidx.compose.runtime.DisposableEffect(editor.stubeboxer) { onDispose { view.post { onClosed() } } }
+    androidx.compose.runtime.DisposableEffect(editor.owner) { onDispose { view.post { onClosed() } } }
     androidx.activity.compose.BackHandler { editor.onDismiss() }
     if (help != null && help.title.isNotEmpty()) SettingPanelHeading(help.title)
     if (help != null) Text(help.text, style = stageText(17, 500).copy(lineHeight = 27.mpxSpLine()), color = PanelText, maxLines = 3, overflow = TextOverflow.Ellipsis)
