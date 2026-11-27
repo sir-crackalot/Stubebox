@@ -119,13 +119,13 @@ fun Wordmark(width: Dp, modifier: Modifier = Modifier, tv: Color = stageAccent.a
     val ls = (width.value * 0.205f * -0.025f).sp
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         BasicText(
-            "Stube",
+            "stube",
             style = TextStyle(fontSize = fs, fontWeight = FontWeight.ExtraBold, letterSpacing = ls, color = own),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         BasicText(
-            "box",
+            ".box",
             style = TextStyle(fontSize = fs, fontWeight = FontWeight.ExtraBold, letterSpacing = ls, color = tv),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

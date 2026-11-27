@@ -1026,8 +1026,8 @@
 1	file-path	app/src/main/java/de/stubebox/tv/ui/components/BackgroundImageChooserDialog.kt	png
 1	log	app/src/main/java/de/stubebox/tv/ui/components/BackgroundPicture.kt	BgImage
 1	log	app/src/main/java/de/stubebox/tv/ui/components/BackgroundPicture.kt	background image load failed: ${it.result.throwable.message}
-1	technical	app/src/main/java/de/stubebox/tv/ui/components/BrandLockup.kt	Stube
-1	technical	app/src/main/java/de/stubebox/tv/ui/components/BrandLockup.kt	box
+1	technical	app/src/main/java/de/stubebox/tv/ui/components/BrandLockup.kt	.box
+1	technical	app/src/main/java/de/stubebox/tv/ui/components/BrandLockup.kt	stube
 1	protocol	app/src/main/java/de/stubebox/tv/ui/components/GenreColor.kt	+18
 1	protocol	app/src/main/java/de/stubebox/tv/ui/components/GenreColor.kt	18+
 1	protocol	app/src/main/java/de/stubebox/tv/ui/components/GenreColor.kt	Action
