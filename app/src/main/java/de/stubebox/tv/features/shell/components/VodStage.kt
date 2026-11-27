@@ -95,7 +95,7 @@ import de.stubebox.tv.ui.theme.dissolveEdges
 import de.stubebox.tv.ui.theme.gradientWash
 import de.stubebox.tv.ui.theme.mpx
 import de.stubebox.tv.ui.theme.mpxSp
-import de.stubebox.tv.ui.theme.stubeboxTvTween
+import de.stubebox.tv.ui.theme.stubeboxTween
 import de.stubebox.tv.ui.theme.stageAccent
 import de.stubebox.tv.ui.theme.stageText
 

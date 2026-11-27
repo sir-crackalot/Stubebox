@@ -70,7 +70,7 @@ import de.stubebox.tv.ui.components.StubeboxIcon
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import de.stubebox.tv.ui.theme.animationsOn
-import de.stubebox.tv.ui.theme.stubeboxTvTween
+import de.stubebox.tv.ui.theme.stubeboxTween
 import de.stubebox.tv.ui.format.localizedDecimal
 import de.stubebox.tv.ui.format.rememberSystemTimeFormatter
 

@@ -62,7 +62,7 @@ import de.stubebox.tv.ui.theme.LocalStagePalette
 import de.stubebox.tv.ui.theme.StagePalette
 import de.stubebox.tv.ui.theme.StageRadii
 import de.stubebox.tv.ui.theme.mpx
-import de.stubebox.tv.ui.theme.stubeboxTvTween
+import de.stubebox.tv.ui.theme.stubeboxTween
 import de.stubebox.tv.ui.theme.stageAccent
 import de.stubebox.tv.ui.theme.stageShadow
 
