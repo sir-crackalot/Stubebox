@@ -8,4 +8,3 @@
   </picture>
 </p>
 
-<p align="center">
