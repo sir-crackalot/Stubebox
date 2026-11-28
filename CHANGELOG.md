@@ -7,9 +7,10 @@
 > Issue numbers that are part of a title are fine; explanatory parentheticals are not. The detail —
 > what, why, files and verification — belongs in the commit message, never here.
 
-## v5.2.3 — unreleased
+## v13.0.1 — 2026-11-28
 
 ### ✨ New features
+- **🐉 Dragon brand mark with stube.box wordmark**
 - **📅 TV Guide keeps the category you left, and CH+/CH− step through its list after you pick a channel** (community PR #370 by @Quad-Plex)
 - **⏭️ CH+/CH− page the programme list and the catch-up list (#373)**
 - **📼 "Prefer HLS for catch-up" on each Xtream playlist (#364)**
@@ -31,6 +32,7 @@
 - **🗑️ Customize: Delete in the side panel of a category you created**
 
 ### 🐛 Fixes
+- **🧹 Telegram QR removed from the About page**
 - **⌨️ Text fields in popups open the keyboard with focus every time**
 - **🔒 A Merge restore or a sync with the phone no longer removes a category lock**
 - **🔍 Search picked on the rail keeps focus on the rail, like every other section**
