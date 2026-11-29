@@ -1,11 +1,14 @@
 package de.stubebox.tv.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import coil3.compose.AsyncImage
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,14 +21,21 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
+import de.stubebox.tv.core.brand.AppIcon
 
 /**
- * An object-themed avatar drawn entirely with Canvas — no image assets, fully scalable. There are
- * exactly [StubeboxAvatars.COUNT] presets (lightning, sword, tree, car, football, rocket, crown, heart,
- * music, gamepad); pass an id and the matching icon-on-color tile is drawn deterministically.
+ * Avatar tiles: -1 is the letter, 0..COUNT-1 are drawn with Canvas (no image assets, fully
+ * scalable), ids from [StubeboxAvatars.DRAGON_FIRST] on are the app-icon dragons (one per launcher
+ * color). Out-of-range dragon ids fall through to a deterministic drawn tile.
  */
 object StubeboxAvatars {
     const val COUNT = 10
+    /** First id of the dragon avatars: one per launcher color, after the drawn presets. */
+    const val DRAGON_FIRST = COUNT
+    /** Every selectable avatar id: -1 (letter) + drawn presets + dragons. */
+    val ALL_IDS: List<Int> get() = (-1 until COUNT).toList() + AppIcon.entries.indices.map { DRAGON_FIRST + it }
+    /** The app icon for a dragon avatar id, or null when out of range. */
+    fun dragonIcon(id: Int): AppIcon? = AppIcon.entries.getOrNull(id - DRAGON_FIRST)
 }
 
 @Composable
@@ -33,6 +43,18 @@ fun StubeboxAvatar(avatarId: Int, modifier: Modifier = Modifier, imagePath: Stri
     // avatarId -1 = "no avatar" → show the Rank 1 ProfileIcon as a default silhouette.
     if (avatarId == -1 && imagePath.isBlank()) {
         ProfileIcon(color = Color(0xFF54F2E2), modifier = modifier.padding(4.dp))
+        return
+    }
+    // Dragon avatars are the icon marks themselves (same tiles as the App-Symbol picker).
+    val dragon = if (avatarId >= StubeboxAvatars.DRAGON_FIRST) StubeboxAvatars.dragonIcon(avatarId) else null
+    if (dragon != null) {
+        Box(modifier = modifier.clip(AvatarShape)) {
+            Image(
+                painterResource(dragon.mark),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         return
     }
     val i = ((avatarId % StubeboxAvatars.COUNT) + StubeboxAvatars.COUNT) % StubeboxAvatars.COUNT

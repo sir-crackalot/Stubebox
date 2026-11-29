@@ -474,7 +474,7 @@ private fun ProfileStep(onCreate: (name: String, avatarId: Int, isKids: Boolean,
             StubeboxIcon.PENCIL, nameLabel, name, { name = it }, help = SettingHelp(nameLabel, fieldHelp),
             placeholder = stringResource(R.string.profiles_name_hint), modifier = Modifier.focusRequester(nameFocus),
         )
-        val ids = (-1 until StubeboxAvatars.COUNT).toList()
+        val ids = StubeboxAvatars.ALL_IDS
         val at = ids.indexOf(avatarId).coerceAtLeast(0)
         StageSettingRow(
             icon = StubeboxIcon.PERSON,
