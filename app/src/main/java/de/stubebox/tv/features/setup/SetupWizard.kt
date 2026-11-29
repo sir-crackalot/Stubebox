@@ -41,7 +41,6 @@ import de.stubebox.tv.core.sync.importProgressDisplay
 import de.stubebox.tv.core.theme.UiFontScale
 import de.stubebox.tv.core.theme.UiZoom
 import de.stubebox.tv.features.settings.EpgSyncDialog
-import de.stubebox.tv.features.settings.FirstRunLanguageSelector
 import de.stubebox.tv.features.settings.RemoteBackupRestoreScreen
 import de.stubebox.tv.features.settings.SectionPickerDialog
 import de.stubebox.tv.features.settings.SettingValue
@@ -297,18 +296,16 @@ private fun rememberFirstFocus(): FocusRequester {
     return fr
 }
 
-/** The language as a row (OK opens the list), then Get started. */
+/** Welcome without language choice — fresh installs start in German (see StubeboxApp). */
 @Composable
 private fun WelcomeStep(onNext: () -> Unit) {
     WizardFrame(
-        step = WizardStep.LANGUAGE,
+        step = WizardStep.DISPLAY,
         title = stringResource(R.string.setup_welcome_title),
         sub = stringResource(R.string.setup_welcome_sub),
         back = null,
-        next = WizardAction(stringResource(R.string.setup_get_started), onNext),
-    ) {
-        FirstRunLanguageSelector(Modifier.focusRequester(rememberFirstFocus()))
-    }
+        next = WizardAction(stringResource(R.string.setup_get_started), onNext, rememberFirstFocus()),
+    )
 }
 
 /**

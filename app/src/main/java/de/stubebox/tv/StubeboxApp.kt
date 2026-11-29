@@ -64,6 +64,13 @@ class StubeboxApp : Application(), SingletonImageLoader.Factory, androidx.work.C
      * every Locale.getDefault() reader still depend on it.
      */
     override fun attachBaseContext(base: Context) {
+        // Fresh install: German UI by default, no first-run language question. Keys mirror
+        // LocaleStore (PREFS_NAME/KEY_UI_LANGUAGE, kept private there). Only seeds when no
+        // choice exists — an explicit "system default" or any other choice is left alone.
+        val localePrefs = base.getSharedPreferences("stubebox_locale", Context.MODE_PRIVATE)
+        if (!localePrefs.contains("ui_language")) {
+            runCatching { localePrefs.edit().putString("ui_language", "de").commit() }
+        }
         val tag = de.stubebox.tv.core.i18n.LocaleStore.from(base).readBlocking()
         de.stubebox.tv.core.i18n.AppLocale.applyGlobally(tag)
         super.attachBaseContext(de.stubebox.tv.core.i18n.AppLocale.wrap(base, tag))
