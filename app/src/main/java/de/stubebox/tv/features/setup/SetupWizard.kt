@@ -302,7 +302,7 @@ private fun WelcomeStep(onNext: () -> Unit) {
     WizardFrame(
         step = WizardStep.DISPLAY,
         title = stringResource(R.string.setup_welcome_title),
-        sub = stringResource(R.string.setup_welcome_sub),
+        sub = null,
         back = null,
         next = WizardAction(stringResource(R.string.setup_get_started), onNext, rememberFirstFocus()),
     )

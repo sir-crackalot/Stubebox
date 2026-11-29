@@ -34,7 +34,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import androidx.tv.material3.Text
 import de.stubebox.tv.R
+import de.stubebox.tv.ui.components.BrandMark
 import de.stubebox.tv.ui.components.StubeboxIcon
+import de.stubebox.tv.ui.components.Wordmark
+import de.stubebox.tv.ui.components.rememberAppliedIcon
 import de.stubebox.tv.ui.stage.StageFocus
 import de.stubebox.tv.ui.stage.StageKeyHints
 import de.stubebox.tv.ui.stage.StagePill
@@ -74,16 +77,14 @@ internal fun WizardFrame(
     if (onBack != null) BackHandler { onBack() }
     val a = stageAccent
     BoxWithConstraints(Modifier.fillMaxSize().stageBackground(a.accent)) {
-        // The Stubebox lockup: the play mark on its cream tile, the name beside it.
+        // The Stubebox lockup: dragon mark + stube.box wordmark, top left.
         Row(
             Modifier.padding(start = 64.mpx, top = 56.mpx),
             horizontalArrangement = Arrangement.spacedBy(14.mpx),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(44.mpx).background(LockupTile, RoundedCornerShape(12.mpx)), contentAlignment = Alignment.Center) {
-                StubeboxIcon(StubeboxIcon.PLAY, LockupMark, Modifier.size(22.mpx))
-            }
-            Text(stringResource(R.string.app_name), style = stageText(24, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BrandMark(rememberAppliedIcon(), 40.mpx)
+            Wordmark(110.mpx)
         }
         StepDots(step, Modifier.align(Alignment.TopEnd).padding(end = 64.mpx, top = 66.mpx))
 
