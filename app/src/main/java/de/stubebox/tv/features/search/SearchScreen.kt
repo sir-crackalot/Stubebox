@@ -182,6 +182,7 @@ fun SearchScreen(
     val focusedMeta by vm.focusedMeta.collectAsStateWithLifecycle()
     val metadataMode by vm.metadataMode.collectAsStateWithLifecycle()
     val nowPlaying by liveVm.nowPlaying.collectAsStateWithLifecycle()
+    val runningChannel by liveVm.previewChannel.collectAsStateWithLifecycle()
     val nowNext by liveVm.nowNext.collectAsStateWithLifecycle()
     val livePreviewSetting by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
     val singleSessionBlocked by liveVm.previewBlockedSingleSession.collectAsStateWithLifecycle()
@@ -214,7 +215,7 @@ fun SearchScreen(
     // A channel shows Live TV's preview: the same guide lookup, and the same 700 ms settle before playing.
     LaunchedEffect(activeChannel?.id, previewOn) {
         val ch = activeChannel
-        if (ch == null) { liveVm.stopPreview(); return@LaunchedEffect }
+        if (ch == null) return@LaunchedEffect
         liveVm.onChannelFocused(ch)
         if (!previewOn) return@LaunchedEffect
         delay(700)
@@ -443,7 +444,7 @@ fun SearchScreen(
 
             // The right side, in one slot (x 944, w 912): Live TV's preview pane or the poster panel.
             val panelModifier = Modifier.padding(start = panelX, top = 120.mpx).width(panelW)
-            val activeCh = active?.channel()
+            val activeCh = if (listHasFocus) active?.channel() else runningChannel
             when {
                 activeCh != null -> LiveStagePane(
                     channel = activeCh,

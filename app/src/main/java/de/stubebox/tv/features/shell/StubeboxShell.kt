@@ -1333,7 +1333,7 @@ fun StubeboxShell(
                                 restoreFocus = false
                                 restoreTrendingSearchFocus = false
                             },
-                            previewEnabled = playerMode == PlayerMode.NONE,
+                            previewEnabled = playerMode == PlayerMode.NONE && sharedPaneChannel == null,
                             firstRowFocusRequester = homeFirstRowFocus,
                             // Beside the resting capsule; a docked rail already reserves its own width.
                             onEntryHook = { homeEntry = it },
