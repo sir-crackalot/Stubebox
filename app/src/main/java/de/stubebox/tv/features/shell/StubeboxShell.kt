@@ -64,6 +64,7 @@ import de.stubebox.tv.features.home.HomeScreen
 import de.stubebox.tv.features.home.HomeViewModel
 import de.stubebox.tv.features.live.LiveScreen
 import de.stubebox.tv.features.live.LiveViewModel
+import de.stubebox.tv.features.live.SharedPreviewStrip
 import de.stubebox.tv.features.movies.MoviesScreen
 import de.stubebox.tv.features.movies.MovieViewModel
 import de.stubebox.tv.features.search.SearchScreen
@@ -392,6 +393,10 @@ fun StubeboxShell(
         ?: if (peekChannels == zapChannels) zapOverlayTitle else builtInListTitle(peekKey)
     val browserRailCounts by liveVm.railCounts.collectAsStateWithLifecycle()
     val previewChannel by liveVm.previewChannel.collectAsStateWithLifecycle()
+    val sharedPaneChannel by liveVm.paneChannel.collectAsStateWithLifecycle()
+    val sharedNowNext by liveVm.nowNext.collectAsStateWithLifecycle()
+    val sharedPreviewBlocked by liveVm.previewBlockedSingleSession.collectAsStateWithLifecycle()
+    val sharedLivePreviewSetting by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
     val playerRecording by liveVm.playerRecording.collectAsStateWithLifecycle()
     val overlayProgrammes by liveVm.nowProgrammes.collectAsStateWithLifecycle()
     val overlayFavoriteIds by liveVm.favoriteIds.collectAsStateWithLifecycle()
@@ -917,12 +922,12 @@ fun StubeboxShell(
         }
     }
 
-    // Stop a leftover live preview when you leave the Live section or the Guide, which previews through it
-    // too (but never while fullscreen/mini plays).
+    // Stop a leftover live preview in Home, More and Settings (never while fullscreen/mini/audio plays).
+    // Everywhere else it keeps running and the shared strip shows it (Movies, Series, Sports, Downloads).
     // The preview runs on the ExoPlayer live engine, not mpv: stopping only mpv here (as when the preview
     // was mpv) left it decoding and holding a provider connection after a shortcut or deep link out.
     LaunchedEffect(selectedSection, playerMode) {
-        if (selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG && playerMode == PlayerMode.NONE) liveVm.stopPreview()
+        if ((selectedSection == MainSection.HOME || selectedSection == MainSection.MORE || selectedSection == MainSection.SETTINGS) && playerMode == PlayerMode.NONE) liveVm.stopPreview()
         if (selectedSection != MainSection.HOME || playerMode != PlayerMode.NONE) homeVm.stopPreview()
     }
 
@@ -1179,6 +1184,25 @@ fun StubeboxShell(
                     zapSource = MainSection.LIVE_TV
                     homeVm.stopPreview()
                     if (playerMode != PlayerMode.MINI) playerMode = PlayerMode.FULLSCREEN
+                }
+                val sharedPreviewChannel = previewChannel
+                val showSharedPreview = playerMode == PlayerMode.NONE &&
+                    (selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES || selectedSection == MainSection.SPORTS || selectedSection == MainSection.DOWNLOADS) &&
+                    sharedPreviewChannel != null && sharedPaneChannel != null && sharedLivePreviewSetting
+                if (showSharedPreview && sharedPreviewChannel != null) {
+                    SharedPreviewStrip(
+                        channel = sharedPreviewChannel,
+                        nowNext = sharedNowNext,
+                        previewEngine = liveVm.previewEngine,
+                        showVideo = true,
+                        singleSessionBlocked = sharedPreviewBlocked,
+                        modifier = Modifier.fillMaxWidth().padding(
+                            start = (if (navStyle == de.stubebox.tv.core.settings.SettingsRepository.NavStyle.DOCKED) de.stubebox.tv.features.shell.components.railDockedReserve(navSize) else 0.dp) + 64.mpx,
+                            end = 64.mpx,
+                            top = 120.mpx,
+                            bottom = 12.mpx,
+                        ),
+                    )
                 }
                 Box(
                     modifier = Modifier.weight(1f).fillMaxWidth()
