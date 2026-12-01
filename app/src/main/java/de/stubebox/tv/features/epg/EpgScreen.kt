@@ -525,8 +525,8 @@ fun EpgScreen(
         val shown = full ?: topProgramme
 
         Column(Modifier.fillMaxSize()) {
-        // Top (44 → 404): the video, and beside it the programme under the cursor.
-        Row(Modifier.padding(start = fx(64), end = fx(64), top = 44.mpx).fillMaxWidth().height(360.mpx)) {
+        // Top (120 -> 400): the video, and beside it the programme under the cursor.
+        Row(Modifier.padding(start = fx(64), end = fx(64), top = 120.mpx).fillMaxWidth().height(280.mpx)) {
         val videoChannel = if (effectivePreview || engineHasPicture) previewChannel ?: topChannel else topChannel
         GuideVideo(
             channel = videoChannel,
@@ -534,7 +534,7 @@ fun EpgScreen(
             nowTitle = videoChannel?.let { ch -> programmeAt(vm.cachedProgrammes(ch), liveNow)?.takeIf { liveNow < it.stopMs }?.title },
             previewEngine = liveVm.previewEngine,
             showVideo = previewEnabled && (effectivePreview && previewArmed || engineHasPicture),
-            modifier = Modifier.width(480.mpx).align(Alignment.CenterVertically),
+            modifier = Modifier.width(480.mpx),
         )
         // … and the programme under the cursor, with what it can do.
         Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -545,7 +545,7 @@ fun EpgScreen(
                     title = shown?.title ?: chName,
                     details = if (shown == null) stringResource(R.string.content_epg_no_programme) else programmeDetailsLine(shown),
                     synopsis = shown?.description,
-                    modifier = Modifier.padding(start = 46.mpx, top = 76.mpx).widthIn(max = 1080.mpx),
+                    modifier = Modifier.padding(start = 46.mpx, top = 0.mpx).widthIn(max = 1080.mpx),
                 )
             }
             // The key hints at the bottom right of the top area, level with the video's bottom edge.
