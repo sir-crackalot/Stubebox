@@ -397,6 +397,12 @@ fun StubeboxShell(
     val sharedNowNext by liveVm.nowNext.collectAsStateWithLifecycle()
     val sharedPreviewBlocked by liveVm.previewBlockedSingleSession.collectAsStateWithLifecycle()
     val sharedLivePreviewSetting by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
+    val sharedPreviewEngineState by liveVm.previewEngine.state.collectAsStateWithLifecycle()
+    // The one converging signal: a stream is really on air (not just a stale channel).
+    // Later also ORs in movie/episode playback for the same everywhere-rules.
+    val sharedStreamActive = sharedPaneChannel != null &&
+        sharedPreviewEngineState != de.stubebox.tv.player.LivePreviewEngine.State.ERROR &&
+        sharedPreviewEngineState != de.stubebox.tv.player.LivePreviewEngine.State.IDLE
     val playerRecording by liveVm.playerRecording.collectAsStateWithLifecycle()
     val overlayProgrammes by liveVm.nowProgrammes.collectAsStateWithLifecycle()
     val overlayFavoriteIds by liveVm.favoriteIds.collectAsStateWithLifecycle()
@@ -1188,7 +1194,7 @@ fun StubeboxShell(
                 val sharedPreviewChannel = previewChannel
                 val showSharedPreview = playerMode == PlayerMode.NONE &&
                     (selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES || selectedSection == MainSection.SPORTS || selectedSection == MainSection.DOWNLOADS) &&
-                    sharedPreviewChannel != null && sharedPaneChannel != null && sharedLivePreviewSetting
+                    sharedPreviewChannel != null && sharedStreamActive
                 if (showSharedPreview && sharedPreviewChannel != null) {
                     SharedPreviewStrip(
                         channel = sharedPreviewChannel,
@@ -1333,7 +1339,7 @@ fun StubeboxShell(
                                 restoreFocus = false
                                 restoreTrendingSearchFocus = false
                             },
-                            previewEnabled = playerMode == PlayerMode.NONE && sharedPaneChannel == null,
+                            previewEnabled = playerMode == PlayerMode.NONE && !sharedStreamActive,
                             firstRowFocusRequester = homeFirstRowFocus,
                             // Beside the resting capsule; a docked rail already reserves its own width.
                             onEntryHook = { homeEntry = it },
