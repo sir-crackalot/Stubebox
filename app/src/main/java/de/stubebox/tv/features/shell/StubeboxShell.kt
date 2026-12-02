@@ -712,6 +712,14 @@ fun StubeboxShell(
         focusRail()
         Unit
     }
+    // Back out of fullscreen: a film/episode (or its download/recording) docks into the
+    // mini-player and keeps playing across window switches; live exits into its window,
+    // where the preview/strip carry it on. playingCategoryId() reads live player state,
+    // so - unlike a collected flag - it can never go stale.
+    val backFromFullscreen = {
+        if (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null) dockPlayer()
+        else exitPlayer()
+    }
     // Switch the current stream to audio-only and surface the now-playing bar in the top bar. Stop the
     // video decoder FIRST, then drop the video surface by leaving FULLSCREEN/MINI.
     val toAudioMode = {
@@ -961,7 +969,7 @@ fun StubeboxShell(
 
     BackHandler {
         when {
-            playerMode == PlayerMode.FULLSCREEN -> exitPlayer()
+            playerMode == PlayerMode.FULLSCREEN -> backFromFullscreen()
             showAvatarPicker -> showAvatarPicker = false
             showPlaylistPicker -> showPlaylistPicker = false
             showExit -> showExit = false
@@ -1764,7 +1772,7 @@ fun StubeboxShell(
                 }
                 PlayerHud(
                     player = if (liveOnExo) liveVm.previewEngine else mpvEngine, // HUD drives the active engine
-                    onBack = exitPlayer,
+                    onBack = backFromFullscreen,
                     onPip = dockPlayer, // PiP/dock works for live on either engine now
                     onAudioMode = toAudioMode,
                     // The channel-list overlay draws ABOVE the HUD; while it's open the HUD goes inert so
