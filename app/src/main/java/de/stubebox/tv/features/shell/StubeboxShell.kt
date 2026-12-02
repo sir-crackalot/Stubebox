@@ -1678,8 +1678,7 @@ fun StubeboxShell(
                     player = player, modifier = Modifier.fillMaxSize(),
                     // Tied to the chosen mini size, but nudged up and floored: a strictly proportional
                     // line would be unreadable in the smallest box.
-                    sizeScale = 1f)
-                    },
+                    sizeScale = 1f
                 )
             }
             // The switch for what is on screen: Live TV's for a channel, films and series' otherwise.

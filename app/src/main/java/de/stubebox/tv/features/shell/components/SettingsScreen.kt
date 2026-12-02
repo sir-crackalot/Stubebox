@@ -377,7 +377,7 @@ fun SettingsScreen(
     var deepReturnKey by rememberSaveable { mutableStateOf<String?>(null) }
     val deepRowFocus = remember { FocusRequester() }
     val jumpVideo: (String, Boolean) -> Unit = { key, fromQuick ->
-        val ref = de.stubebox.tv.features.settings.(VIDEO_QUICK_ROWS.firstOrNull { it.key == key } ?: VIDEO_QUICK_ROWS.first())
+        val ref = de.stubebox.tv.features.settings.VIDEO_QUICK_ROWS.firstOrNull { it.key == key } ?: de.stubebox.tv.features.settings.VIDEO_QUICK_ROWS.first()
         deepReturnKey = if (fromQuick) key else null
         videoRowKey = key
         // Leave search too: an empty query while still searching draws no page at all.
