@@ -214,7 +214,7 @@ fun ChNavSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             onDismiss = { dialog = ChNavDialog.NONE },
         )
         ChNavDialog.ACTION -> pendingBinding?.let { binding ->
-            val actionOptions = RemoteShortcutAction.entries.map { it.name to remoteActionLabel(it) }
+            val actionOptions = RemoteShortcutAction.entries.filter { it != RemoteShortcutAction.ENTER_MINI_PLAYER }.map { it.name to remoteActionLabel(it) }
             PickerDialog(
                 title = stringResource(R.string.settings_remote_shortcuts_choose_action),
                 options = if (editingExisting) listOf(String() to stringResource(R.string.common_delete)) + actionOptions else actionOptions,

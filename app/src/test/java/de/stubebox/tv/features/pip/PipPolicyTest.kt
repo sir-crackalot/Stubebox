@@ -102,7 +102,7 @@ class PipPolicyTest {
     }
 
     @Test
-    fun aMiniPlayerOffset_isKept() {
+    fun aPreviewOffset_isKept() {
         assertEquals(PipBounds(1400, 760, 1880, 1030), PipPolicy.sourceRect(PipBounds(1400, 760, 1880, 1030), PipAspect(16, 9)))
     }
 

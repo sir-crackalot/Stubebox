@@ -74,7 +74,6 @@ import de.stubebox.tv.features.series.SeriesScreen
 import de.stubebox.tv.features.series.SeriesViewModel
 import de.stubebox.tv.core.settings.RemoteShortcutAction
 import de.stubebox.tv.core.settings.RemoteShortcutBindings
-import de.stubebox.tv.player.MiniPlayer
 import de.stubebox.tv.player.MpvVideoSurface
 import de.stubebox.tv.player.StubeboxPlayer
 import de.stubebox.tv.player.PlayerHud
@@ -99,8 +98,8 @@ import androidx.compose.runtime.setValue
 /** Which layer currently holds focus (drives Back navigation). */
 private enum class ShellLayer { SIDEBAR, CONTENT }
 
-/** Player presentation: hidden, fullscreen, docked mini-player, or audio-only now-playing bar. */
-internal enum class PlayerMode { NONE, FULLSCREEN, MINI, AUDIO }
+/** Player presentation: hidden, fullscreen, preview, or audio-only now-playing bar. */
+internal enum class PlayerMode { NONE, FULLSCREEN, PREVIEW, AUDIO }
 
 /**
  * The MD3 shell: a fixed navigation panel (Layer 1) plus the active destination. Settings is a
@@ -189,18 +188,15 @@ fun StubeboxShell(
     val remoteShortcutBindings by settingsRepo.remoteShortcutBindings.collectAsStateWithLifecycle(
         initialValue = RemoteShortcutBindings.defaults,
     )
-    val miniSizePct by settingsRepo.miniPlayerSizePct.collectAsStateWithLifecycle(initialValue = de.stubebox.tv.core.player.MiniPlayerSize.DEFAULT)
-    val miniPosName by settingsRepo.miniPlayerPosition.collectAsStateWithLifecycle(initialValue = de.stubebox.tv.core.player.MiniPlayerPosition.DEFAULT.name)
     val ambientGlowEnabled by settingsRepo.ambientGlowEnabled.collectAsStateWithLifecycle(initialValue = false)
     val ambientGlowPulse by settingsRepo.ambientGlowPulse.collectAsStateWithLifecycle(initialValue = true)
     val shellAnimationLevel by settingsRepo.animationLevel.collectAsStateWithLifecycle(initialValue = de.stubebox.tv.core.theme.AnimationLevel.FULL)
-    val miniPos = de.stubebox.tv.core.player.MiniPlayerPosition.fromName(miniPosName)
-    // Reaching the mini player: the mini window floats above the content panel, so D-pad focus
+    // Reaching the preview window: the preview window floats above the content panel, so D-pad focus
     // search has no spatial path into it from most screens. These are the three deliberate ways in:
     // the rail's Now Playing item, long-press Back, and the media keys.
-    val miniEntryFocus = remember { FocusRequester() }
+    val previewEntryFocus = remember { FocusRequester() }
     val audioEntryFocus = remember { FocusRequester() }
-    // The browse UI is one focus group with a restorer, so handing focus back to it after the mini
+    // The browse UI is one focus group with a restorer, so handing focus back to it after the preview
     // player returns to the exact control the user left rather than to the top of the screen.
     val shellContentFocus = remember { FocusRequester() }
     // Stage navigation: where the rail sits, what it shows, its length, the floating hide delay.
@@ -233,7 +229,7 @@ fun StubeboxShell(
     var settingsStart by remember { mutableStateOf<de.stubebox.tv.features.shell.components.SettingsStart?>(null) }
     // The playlist pill's place on screen, where the playlist menu redraws it above its scrim.
     var playlistPillBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    var miniHasFocus by remember { mutableStateOf(false) }
+    var previewHasFocus by remember { mutableStateOf(false) }
     val subtitleController = koinInject<de.stubebox.tv.core.subtitles.SubtitleController>()
     val subtitleContext by subtitleController.current.collectAsStateWithLifecycle()
     val subtitleFolder by settingsRepo.subtitleFolder.collectAsStateWithLifecycle(null)
@@ -601,7 +597,7 @@ fun StubeboxShell(
         // A new stream is opening — make sure any Audio Mode video-off state is cleared, else mpv keeps
         // `vid=no` and the new item would play with no picture.
         player.exitAudioOnly(); runCatching { liveVm.previewEngine.exitAudioOnly() }
-        if (playerMode != PlayerMode.MINI) playerMode = PlayerMode.FULLSCREEN
+        if (playerMode != PlayerMode.PREVIEW) playerMode = PlayerMode.FULLSCREEN
     }
     // Restore video output on both engines (no-op unless we were in Audio Mode). mpv `vid=auto` /
     // ExoPlayer surface is re-attached by the surface remount right after.
@@ -616,8 +612,8 @@ fun StubeboxShell(
         liveVm.onPlayerMode(mini = false, open = true)
         resumeVideo(); restoreFocus = false; playerMode = PlayerMode.FULLSCREEN
     }
-    // Every other mode change (the mini player opening, the player closing) reaches Live TV here.
-    LaunchedEffect(playerMode) { liveVm.onPlayerMode(mini = playerMode == PlayerMode.MINI, open = playerMode != PlayerMode.NONE) }
+    // Every other mode change (the preview window opening, the player closing) reaches Live TV here.
+    LaunchedEffect(playerMode) { liveVm.onPlayerMode(mini = playerMode == PlayerMode.PREVIEW, open = playerMode != PlayerMode.NONE) }
     val exitPlayer = {
         // Flush the resume position BEFORE the stream is torn down — stop() drops the loaded item's
         // identity, after which neither view model can tell the position was theirs. Both calls are
@@ -705,9 +701,9 @@ fun StubeboxShell(
         }
     }
 
-    val dockPlayer = {
+    val previewPlayer = {
         resumeVideo()
-        playerMode = PlayerMode.MINI
+        playerMode = PlayerMode.PREVIEW
         restoreFocus = true
         focusRail()
         Unit
@@ -717,11 +713,11 @@ fun StubeboxShell(
     // where the preview/strip carry it on. playingCategoryId() reads live player state,
     // so - unlike a collected flag - it can never go stale.
     val backFromFullscreen = {
-        if (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null) dockPlayer()
+        if (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null) previewPlayer()
         else exitPlayer()
     }
     // Switch the current stream to audio-only and surface the now-playing bar in the top bar. Stop the
-    // video decoder FIRST, then drop the video surface by leaving FULLSCREEN/MINI.
+    // video decoder FIRST, then drop the video surface by leaving FULLSCREEN/PREVIEW.
     val toAudioMode = {
         (if (liveOnExo) liveVm.previewEngine else mpvEngine).enterAudioOnly()
         playerMode = PlayerMode.AUDIO
@@ -731,24 +727,24 @@ fun StubeboxShell(
     }
 
     // Whichever engine is on the speaker right now — what the rail item pictures and what the media
-    // keys act on while the window is docked.
-    val dockedEngine = if (liveOnExo) liveVm.previewEngine else mpvEngine
-    val dockedPlaying by dockedEngine.isPlaying.collectAsStateWithLifecycle()
+    // keys act on while the window is shown.
+    val activeEngine = if (liveOnExo) liveVm.previewEngine else mpvEngine
+    val activePlaying by activeEngine.isPlaying.collectAsStateWithLifecycle()
     // Leaving the app while video plays can keep it going in a picture-in-picture window, which shows
     // the video alone. Coming back from the window always lands on full screen.
     val (inPip, pipSource) = de.stubebox.tv.features.pip.rememberShellPictureInPicture(
-        playerShown = playerMode == PlayerMode.FULLSCREEN || playerMode == PlayerMode.MINI,
+        playerShown = playerMode == PlayerMode.FULLSCREEN || playerMode == PlayerMode.PREVIEW,
         multiview = multiview != null,
-        engine = dockedEngine,
+        engine = activeEngine,
         videoAspect = if (liveOnExo) liveVm.previewEngine.videoAspect else player.videoAspect,
-        onReturnToApp = { if (playerMode == PlayerMode.MINI) expandPlayer() },
+        onReturnToApp = { if (playerMode == PlayerMode.PREVIEW) expandPlayer() },
     )
     val nowPlayingRail = when (playerMode) {
-        PlayerMode.MINI, PlayerMode.AUDIO -> de.stubebox.tv.features.shell.components.NowPlayingRail(
+        PlayerMode.PREVIEW, PlayerMode.AUDIO -> de.stubebox.tv.features.shell.components.NowPlayingRail(
             // Only a live channel has a logo to show; a movie or an episode falls back to the play mark.
             logoUrl = if (zapSource == MainSection.LIVE_TV) previewChannel?.displayLogoUrl else null,
             audioMode = playerMode == PlayerMode.AUDIO,
-            playing = dockedPlaying,
+            playing = activePlaying,
         )
         else -> null
     }
@@ -798,7 +794,7 @@ fun StubeboxShell(
     // OK on the rail item moves focus INTO the window (it is not a section and navigates nowhere).
     val enterNowPlaying = {
         when (playerMode) {
-            PlayerMode.MINI -> runCatching { miniEntryFocus.requestFocus() }
+            PlayerMode.PREVIEW -> runCatching { previewEntryFocus.requestFocus() }
             PlayerMode.AUDIO -> runCatching { audioEntryFocus.requestFocus() }
             else -> Unit
         }
@@ -806,7 +802,7 @@ fun StubeboxShell(
     }
     // Long-press Back toggles: into the window, and back out to the control you came from.
     val toggleNowPlayingFocus = {
-        if (miniHasFocus) runCatching { shellContentFocus.requestFocus() } else enterNowPlaying()
+        if (previewHasFocus) runCatching { shellContentFocus.requestFocus() } else enterNowPlaying()
         Unit
     }
 
@@ -826,7 +822,7 @@ fun StubeboxShell(
         Unit
     }
     val openShortcutSection: (MainSection) -> Unit = { section ->
-        if (playerMode == PlayerMode.FULLSCREEN) dockPlayer()
+        if (playerMode == PlayerMode.FULLSCREEN) previewPlayer()
         if (section == MainSection.SEARCH) {
             searchVm.setQuery("")
             trendingSearchActive = false
@@ -853,19 +849,19 @@ fun StubeboxShell(
             RemoteShortcutAction.OPEN_SEARCH -> openShortcutSection(MainSection.SEARCH)
             RemoteShortcutAction.OPEN_SETTINGS -> openShortcutSection(MainSection.SETTINGS)
             RemoteShortcutAction.OPEN_PROFILE_SWITCHER -> {
-                if (playerMode == PlayerMode.FULLSCREEN) dockPlayer()
+                if (playerMode == PlayerMode.FULLSCREEN) previewPlayer()
                 onSwitchProfile()
             }
             RemoteShortcutAction.OPEN_PLAYLIST_SWITCHER -> {
-                if (playerMode == PlayerMode.FULLSCREEN) dockPlayer()
+                if (playerMode == PlayerMode.FULLSCREEN) previewPlayer()
                 if (playlists.size > 1) showPlaylistPicker = true
             }
             RemoteShortcutAction.CONTINUE_LAST_WATCHED -> continueLastWatched()
             RemoteShortcutAction.FOCUS_NOW_PLAYING -> enterNowPlaying()
-            RemoteShortcutAction.EXPAND_NOW_PLAYING -> if (playerMode == PlayerMode.MINI || playerMode == PlayerMode.AUDIO) expandPlayer()
-            RemoteShortcutAction.ENTER_MINI_PLAYER -> if (playerMode == PlayerMode.FULLSCREEN) dockPlayer()
-            RemoteShortcutAction.ENTER_AUDIO_MODE -> if (playerMode == PlayerMode.FULLSCREEN || playerMode == PlayerMode.MINI) toAudioMode()
-            RemoteShortcutAction.PLAY_PAUSE -> if (playerMode != PlayerMode.NONE) dockedEngine.togglePlayPause()
+            RemoteShortcutAction.EXPAND_NOW_PLAYING -> if (playerMode == PlayerMode.PREVIEW || playerMode == PlayerMode.AUDIO) expandPlayer()
+            RemoteShortcutAction.ENTER_MINI_PLAYER -> if (playerMode == PlayerMode.FULLSCREEN) previewPlayer()
+            RemoteShortcutAction.ENTER_AUDIO_MODE -> if (playerMode == PlayerMode.FULLSCREEN || playerMode == PlayerMode.PREVIEW) toAudioMode()
+            RemoteShortcutAction.PLAY_PAUSE -> if (playerMode != PlayerMode.NONE) activeEngine.togglePlayPause()
             RemoteShortcutAction.RETURN_TO_LIVE -> if (playerMode != PlayerMode.NONE && zapSource == MainSection.LIVE_TV && timeshifted) liveVm.goToLive()
             RemoteShortcutAction.PREVIOUS_CHANNEL -> if (playerMode != PlayerMode.NONE && zapSource == MainSection.LIVE_TV) liveVm.previousChannel()
             RemoteShortcutAction.PAGE_TOWARD_FIRST,
@@ -1001,12 +997,12 @@ fun StubeboxShell(
     var shortcutKeyCode by remember { mutableStateOf(android.view.KeyEvent.KEYCODE_UNKNOWN) }
     var shortcutLongFired by remember { mutableStateOf(false) }
     var shortcutHoldJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    val longPressBackArmed = playerMode == PlayerMode.MINI && !showExit && !showAvatarPicker && !showPlaylistPicker
+    val longPressBackArmed = playerMode == PlayerMode.PREVIEW && !showExit && !showAvatarPicker && !showPlaylistPicker
     // Media keys (the third way in) act on the docked window wherever focus is — but only if nothing nearer
     // claimed them first, which is why this is a bubbling handler: a focused browse list still gets its
     // CH+/CH− paging, and the full-screen HUD still owns zapping.
     val dockedZap: ((Int) -> Unit)? = when {
-        playerMode != PlayerMode.MINI -> null
+        playerMode != PlayerMode.PREVIEW -> null
         zapSource == MainSection.LIVE_TV && liveCanZap && (liveOnExo || player.isLiveContent) -> liveVm::zap
         else -> null
     }
@@ -1102,13 +1098,13 @@ fun StubeboxShell(
                     if (e.type == KeyEventType.KeyUp && !e.nativeKeyEvent.isCanceled) backDispatcher?.onBackPressed()
                     return@onKeyEvent backDispatcher != null
                 }
-                if (e.type != KeyEventType.KeyDown || playerMode != PlayerMode.MINI) return@onKeyEvent false
+                if (e.type != KeyEventType.KeyDown || playerMode != PlayerMode.PREVIEW) return@onKeyEvent false
                 when (e.key) {
-                    Key.MediaPlayPause -> { dockedEngine.togglePlayPause(); true }
+                    Key.MediaPlayPause -> { activeEngine.togglePlayPause(); true }
                     // PLAY and PAUSE say which one: a toggle turned a PLAY sent while already playing (a
                     // remote, or the system after the television comes back) into a pause.
-                    Key.MediaPlay -> { if (!dockedEngine.isPlaying.value) dockedEngine.togglePlayPause(); true }
-                    Key.MediaPause -> { if (dockedEngine.isPlaying.value) dockedEngine.togglePlayPause(); true }
+                    Key.MediaPlay -> { if (!activeEngine.isPlaying.value) activeEngine.togglePlayPause(); true }
+                    Key.MediaPause -> { if (activeEngine.isPlaying.value) activeEngine.togglePlayPause(); true }
                     Key.ChannelUp -> dockedZap?.let { it(de.stubebox.tv.player.zapDirection(up = true, playerRemoteOptions)); true } ?: false
                     Key.ChannelDown -> dockedZap?.let { it(de.stubebox.tv.player.zapDirection(up = false, playerRemoteOptions)); true } ?: false
                     else -> false
@@ -1190,14 +1186,14 @@ fun StubeboxShell(
                     homeVm.stopPreview()
                     // Live TV set to play externally → the channel went to another app;
                     // don't mount the fullscreen player over it.
-                    if (playerMode != PlayerMode.MINI && !liveVm.externalPlayerOn.value) playerMode = PlayerMode.FULLSCREEN
+                    if (playerMode != PlayerMode.PREVIEW && !liveVm.externalPlayerOn.value) playerMode = PlayerMode.FULLSCREEN
                 }
                 val guidePlayCatchup: (ChannelEntity, de.stubebox.tv.core.database.entity.EpgProgrammeEntity) -> Unit = { ch, prog ->
                     restoreFocus = false
                     liveVm.playCatchupProgramme(ch, prog)
                     zapSource = MainSection.LIVE_TV
                     homeVm.stopPreview()
-                    if (playerMode != PlayerMode.MINI) playerMode = PlayerMode.FULLSCREEN
+                    if (playerMode != PlayerMode.PREVIEW) playerMode = PlayerMode.FULLSCREEN
                 }
                 val sharedPreviewChannel = previewChannel
                 val showSharedPreview = playerMode == PlayerMode.NONE &&
@@ -1642,21 +1638,13 @@ fun StubeboxShell(
           }
       }
 
-      if (multiview == null && (playerMode == PlayerMode.FULLSCREEN || playerMode == PlayerMode.MINI)) {
+      if (multiview == null && (playerMode == PlayerMode.FULLSCREEN || inPip)) {
         val isFull = playerMode == PlayerMode.FULLSCREEN
         Box(
-            modifier = (if (isFull || inPip) {
-                Modifier.fillMaxSize().background(Color.Black)
-            } else {
-                // Dynamic docked size/position: a screen-width fraction at the chosen corner/edge, so it
-                // scales with the panel + UI zoom (never a fixed-size box).
-                Modifier.align(miniPos.alignment).padding(24.dp)
-                    .fillMaxWidth(de.stubebox.tv.core.player.MiniPlayerSize.fraction(miniSizePct)).aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(14.dp)).background(Color.Black)
-            }).then(pipSource),
+            modifier = Modifier.fillMaxSize().background(Color.Black).then(pipSource),
         ) {
             // "Promote Preview": a Live channel playing on ExoPlayer renders the ExoPlayer surface — in BOTH
-            // full-screen AND the docked mini-player (same call site = the surface persists across dock/
+            // full-screen AND the fullscreen (same call site = the surface persists across dock/
             // expand, so playback never blips). Everything else (mpv) renders mpv's surface.
             if (liveOnExo) {
                 de.stubebox.tv.player.ExoPreviewSurface(
@@ -1690,8 +1678,7 @@ fun StubeboxShell(
                     player = player, modifier = Modifier.fillMaxSize(),
                     // Tied to the chosen mini size, but nudged up and floored: a strictly proportional
                     // line would be unreadable in the smallest box.
-                    sizeScale = if (isFull) 1f else {
-                        (de.stubebox.tv.core.player.MiniPlayerSize.fraction(miniSizePct) * 1.5f).coerceIn(0.35f, 0.7f)
+                    sizeScale = 1f)
                     },
                 )
             }
@@ -1773,7 +1760,7 @@ fun StubeboxShell(
                 PlayerHud(
                     player = if (liveOnExo) liveVm.previewEngine else mpvEngine, // HUD drives the active engine
                     onBack = backFromFullscreen,
-                    onPip = dockPlayer, // PiP/dock works for live on either engine now
+                    onPip = previewPlayer, // PiP/preview works for live on either engine now
                     onAudioMode = toAudioMode,
                     // The channel-list overlay draws ABOVE the HUD; while it's open the HUD goes inert so
                     // its hide/error focus grabs can't yank D-pad focus off the overlay.
@@ -2093,17 +2080,17 @@ fun StubeboxShell(
                     )
                 }
             } else if (!inPip) {
-                MiniPlayer(
-                    player = if (liveOnExo) liveVm.previewEngine else mpvEngine,
+                if (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null) {
+                de.stubebox.tv.features.live.VodPreviewStrip(
+                    player = player,
+                    engine = mpvEngine,
                     onExpand = expandPlayer,
                     onClose = exitPlayer,
-                    onCycleSize = { scope.launch { settingsRepo.setMiniPlayerSizePct(de.stubebox.tv.core.player.MiniPlayerSize.next(miniSizePct)) } },
-                    onCyclePosition = { scope.launch { settingsRepo.setMiniPlayerPosition(miniPos.next().name) } },
-                    onAudioMode = toAudioMode,
-                    entryFocusRequester = miniEntryFocus,
+                    entryFocusRequester = previewEntryFocus,
                     onBack = { runCatching { shellContentFocus.requestFocus() } },
-                    modifier = Modifier.fillMaxSize().onFocusChanged { miniHasFocus = it.hasFocus },
+                    modifier = Modifier.fillMaxSize().onFocusChanged { previewHasFocus = it.hasFocus },
                 )
+              }
             }
         }
       }

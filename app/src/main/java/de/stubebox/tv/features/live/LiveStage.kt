@@ -749,3 +749,62 @@ internal fun SharedPreviewStrip(
         }
     }
 }
+
+/**
+ * Preview window for films/episodes (VOD): compact strip row (video left, title/progress/buttons right).
+ * Shell-level, shown when the player is in PREVIEW mode with VOD content. Live never lands here.
+ */
+@Composable
+internal fun VodPreviewStrip(
+    player: de.stubebox.tv.player.StubeboxPlayer,
+    engine: de.stubebox.tv.player.PlaybackEngine,
+    onExpand: () -> Unit,
+    onClose: () -> Unit,
+    entryFocusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val meta by engine.currentMeta.collectAsStateWithLifecycle()
+    val position by engine.position.collectAsStateWithLifecycle()
+    val duration by engine.duration.collectAsStateWithLifecycle()
+    var focused by remember { mutableStateOf(false) }
+    if (focused && onBack != null) androidx.activity.compose.BackHandler { onBack() }
+    Row(
+        modifier.then(Modifier.onFocusChanged { focused = it.hasFocus }.focusGroup()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.width(480.mpx).aspectRatio(16f / 9f).clip(RoundedCornerShape(28.mpx)).background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            de.stubebox.tv.player.MpvVideoSurface(player = player, modifier = Modifier.fillMaxSize())
+        }
+        Column(Modifier.weight(1f).padding(start = 28.mpx)) {
+            Text(
+                meta.title ?: "",
+                style = stageText(32, 800, (-0.5).mpxSp),
+                color = StageColors.Text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (duration > 0L) {
+                val frac = (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                StageProgress(frac, Modifier.fillMaxWidth().padding(top = 10.mpx))
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.mpx),
+                modifier = Modifier.padding(top = 14.mpx),
+            ) {
+                androidx.tv.material3.Button(
+                    onClick = onExpand,
+                    modifier = if (entryFocusRequester != null) Modifier.focusRequester(entryFocusRequester) else Modifier,
+                ) {
+                    Text("[ ]", style = stageText(24, 700), color = StageColors.Text)
+                }
+                androidx.tv.material3.Button(onClick = onClose) {
+                    Text("X", style = stageText(24, 700), color = StageColors.Text)
+                }
+            }
+        }
+    }
+}

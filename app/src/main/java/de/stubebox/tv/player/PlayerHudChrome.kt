@@ -519,15 +519,12 @@ internal fun BottomBar(
                                 CtrlButton(StubeboxIcon.VIDEO, active = pick != null, label = stringResource(R.string.player_tool_quality)) { onOpenDialog(HudDialog.QUALITY) }
                             }
                         }
-                        PlayerControl.MINI_PLAYER -> if (onPip != null) {
-                            CtrlButton(StubeboxIcon.PIP, label = stringResource(R.string.player_tool_mini)) { onPip() }
-                        }
+                        PlayerControl.MINI_PLAYER -> Unit
                         PlayerControl.AUDIO_ONLY -> if (onAudioMode != null) {
                             CtrlButton(StubeboxIcon.HEADPHONES, label = stringResource(R.string.player_tool_audio_only)) { onAudioMode() }
                         }
                         // Live only, and only once the user has switched Multiview on: four tiles
-                        // from the channel already playing. Next to the mini-player button, which is
-                        // its nearest relative.
+                        // from the channel already playing.
                         PlayerControl.MULTIVIEW -> if (onMultiview != null) {
                             CtrlButton(StubeboxIcon.LIST_GRID, label = stringResource(R.string.multiview_button)) { onMultiview() }
                         }
