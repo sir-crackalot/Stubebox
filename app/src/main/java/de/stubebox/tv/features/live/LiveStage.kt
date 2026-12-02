@@ -781,7 +781,7 @@ internal fun VodPreviewStrip(
         }
         Column(Modifier.weight(1f).padding(start = 28.mpx)) {
             Text(
-                meta.title ?: "",
+                meta.title.orEmpty(),
                 style = stageText(32, 800, (-0.5).mpxSp),
                 color = StageColors.Text,
                 maxLines = 2,
@@ -799,10 +799,10 @@ internal fun VodPreviewStrip(
                     onClick = onExpand,
                     modifier = if (entryFocusRequester != null) Modifier.focusRequester(entryFocusRequester) else Modifier,
                 ) {
-                    Text("[ ]", style = stageText(24, 700), color = StageColors.Text)
+                    StubeboxIcon(StubeboxIcon.EXPAND, tint = StageColors.Text, modifier = Modifier.size(28.mpx))
                 }
                 androidx.tv.material3.Button(onClick = onClose) {
-                    Text("X", style = stageText(24, 700), color = StageColors.Text)
+                    StubeboxIcon(StubeboxIcon.CLOSE, tint = StageColors.Text, modifier = Modifier.size(28.mpx))
                 }
             }
         }
