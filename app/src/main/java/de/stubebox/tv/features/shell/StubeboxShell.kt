@@ -709,7 +709,7 @@ fun StubeboxShell(
         Unit
     }
     // Back out of fullscreen: a film/episode (or its download/recording) docks into the
-    // mini-player and keeps playing across window switches; live exits into its window,
+    // preview strip and keeps playing across window switches; live exits into its window,
     // where the preview/strip carry it on. playingCategoryId() reads live player state,
     // so - unlike a collected flag - it can never go stale.
     val backFromFullscreen = {
@@ -1212,6 +1212,25 @@ fun StubeboxShell(
                             top = 120.mpx,
                             bottom = 12.mpx,
                         ),
+                    )
+                }
+                val showVodPreview = multiview == null && !inPip &&
+                    playerMode == PlayerMode.PREVIEW &&
+                    (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null)
+                if (showVodPreview) {
+                    de.stubebox.tv.features.live.VodPreviewStrip(
+                        player = player,
+                        engine = mpvEngine,
+                        onExpand = expandPlayer,
+                        onClose = exitPlayer,
+                        entryFocusRequester = previewEntryFocus,
+                        onBack = { runCatching { shellContentFocus.requestFocus() } },
+                        modifier = Modifier.fillMaxWidth().padding(
+                            start = (if (navStyle == de.stubebox.tv.core.settings.SettingsRepository.NavStyle.DOCKED) de.stubebox.tv.features.shell.components.railDockedReserve(navSize) else 0.dp) + 64.mpx,
+                            end = 64.mpx,
+                            top = 120.mpx,
+                            bottom = 12.mpx,
+                        ).onFocusChanged { previewHasFocus = it.hasFocus },
                     )
                 }
                 Box(
@@ -2078,18 +2097,6 @@ fun StubeboxShell(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-            } else if (!inPip) {
-                if (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null) {
-                de.stubebox.tv.features.live.VodPreviewStrip(
-                    player = player,
-                    engine = mpvEngine,
-                    onExpand = expandPlayer,
-                    onClose = exitPlayer,
-                    entryFocusRequester = previewEntryFocus,
-                    onBack = { runCatching { shellContentFocus.requestFocus() } },
-                    modifier = Modifier.fillMaxSize().onFocusChanged { previewHasFocus = it.hasFocus },
-                )
-              }
             }
         }
       }
