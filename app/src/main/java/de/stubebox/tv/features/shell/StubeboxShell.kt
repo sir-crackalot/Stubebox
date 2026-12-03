@@ -579,9 +579,9 @@ fun StubeboxShell(
         if (selectedSection != MainSection.EPG) { de.stubebox.tv.core.util.Perf.stamp("epg-preload"); epgVm.load() }
     }
 
-    // Opening content from a browse screen goes fullscreen — UNLESS the player is already docked as a
-    // mini-player, in which case it stays docked and just swaps to the newly-selected stream (the VM
-    // already started it), so picking a channel updates the PiP window in place (#6).
+    // Opening content from a browse screen goes fullscreen — unless the app is leaving into a
+    // picture-in-picture window, in which case the newly-selected stream swaps in place (#6).
+    // Callers stop any previewing VOD item BEFORE starting the new stream (see stopVodPreview).
     fun openFullscreen(source: MainSection = selectedSection) {
         restoreFocus = false
         zapSource = source
@@ -597,7 +597,7 @@ fun StubeboxShell(
         // A new stream is opening — make sure any Audio Mode video-off state is cleared, else mpv keeps
         // `vid=no` and the new item would play with no picture.
         player.exitAudioOnly(); runCatching { liveVm.previewEngine.exitAudioOnly() }
-        if (playerMode != PlayerMode.PREVIEW) playerMode = PlayerMode.FULLSCREEN
+        if (!inPip) playerMode = PlayerMode.FULLSCREEN
     }
     // Restore video output on both engines (no-op unless we were in Audio Mode). mpv `vid=auto` /
     // ExoPlayer surface is re-attached by the surface remount right after.
@@ -716,6 +716,22 @@ fun StubeboxShell(
         if (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null) previewPlayer()
         else exitPlayer()
     }
+    // A live start from a window (channel list, browser, guide, reminder) while a film/episode sits
+    // in the preview strip: stop the VOD item first and drop back to no-player mode, so the live
+    // stream takes the window preview / fullscreen instead of playing audio-only behind a stuck mode.
+    // No-op unless a VOD item is previewing outside picture-in-picture.
+    val stopVodPreview = {
+        if (!inPip && playerMode == PlayerMode.PREVIEW &&
+            (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null)) {
+            movieVm.saveProgressNow()
+            seriesVm.saveEpisodeProgressNow()
+            player.stop()
+            playerMode = PlayerMode.NONE
+            restoreFocus = true
+            focusRail()
+        }
+        Unit
+    }
     // Switch the current stream to audio-only and surface the now-playing bar in the top bar. Stop the
     // video decoder FIRST, then drop the video surface by leaving FULLSCREEN/PREVIEW.
     val toAudioMode = {
@@ -811,7 +827,7 @@ fun StubeboxShell(
             scope.launch {
                 when (target.kind) {
                     de.stubebox.tv.features.home.ContinueKind.LIVE ->
-                        if (liveVm.ensurePlayingByIdAsync(target.channelId)) openFullscreen(MainSection.LIVE_TV)
+                        if (run { stopVodPreview(); liveVm.ensurePlayingByIdAsync(target.channelId) }) openFullscreen(MainSection.LIVE_TV)
                     de.stubebox.tv.features.home.ContinueKind.MOVIE ->
                         if (movieVm.playByIdAsync(target.movieId, target.positionMs) && !movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES)
                     de.stubebox.tv.features.home.ContinueKind.EPISODE ->
@@ -1181,19 +1197,21 @@ fun StubeboxShell(
                 val liveView by liveVm.liveView.collectAsStateWithLifecycle()
                 val guidePlayChannel: (ChannelEntity, List<ChannelEntity>, de.stubebox.tv.core.live.LiveKey) -> Unit = { ch, channels, key ->
                     restoreFocus = false
+                    stopVodPreview()
                     liveVm.watchFromGuide(ch, channels, key)
                     zapSource = MainSection.LIVE_TV
                     homeVm.stopPreview()
                     // Live TV set to play externally → the channel went to another app;
                     // don't mount the fullscreen player over it.
-                    if (playerMode != PlayerMode.PREVIEW && !liveVm.externalPlayerOn.value) playerMode = PlayerMode.FULLSCREEN
+                    if (!inPip && !liveVm.externalPlayerOn.value) playerMode = PlayerMode.FULLSCREEN
                 }
                 val guidePlayCatchup: (ChannelEntity, de.stubebox.tv.core.database.entity.EpgProgrammeEntity) -> Unit = { ch, prog ->
                     restoreFocus = false
+                    stopVodPreview()
                     liveVm.playCatchupProgramme(ch, prog)
                     zapSource = MainSection.LIVE_TV
                     homeVm.stopPreview()
-                    if (playerMode != PlayerMode.PREVIEW) playerMode = PlayerMode.FULLSCREEN
+                    if (!inPip) playerMode = PlayerMode.FULLSCREEN
                 }
                 val sharedPreviewChannel = previewChannel
                 val showSharedPreview = playerMode == PlayerMode.NONE &&
@@ -1274,7 +1292,7 @@ fun StubeboxShell(
                                 onSelectSection(MainSection.SETTINGS)
                             },
                             // The same paths Home uses, so the engine ladder, resume and Continue all apply.
-                            onPlayChannel = { id -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id)) openFullscreen(MainSection.LIVE_TV) } },
+                            onPlayChannel = { id -> scope.launch { stopVodPreview(); if (liveVm.ensurePlayingByIdAsync(id)) openFullscreen(MainSection.LIVE_TV) } },
                             onPlayMovie = { id, pos -> scope.launch { if (movieVm.playByIdAsync(id, pos) && !movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES) } },
                             onPlayEpisode = { seriesId, epId, pos -> scope.launch { if (seriesVm.playFromHomeAsync(seriesId, epId, pos) && !seriesVm.externalPlayerOn.value) openFullscreen(MainSection.SERIES) } },
                             onOpenSeries = { id -> seriesVm.openSeriesById(id); restoreFocus = true; onSelectSection(MainSection.SERIES) },
@@ -1320,7 +1338,7 @@ fun StubeboxShell(
                             // (mounting it spins up mpv even though playback went to the external app).
                             onPlayMovie = { id, pos -> scope.launch { if (movieVm.playByIdAsync(id, pos) && !movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES) } },
                             onPlayEpisode = { seriesId, epId, pos -> scope.launch { if (seriesVm.playFromHomeAsync(seriesId, epId, pos) && !seriesVm.externalPlayerOn.value) openFullscreen(MainSection.SERIES) } },
-                            onPlayChannel = { id, zap -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id, zap)) openFullscreen(MainSection.LIVE_TV) } },
+                            onPlayChannel = { id, zap -> scope.launch { stopVodPreview(); if (liveVm.ensurePlayingByIdAsync(id, zap)) openFullscreen(MainSection.LIVE_TV) } },
                             onActivateTrending = { selected, onUnavailable ->
                                 scope.launch {
                                     when (val current = homeVm.revalidateTrendingItem(selected)) {
@@ -1470,7 +1488,7 @@ fun StubeboxShell(
                         )
 
                         selectedSection == MainSection.SPORTS -> de.stubebox.tv.features.sports.SportsScreen(
-                            onPlayChannel = { ch, zap -> scope.launch { if (liveVm.ensurePlayingByIdAsync(ch.id, zap)) openFullscreen(MainSection.LIVE_TV) } },
+                            onPlayChannel = { ch, zap -> scope.launch { stopVodPreview(); if (liveVm.ensurePlayingByIdAsync(ch.id, zap)) openFullscreen(MainSection.LIVE_TV) } },
                             onAddPlaylist = { onSelectSection(MainSection.SETTINGS) },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             onEntryHook = { sportsEntry = it },
@@ -1999,7 +2017,7 @@ fun StubeboxShell(
                 val watchReminder: (de.stubebox.tv.core.database.entity.ReminderEntity) -> Unit = { r ->
                     scope.launch {
                         reminderManager.dismiss(r.id)
-                        if (liveVm.ensurePlayingByIdAsync(r.channelId)) openFullscreen(MainSection.LIVE_TV)
+                        if (run { stopVodPreview(); liveVm.ensurePlayingByIdAsync(r.channelId) }) openFullscreen(MainSection.LIVE_TV)
                     }
                 }
                 val reminderText = dueReminder?.let { listOf(it.title, de.stubebox.tv.features.epg.reminderEyebrow(it)).joinToString(" · ") }
@@ -2051,7 +2069,7 @@ fun StubeboxShell(
                             entryChannelId = liveVm::peekEntryChannel,
                             onPickCategory = liveVm::peekCategory,
                             onFocusChannel = { liveVm.rememberPeekFocus(it.id) },
-                            onWatch = { liveVm.watchFromPeek(it); showChannelList = false },
+                            onWatch = { stopVodPreview(); liveVm.watchFromPeek(it); showChannelList = false },
                             onDismiss = { liveVm.hideCategoryBrowser(); showChannelList = false },
                             nowPlaying = overlayNowPlaying,
                             nowProgrammes = overlayProgrammes,
@@ -2072,7 +2090,7 @@ fun StubeboxShell(
                             playlistMarks = overlayPlaylistMarks,
                             title = zapOverlayTitle,
                             showNumbers = directTuneEnabled,
-                            onSelect = { liveVm.ensurePlaying(it); showChannelList = false },
+                            onSelect = { stopVodPreview(); liveVm.ensurePlaying(it); showChannelList = false },
                             onDismiss = { showChannelList = false },
                             onOpenCategories = { liveVm.openChannelBrowser() },
                             modifier = Modifier.fillMaxSize(),
