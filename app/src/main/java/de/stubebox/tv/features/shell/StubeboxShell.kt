@@ -597,7 +597,7 @@ fun StubeboxShell(
         // A new stream is opening — make sure any Audio Mode video-off state is cleared, else mpv keeps
         // `vid=no` and the new item would play with no picture.
         player.exitAudioOnly(); runCatching { liveVm.previewEngine.exitAudioOnly() }
-        if (!inPip) playerMode = PlayerMode.FULLSCREEN
+        if (playerMode != PlayerMode.PREVIEW || movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null) playerMode = PlayerMode.FULLSCREEN
     }
     // Restore video output on both engines (no-op unless we were in Audio Mode). mpv `vid=auto` /
     // ExoPlayer surface is re-attached by the surface remount right after.
@@ -716,22 +716,6 @@ fun StubeboxShell(
         if (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null) previewPlayer()
         else exitPlayer()
     }
-    // A live start from a window (channel list, browser, guide, reminder) while a film/episode sits
-    // in the preview strip: stop the VOD item first and drop back to no-player mode, so the live
-    // stream takes the window preview / fullscreen instead of playing audio-only behind a stuck mode.
-    // No-op unless a VOD item is previewing outside picture-in-picture.
-    val stopVodPreview = {
-        if (!inPip && playerMode == PlayerMode.PREVIEW &&
-            (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null)) {
-            movieVm.saveProgressNow()
-            seriesVm.saveEpisodeProgressNow()
-            player.stop()
-            playerMode = PlayerMode.NONE
-            restoreFocus = true
-            focusRail()
-        }
-        Unit
-    }
     // Switch the current stream to audio-only and surface the now-playing bar in the top bar. Stop the
     // video decoder FIRST, then drop the video surface by leaving FULLSCREEN/PREVIEW.
     val toAudioMode = {
@@ -755,6 +739,22 @@ fun StubeboxShell(
         videoAspect = if (liveOnExo) liveVm.previewEngine.videoAspect else player.videoAspect,
         onReturnToApp = { if (playerMode == PlayerMode.PREVIEW) expandPlayer() },
     )
+    // A live start from a window (channel list, browser, guide, reminder) while a film/episode sits
+    // in the preview strip: stop the VOD item first and drop back to no-player mode, so the live
+    // stream takes the window preview / fullscreen instead of playing audio-only behind a stuck mode.
+    // No-op unless a VOD item is previewing outside picture-in-picture.
+    val stopVodPreview = {
+        if (!inPip && playerMode == PlayerMode.PREVIEW &&
+            (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null)) {
+            movieVm.saveProgressNow()
+            seriesVm.saveEpisodeProgressNow()
+            player.stop()
+            playerMode = PlayerMode.NONE
+            restoreFocus = true
+            focusRail()
+        }
+        Unit
+    }
     val nowPlayingRail = when (playerMode) {
         PlayerMode.PREVIEW, PlayerMode.AUDIO -> de.stubebox.tv.features.shell.components.NowPlayingRail(
             // Only a live channel has a logo to show; a movie or an episode falls back to the play mark.
