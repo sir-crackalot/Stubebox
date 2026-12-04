@@ -196,7 +196,7 @@ fun EpgScreen(
     /** "Watch from start" on a catch-up programme. Required for the same reason, and additionally so the
      *  archive is tracked as catch-up playback (which decides what engine toggle the player HUD offers). */
     onPlayCatchup: (channel: ChannelEntity, programme: EpgProgrammeEntity) -> Unit,
-    /** False while the full-screen or mini player owns the video surface. */
+    /** False while the full-screen or preview window owns the video surface. */
     previewEnabled: Boolean = true,
     liveMode: Boolean = false,
     onListView: () -> Unit = {},

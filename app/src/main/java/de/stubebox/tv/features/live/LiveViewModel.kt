@@ -400,10 +400,10 @@ class LiveViewModel(
     @Volatile private var miniPlaying: ChannelEntity? = null
     @Volatile private var miniOpen = false
 
-    /** The channel the player is on: during a mini-player browse, the one playing, not the one highlighted. */
+    /** The channel the player is on: during a preview browse, the one playing, not the one highlighted. */
     val playingChannel: ChannelEntity? get() = miniPlaying ?: _previewChannel.value
 
-    /** The shell's player mode: [mini] while the mini player is up, [open] while any player is. */
+    /** The shell's player mode: [mini] while the preview window is up, [open] while any player is. */
     fun onPlayerMode(mini: Boolean, open: Boolean) {
         miniOpen = mini
         if (mini) return
@@ -412,7 +412,7 @@ class LiveViewModel(
         if (open && _previewChannel.value?.id != playing.id) _previewChannel.value = playing
     }
 
-    /** Focus moved [_previewChannel] to [channel]; keep what the mini player is playing first. */
+    /** Focus moved [_previewChannel] to [channel]; keep what the preview window is playing first. */
     private fun browseTo(channel: ChannelEntity) {
         if (miniOpen && miniPlaying == null) _previewChannel.value?.takeIf { it.id != channel.id }?.let { miniPlaying = it }
         _previewChannel.value = channel
@@ -1033,13 +1033,13 @@ class LiveViewModel(
         // to start at the top don't also get yanked to a saved channel on re-entry. The category restore
         // above is a separate toggle ("Remember last category — Live TV").
         viewModelScope.launch {
-            // A browse behind the mini player is not a channel watched: the playing one stays saved.
+            // A browse behind the preview window is not a channel watched: the playing one stays saved.
             _previewChannel.drop(1).filterNotNull().map { it.id }.debounce(800).filter { miniPlaying == null }.distinctUntilChanged()
                 .collect { settings.setLastLiveChannelId(it) }
         }
         // Again after a profile switch, each profile has its own: the previous profile's channel is
         // replaced (or cleared when this one has none), the preview disarmed as at launch. Left alone
-        // while the mini player plays.
+        // while the preview window plays.
         viewModelScope.launch {
             var atLaunch = true
             ctx.filter { it.profileId >= 0 }.map { it.profileId }.distinctUntilChanged().collect { pid ->

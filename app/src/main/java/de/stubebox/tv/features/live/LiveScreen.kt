@@ -180,7 +180,7 @@ fun LiveScreen(
     // stopped on fullscreen exit (shell BackHandler) instead.
 
     // In-pane preview: play the focused channel after the focus settles (700ms). Disabled while the
-    // fullscreen/mini player owns the surface (previewEnabled=false) to avoid two surfaces fighting.
+    // fullscreen/preview owns the surface (previewEnabled=false) to avoid two surfaces fighting.
     LaunchedEffect(previewChannel?.id, effectivePreview, previewArmed, previewOnOk) {
         // previewArmed gates the case where the last channel was restored on startup — we don't auto-preview
         // it until the user actually focuses a channel (then it plays normally).

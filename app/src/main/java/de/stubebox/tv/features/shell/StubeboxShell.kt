@@ -180,8 +180,7 @@ fun StubeboxShell(
     var trendingSearchActive by remember { mutableStateOf(false) }
     val player = koinInject<StubeboxPlayer>()
     val channelVersions = koinInject<de.stubebox.tv.core.live.ChannelVersions>()
-    // Docked mini-player size (% of screen width) + position, configurable in Settings and from the
-    // mini-player's own controls. Read straight from settings so both entry points stay in sync.
+    // Shared settings repo for the player-related reads below.
     val settingsRepo = koinInject<de.stubebox.tv.core.settings.SettingsRepository>()
     val remoteShortcutsEnabled by settingsRepo.chNavEnabled.collectAsStateWithLifecycle(initialValue = true)
     val clockColors by settingsRepo.clockColors.collectAsStateWithLifecycle(initialValue = de.stubebox.tv.core.settings.ClockColors())
@@ -282,7 +281,7 @@ fun StubeboxShell(
     // rather than the live stream — the HUD swaps live-only controls for the VOD ones.
     val catchupActive by liveVm.catchupActive.collectAsStateWithLifecycle()
     val vodExoActive by player.exoActiveState.collectAsStateWithLifecycle()
-    // Auto frame rate: only ever applied to the FULL-SCREEN surface (never the mini-player or the
+    // Auto frame rate: only ever applied to the FULL-SCREEN surface (never the preview window or the
     // in-pane Live preview) — see FrameRateController.
     val autoFrameRateFilms by settingsRepo.autoFrameRateFilms.collectAsStateWithLifecycle(initialValue = false)
     val autoFrameRateLive by settingsRepo.autoFrameRateLive.collectAsStateWithLifecycle(initialValue = false)
@@ -605,10 +604,10 @@ fun StubeboxShell(
         player.exitAudioOnly()
         runCatching { liveVm.previewEngine.exitAudioOnly() }
     }
-    // The mini-player's own expand button always maximizes.
+    // The preview window's own expand button always maximizes.
     val expandPlayer = {
         // Before the mode flips, so the HUD's first frame already shows the channel playing, not the
-        // row last highlighted behind the mini player.
+        // row last highlighted behind the preview window.
         liveVm.onPlayerMode(mini = false, open = true)
         resumeVideo(); restoreFocus = false; playerMode = PlayerMode.FULLSCREEN
     }
@@ -947,7 +946,7 @@ fun StubeboxShell(
         }
     }
 
-    // Stop a leftover live preview in Home, More and Settings (never while fullscreen/mini/audio plays).
+    // Stop a leftover live preview in Home, More and Settings (never while fullscreen/preview/audio plays).
     // Everywhere else it keeps running and the shared strip shows it (Movies, Series, Sports, Downloads).
     // The preview runs on the ExoPlayer live engine, not mpv: stopping only mpv here (as when the preview
     // was mpv) left it decoding and holding a provider connection after a shortcut or deep link out.
@@ -1126,11 +1125,11 @@ fun StubeboxShell(
                 }
             },
     ) {
-      // Browse UI — hidden while the player is fullscreen (stays visible behind the docked mini-player).
+      // Browse UI — hidden while the player is fullscreen (stays visible behind the preview window).
       if (playerMode != PlayerMode.FULLSCREEN) {
         Column(
             modifier = Modifier.fillMaxSize()
-                // One group with a restorer: leaving for the mini player and coming back lands on the
+                // One group with a restorer: leaving for the preview window and coming back lands on the
                 // exact control that was focused, without every screen having to remember its own.
                 .focusRequester(shellContentFocus)
                 .focusRestorer()
@@ -1597,7 +1596,7 @@ fun StubeboxShell(
           de.stubebox.tv.features.shell.components.SyncStatusPill(modifier = Modifier.align(Alignment.BottomCenter))
       }
 
-      // Player surface — hoisted so it persists across fullscreen <-> mini (same call site = the
+      // Player surface — hoisted so it persists across fullscreen <-> preview (same call site = the
       // SurfaceView isn't recreated when docking/expanding, so playback never blips). NOT composed in
       // AUDIO mode: there's no video surface — audio plays and the top-bar now-playing bar drives it.
       // Multiview draws over everything, including the player it grew out of, and owns its own
@@ -1707,7 +1706,7 @@ fun StubeboxShell(
                 de.stubebox.tv.player.AudioOnlyBadge(modifier = Modifier.fillMaxSize(), compact = !isFull)
             }
             // Direct render mode: mpv can't draw subtitles on the decoder-owned surface — the app does.
-            // Also drawn docked: the mini-player is a real watching mode for a subtitled film, and
+            // Also drawn docked: the preview window is a real watching mode for a subtitled film, and
             // dropping the only line of dialogue there made subtitles look broken. Scaled to the box.
             if (!liveOnExo && !inPip) {
                 de.stubebox.tv.player.SubtitleOverlay(

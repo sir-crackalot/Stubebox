@@ -180,7 +180,7 @@ fun ExoPreviewSurface(
     // reconfigure the display while the user is just scrolling the channel list.
     val fps by engine.videoFps.collectAsStateWithLifecycle()
     // Media3 has its own Surface.setFrameRate path, independent of FrameRateController. Keep it off in
-    // previews/mini-player and make the full-screen path obey the same AFR setting.
+    // previews and make the full-screen path obey the same AFR setting.
     LaunchedEffect(engine, autoFrameRate) { engine.setAutoFrameRateEnabled(autoFrameRate) }
     AutoFrameRateEffect(fps, autoFrameRate)
     BoxWithConstraints(modifier.background(Color.Black).clipToBounds(), contentAlignment = Alignment.Center) {

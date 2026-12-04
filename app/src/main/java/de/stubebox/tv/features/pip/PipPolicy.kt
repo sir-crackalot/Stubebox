@@ -8,7 +8,7 @@ internal data class PipConditions(
     val optionOn: Boolean,
     /** The TV offers picture-in-picture at all. */
     val supported: Boolean,
-    /** Video is on screen full screen or in the mini-player. */
+    /** Video is on screen full screen or in the preview window. */
     val playerShown: Boolean,
     /** Multiview is open: several streams, no single picture to keep. */
     val multiview: Boolean,

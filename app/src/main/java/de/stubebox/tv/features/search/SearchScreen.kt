@@ -157,7 +157,7 @@ fun SearchScreen(
     onChildFocused: () -> Unit,
     /** The channel panel is Live TV's own: its preview engine, guide data and Preview setting. */
     liveVm: LiveViewModel,
-    /** False while the fullscreen or mini player owns the picture. */
+    /** False while the fullscreen or preview window owns the picture. */
     previewEnabled: Boolean,
     modifier: Modifier = Modifier,
     vm: SearchViewModel = koinViewModel(),

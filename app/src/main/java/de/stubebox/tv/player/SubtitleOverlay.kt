@@ -38,7 +38,7 @@ import de.stubebox.tv.ui.theme.asComposeFamily
 fun SubtitleOverlay(
     player: StubeboxPlayer,
     modifier: Modifier = Modifier,
-    /** Shrinks text and insets so the same overlay fits the docked mini-player; 1f = full screen. */
+    /** Shrinks text and insets so the same overlay fits the docked preview window; 1f = full screen. */
     sizeScale: Float = 1f,
 ) {
     val text by player.subText.collectAsStateWithLifecycle()
@@ -48,7 +48,7 @@ fun SubtitleOverlay(
     // 45%-black box, centred 56dp above the bottom edge.
     val styleOn by settings.subtitleStyleEnabled.collectAsStateWithLifecycle(initialValue = false)
     // This overlay draws mpv's own subtitle line (polled from the direct render path), so it takes the
-    // mpv size — including in the mini player, where sizeScale then shrinks it to the window.
+    // mpv size — including in the preview window, where sizeScale then shrinks it to the window.
     val scale by settings.subtitleScaleMpv.collectAsStateWithLifecycle(initialValue = SubtitleStyle.SCALE_DEFAULT)
     val font by settings.subtitleFont.collectAsStateWithLifecycle(initialValue = null)
     val colorHex by settings.subtitleColor.collectAsStateWithLifecycle(initialValue = SubtitleStyle.COLOR_DEFAULT)
