@@ -82,7 +82,6 @@ internal fun remoteActionLabel(action: RemoteShortcutAction): String = stringRes
         RemoteShortcutAction.CONTINUE_LAST_WATCHED -> R.string.settings_remote_action_continue
         RemoteShortcutAction.FOCUS_NOW_PLAYING -> R.string.settings_remote_action_focus_now_playing
         RemoteShortcutAction.EXPAND_NOW_PLAYING -> R.string.settings_remote_action_expand_now_playing
-        RemoteShortcutAction.ENTER_MINI_PLAYER -> R.string.settings_remote_action_mini_player
         RemoteShortcutAction.ENTER_AUDIO_MODE -> R.string.player_tool_audio_only
         RemoteShortcutAction.PLAY_PAUSE -> R.string.settings_remote_action_play_pause
         RemoteShortcutAction.PAGE_TOWARD_FIRST -> R.string.settings_remote_action_page_first
@@ -112,7 +111,6 @@ internal fun remoteActionIcon(action: RemoteShortcutAction): StubeboxIcon = when
     RemoteShortcutAction.CONTINUE_LAST_WATCHED, RemoteShortcutAction.PLAY_PAUSE -> StubeboxIcon.PLAY
     RemoteShortcutAction.FOCUS_NOW_PLAYING -> StubeboxIcon.FOCUS_HIGHLIGHT
     RemoteShortcutAction.EXPAND_NOW_PLAYING -> StubeboxIcon.EXPAND
-    RemoteShortcutAction.ENTER_MINI_PLAYER -> StubeboxIcon.PIP
     RemoteShortcutAction.ENTER_AUDIO_MODE, RemoteShortcutAction.OPEN_AUDIO_CONTROLS -> StubeboxIcon.AUDIO
     RemoteShortcutAction.PAGE_TOWARD_FIRST, RemoteShortcutAction.JUMP_TO_FIRST -> StubeboxIcon.SKIP_PREVIOUS
     RemoteShortcutAction.PAGE_TOWARD_LAST, RemoteShortcutAction.JUMP_TO_LAST -> StubeboxIcon.SKIP_NEXT

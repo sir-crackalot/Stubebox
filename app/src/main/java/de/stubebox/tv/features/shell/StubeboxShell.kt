@@ -875,7 +875,6 @@ fun StubeboxShell(
             RemoteShortcutAction.CONTINUE_LAST_WATCHED -> continueLastWatched()
             RemoteShortcutAction.FOCUS_NOW_PLAYING -> enterNowPlaying()
             RemoteShortcutAction.EXPAND_NOW_PLAYING -> if (playerMode == PlayerMode.PREVIEW || playerMode == PlayerMode.AUDIO) expandPlayer()
-            RemoteShortcutAction.ENTER_MINI_PLAYER -> if (playerMode == PlayerMode.FULLSCREEN) previewPlayer()
             RemoteShortcutAction.ENTER_AUDIO_MODE -> if (playerMode == PlayerMode.FULLSCREEN || playerMode == PlayerMode.PREVIEW) toAudioMode()
             RemoteShortcutAction.PLAY_PAUSE -> if (playerMode != PlayerMode.NONE) activeEngine.togglePlayPause()
             RemoteShortcutAction.RETURN_TO_LIVE -> if (playerMode != PlayerMode.NONE && zapSource == MainSection.LIVE_TV && timeshifted) liveVm.goToLive()

@@ -472,7 +472,7 @@ internal fun BottomBar(
                         }
                         // Belongs to the tools cluster; `clusterFor` never hands them to this loop.
                         PlayerControl.BRIGHTNESS, PlayerControl.CHANNEL_LIST, PlayerControl.ENGINE,
-                        PlayerControl.ASPECT, PlayerControl.QUALITY, PlayerControl.MINI_PLAYER, PlayerControl.AUDIO_ONLY,
+                        PlayerControl.ASPECT, PlayerControl.QUALITY, PlayerControl.AUDIO_ONLY,
                         PlayerControl.MULTIVIEW, PlayerControl.RECORD, PlayerControl.SLEEP_TIMER,
                         PlayerControl.INFO, PlayerControl.REPORT,
                         -> Unit
@@ -519,7 +519,6 @@ internal fun BottomBar(
                                 CtrlButton(StubeboxIcon.VIDEO, active = pick != null, label = stringResource(R.string.player_tool_quality)) { onOpenDialog(HudDialog.QUALITY) }
                             }
                         }
-                        PlayerControl.MINI_PLAYER -> Unit
                         PlayerControl.AUDIO_ONLY -> if (onAudioMode != null) {
                             CtrlButton(StubeboxIcon.HEADPHONES, label = stringResource(R.string.player_tool_audio_only)) { onAudioMode() }
                         }
