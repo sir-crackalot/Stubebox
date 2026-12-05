@@ -708,12 +708,29 @@ fun StubeboxShell(
         Unit
     }
     // Back out of fullscreen: a film/episode (or its download/recording) docks into the
-    // preview strip and keeps playing across window switches; live exits into its window,
-    // where the preview/strip carry it on. playingCategoryId() reads live player state,
-    // so - unlike a collected flag - it can never go stale.
+    // preview strip and keeps playing across window switches; live docks the same way now,
+    // so the rail keeps its "Aktuelle Wiedergabe" entry. The preview is always unmuted here
+    // (Ton an); only the strip's X button stops the stream. playingCategoryId() reads live
+    // player state, so - unlike a collected flag - it can never go stale.
+    // Dock live into PREVIEW with sound on. Fullscreen was unmuted, but re-assert it: the pane
+    // path is muted, and this must never inherit that.
+    val previewLive = {
+        if (liveOnExo) liveVm.previewEngine.setMuted(false) else player.setMuted(false)
+        previewPlayer()
+        Unit
+    }
     val backFromFullscreen = {
         if (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null) previewPlayer()
+        else if (zapSource == MainSection.LIVE_TV && previewChannel != null) previewLive()
         else exitPlayer()
+    }
+    // Closing the live preview strip: the ONLY active stop for a docked live stream.
+    // VOD's onClose is exitPlayer alone (mpv stops there); live on ExoPlayer would otherwise
+    // keep playing detached and the pane would re-take it.
+    val closeLivePreview = {
+        liveVm.stopPreview()
+        exitPlayer()
+        Unit
     }
     // Switch the current stream to audio-only and surface the now-playing bar in the top bar. Stop the
     // video decoder FIRST, then drop the video surface by leaving FULLSCREEN/PREVIEW.
@@ -1239,6 +1256,35 @@ fun StubeboxShell(
                         engine = mpvEngine,
                         onExpand = expandPlayer,
                         onClose = exitPlayer,
+                        entryFocusRequester = previewEntryFocus,
+                        onBack = { runCatching { shellContentFocus.requestFocus() } },
+                        modifier = Modifier.fillMaxWidth().padding(
+                            start = (if (navStyle == de.stubebox.tv.core.settings.SettingsRepository.NavStyle.DOCKED) de.stubebox.tv.features.shell.components.railDockedReserve(navSize) else 0.dp) + 64.mpx,
+                            end = 64.mpx,
+                            top = 120.mpx,
+                            bottom = 12.mpx,
+                        ).onFocusChanged { previewHasFocus = it.hasFocus },
+                    )
+                }
+                // Live TV docked like VOD: Back from fullscreen keeps the channel playing with sound
+                // in this strip; the rail keeps "Aktuelle Wiedergabe" to expand or stop it. Stopp erfolgt
+                // nur aktiv ueber das X im Strip (closeLivePreview). Mutually exclusive mit VOD (ein Live-
+                // Start stoppt ein previewendes VOD-Item vorher via stopVodPreview).
+                val showLivePreview = multiview == null && !inPip &&
+                    playerMode == PlayerMode.PREVIEW &&
+                    zapSource == MainSection.LIVE_TV && previewChannel != null &&
+                    movieVm.playingCategoryId() == null && seriesVm.playingCategoryId() == null
+                if (showLivePreview) {
+                    de.stubebox.tv.features.live.LivePreviewStrip(
+                        channel = previewChannel,
+                        nowNext = sharedNowNext,
+                        previewEngine = liveVm.previewEngine,
+                        mpvPlayer = player,
+                        mpvEngine = mpvEngine,
+                        liveOnExo = liveOnExo,
+                        singleSessionBlocked = sharedPreviewBlocked,
+                        onExpand = expandPlayer,
+                        onClose = closeLivePreview,
                         entryFocusRequester = previewEntryFocus,
                         onBack = { runCatching { shellContentFocus.requestFocus() } },
                         modifier = Modifier.fillMaxWidth().padding(

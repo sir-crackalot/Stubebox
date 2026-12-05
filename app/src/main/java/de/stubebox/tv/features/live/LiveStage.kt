@@ -752,7 +752,7 @@ internal fun SharedPreviewStrip(
 
 /**
  * Preview window for films/episodes (VOD): compact strip row (video left, title/progress/buttons right).
- * Shell-level, shown when the player is in PREVIEW mode with VOD content. Live never lands here.
+ * Shell-level, shown when the player is in PREVIEW mode with VOD content.
  */
 @Composable
 internal fun VodPreviewStrip(
@@ -790,6 +790,120 @@ internal fun VodPreviewStrip(
             if (duration > 0L) {
                 val frac = (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
                 StageProgress(frac, Modifier.fillMaxWidth().padding(top = 10.mpx))
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.mpx),
+                modifier = Modifier.padding(top = 14.mpx),
+            ) {
+                androidx.tv.material3.Button(
+                    onClick = onExpand,
+                    modifier = if (entryFocusRequester != null) Modifier.focusRequester(entryFocusRequester) else Modifier,
+                ) {
+                    StubeboxIcon(StubeboxIcon.EXPAND, tint = StageColors.Text, modifier = Modifier.size(28.mpx))
+                }
+                androidx.tv.material3.Button(onClick = onClose) {
+                    StubeboxIcon(StubeboxIcon.CLOSE, tint = StageColors.Text, modifier = Modifier.size(28.mpx))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Preview window for Live TV: same docked pattern as [VodPreviewStrip] (video left,
+ * channel + now/next + expand/close right). Shown when Back leaves a live fullscreen
+ * into PREVIEW mode, so the rail keeps its "Aktuelle Wiedergabe" entry. Ton ist hier
+ * immer an (Shell asserted unmuted beim Andocken); Stopp nur aktiv ueber X.
+ *
+ * ExoPlayer renders its own surface for the common live route; the mpv fallback
+ * (forced engine, Stalker/archive edge cases) renders mpv's surface instead.
+ */
+@Composable
+internal fun LivePreviewStrip(
+    channel: ChannelEntity?,
+    nowNext: EpgNowNext?,
+    previewEngine: de.stubebox.tv.player.LivePreviewEngine,
+    mpvPlayer: de.stubebox.tv.player.StubeboxPlayer,
+    mpvEngine: de.stubebox.tv.player.PlaybackEngine,
+    liveOnExo: Boolean,
+    singleSessionBlocked: Boolean,
+    onExpand: () -> Unit,
+    onClose: () -> Unit,
+    entryFocusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val previewState by previewEngine.state.collectAsStateWithLifecycle()
+    val streamChips by previewEngine.streamChips.collectAsStateWithLifecycle()
+    val playing = previewState != de.stubebox.tv.player.LivePreviewEngine.State.ERROR &&
+        previewState != de.stubebox.tv.player.LivePreviewEngine.State.IDLE
+    val loading = previewState == de.stubebox.tv.player.LivePreviewEngine.State.LOADING
+    var focused by remember { mutableStateOf(false) }
+    if (focused && onBack != null) androidx.activity.compose.BackHandler { onBack() }
+    Row(
+        modifier.then(Modifier.onFocusChanged { focused = it.hasFocus }.focusGroup()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.width(480.mpx).aspectRatio(16f / 9f).clip(RoundedCornerShape(28.mpx)).background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (channel != null && !playing && !loading) {
+                ChannelLogoTile(
+                    logoUrl = channel.displayLogoUrl,
+                    modifier = Modifier.size(200.mpx),
+                    fill = Color.Transparent,
+                ) { StubeboxIcon(StubeboxIcon.LIVE_TV, tint = StageColors.Dim, modifier = Modifier.size(48.mpx)) }
+            }
+            if (liveOnExo) {
+                de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
+            } else {
+                de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
+            }
+            if (loading) StubeboxSpinner(sizeDp = 28)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.58f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
+            Box(Modifier.fillMaxSize().drawBehind { drawInnerRing(Color.White.copy(alpha = 0.08f), 1.mpx.toPx(), 28.mpx.toPx()) })
+            Box(Modifier.align(Alignment.TopStart).padding(start = 20.mpx, top = 18.mpx)) { StageLiveBadge(stringResource(R.string.player_live)) }
+            if (liveOnExo && playing && streamChips.isNotEmpty()) {
+                Row(Modifier.align(Alignment.TopEnd).padding(end = 18.mpx, top = 18.mpx), horizontalArrangement = Arrangement.spacedBy(6.mpx)) {
+                    streamChips.filterNot { it.contains(':') || it.endsWith("Mbps") }.forEach { StageSpecChip(it) }
+                }
+            }
+            if (singleSessionBlocked && !playing) {
+                Text(
+                    stringResource(R.string.content_preview_single_stream),
+                    style = stageText(15, 700), color = Color.White,
+                    modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.mpx)).padding(horizontal = 12.mpx, vertical = 6.mpx),
+                )
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 28.mpx)) {
+            if (channel != null) {
+                Text(
+                    ProviderTags.parse(channel.name).name,
+                    style = stageText(20, 700), color = StageColors.Muted,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val now = nowNext?.now
+            if (now != null) {
+                Text(now.title, style = stageText(32, 800, (-0.5).mpxSp), color = StageColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    detailsLine(now, nowNext?.nowDetails),
+                    style = stageText(17, 400), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.mpx, bottom = 10.mpx),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.mpx)) {
+                    StageProgress(progressOf(now), Modifier.weight(1f))
+                    Text(timeLeftText(minutesLeft(now)), style = stageText(16, 400).copy(fontFeatureSettings = Tabular), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            } else if (channel != null) {
+                Text(
+                    channel.number?.toString().orEmpty(),
+                    style = stageText(20, 600).copy(textAlign = TextAlign.End, fontFeatureSettings = Tabular),
+                    color = StageColors.Dim,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.mpx),
