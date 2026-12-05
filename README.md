@@ -48,17 +48,7 @@ launcher, D-pad first.
 > ### 📖 New here? **[User Guide →](extras/USER_GUIDE.md)**
 > Every feature, where to find it, and the remote shortcuts — on one page.
 
----
 
-## 💬 Community
-
-Questions, ideas, bug reports — **join the Stubebox Telegram group:**
-
-### 👉 [t.me/stubebox](https://t.me/stubebox)
-
-<a href="https://t.me/stubebox"><img src="extras/qr-codes/telegram_qr_code.jpg" alt="Scan to join the Stubebox Telegram group" width="150"></a>
-
----
 
 ## ✨ Features
 
