@@ -773,6 +773,7 @@ private fun SeriesGrid(
             }
     }
 
+    }
     if (sortOpen) {
         VodSortMenu(
             series = true, current = sortMode,

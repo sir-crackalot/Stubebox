@@ -420,7 +420,7 @@ fun MoviesScreen(
     // (The preview share sizes nothing in this layout — the header media sits over the column.)
     val panelShares = rememberPanelShares(PanelSection.MOVIES, settingsVm)
     val selectedMeta = selectedMovieMeta?.takeIf { it.movieId == selectedMovie?.id }?.cache
-    val titleInfo = selectedMovie?.takeUnless { selectedItem?.sealed == true || movies.itemCount == 0 }?.let { movieTitleInfo(it, selectedMeta, metadataMode.tmdbWins) }
+    val titleInfo: VodTitleInfo? = selectedMovie?.takeUnless { selectedItem?.sealed == true || movies.itemCount == 0 }?.let { m -> movieTitleInfo(m, selectedMeta, metadataMode.tmdbWins) }
     val (categoryEntries, groupsHeading) = vodCategoryEntries(railItems, railCounts, playlistMarks, series = false)
     val headerLabel = if (selectedItem?.key is LiveKey.Folder || selectedItem?.key is LiveKey.Custom) ProviderTags.parse(selectedLabel).name else selectedLabel
 
