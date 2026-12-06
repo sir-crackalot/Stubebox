@@ -651,3 +651,74 @@ internal class VodStepper(private val scope: CoroutineScope, private val state: 
         }
     }
 }
+
+/**
+ * The browse backdrop: the focused title's fanart wall to wall, under the left and bottom washes
+ * so rail and grid always read. Same settle/crossfade as the Cinematic backdrop (art already seen
+ * swaps at once, only new art waits), but full-bleed instead of the 1400-wide hero box.
+ */
+@Composable
+internal fun VodBrowseBackdrop(backdropUrl: String?, series: Boolean, modifier: Modifier = Modifier) {
+    var settled by remember { mutableStateOf(backdropUrl) }
+    val seen = remember { HashSet<String>() }
+    LaunchedEffect(backdropUrl) {
+        if (backdropUrl != settled) {
+            if (backdropUrl == null || backdropUrl !in seen) delay(BACKDROP_SETTLE_MS)
+            settled = backdropUrl
+        }
+        backdropUrl?.let { if (seen.size > 300) seen.clear(); seen += it }
+    }
+    val focus = BiasAlignment(if (series) 1f else -0.4f, -0.2f)
+    Box(modifier.fillMaxSize()) {
+        Crossfade(targetState = settled, animationSpec = stubeboxTween(420), label = "vodBrowseBackdrop") { u ->
+            if (!u.isNullOrBlank()) {
+                AsyncImage(model = u, contentDescription = null, contentScale = ContentScale.Crop, alignment = focus, modifier = Modifier.fillMaxSize())
+            }
+        }
+        Box(
+            Modifier.fillMaxSize().backdropLeftWash(0f to 0.85f, 0.34f to 0.35f, 0.64f to 0f, 1f to 0f),
+        )
+        Box(
+            Modifier.fillMaxSize().gradientWash(
+                true,
+                0f to StageColors.Wash.copy(alpha = 0f),
+                0.58f to StageColors.Wash.copy(alpha = 0f),
+                0.97f to StageColors.Wash.copy(alpha = 0.9f),
+                1f to StageColors.Wash.copy(alpha = 0.9f),
+            ),
+        )
+    }
+}
+
+/**
+ * The browse title block above the poster grid: text title, meta line, two-line plot.
+ * The text title shows always (no Clearlogo here — that lives over the category rail, and the
+ * running preview replaces it while a stream plays).
+ */
+@Composable
+internal fun VodBrowseTitle(
+    title: String,
+    parts: List<String>,
+    rating: Double?,
+    tags: List<String>,
+    plot: String?,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        BasicText(
+            HeadlineTitle.of(title),
+            style = stageText(40, 800).copy(lineHeight = 1.08.em, color = StageColors.Text),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (parts.isNotEmpty() || rating != null || tags.isNotEmpty()) {
+            VodMeta(parts = parts, rating = rating, tags = tags, size = 17, modifier = Modifier.padding(top = 10.mpx))
+        }
+        plot?.takeIf { it.isNotBlank() }?.let {
+            Text(
+                it, style = stageText(19, 400).copy(lineHeight = (19f * 1.55f).mpxSp), color = StageColors.Body,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.mpx).widthIn(max = 860.mpx),
+            )
+        }
+    }
+}

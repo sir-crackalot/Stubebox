@@ -1236,10 +1236,11 @@ fun StubeboxShell(
                     if (!inPip) playerMode = PlayerMode.FULLSCREEN
                 }
                 val sharedPreviewChannel = previewChannel
+                val inlineVodActive = selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES
                 val showSharedPreview = playerMode == PlayerMode.NONE &&
                     (selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES || selectedSection == MainSection.SPORTS || selectedSection == MainSection.DOWNLOADS) &&
                     sharedPreviewChannel != null && sharedStreamActive
-                if (showSharedPreview && sharedPreviewChannel != null) {
+                if (showSharedPreview && !inlineVodActive && sharedPreviewChannel != null) {
                     SharedPreviewStrip(
                         channel = sharedPreviewChannel,
                         nowNext = sharedNowNext,
@@ -1257,7 +1258,7 @@ fun StubeboxShell(
                 val showVodPreview = multiview == null && !inPip &&
                     playerMode == PlayerMode.PREVIEW &&
                     (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null)
-                if (showVodPreview) {
+                if (showVodPreview && !inlineVodActive) {
                     de.stubebox.tv.features.live.VodPreviewStrip(
                         player = player,
                         engine = mpvEngine,
@@ -1273,6 +1274,34 @@ fun StubeboxShell(
                         ).onFocusChanged { previewHasFocus = it.hasFocus },
                     )
                 }
+
+                // Filme/Serien zeigen den laufenden Stream im Header-Mediaslot (Clearlogo-Position)
+                // statt im breiten Top-Strip: genau ein Mount, Fokus nur ueber den Vorschau-Einstieg.
+                val inlineVodPreview: (@Composable () -> Unit)? =
+                    if (showVodPreview || (showSharedPreview && sharedPreviewChannel != null)) {
+                        {
+                            if (showVodPreview) {
+                                de.stubebox.tv.features.live.VodPreviewStrip(
+                                    player = player,
+                                    engine = mpvEngine,
+                                    onExpand = expandPlayer,
+                                    onClose = exitPlayer,
+                                    entryFocusRequester = previewEntryFocus,
+                                    onBack = { runCatching { shellContentFocus.requestFocus() } },
+                                    modifier = Modifier.fillMaxSize().onFocusChanged { previewHasFocus = it.hasFocus },
+                                )
+                            } else if (sharedPreviewChannel != null) {
+                                SharedPreviewStrip(
+                                    channel = sharedPreviewChannel,
+                                    nowNext = sharedNowNext,
+                                    previewEngine = liveVm.previewEngine,
+                                    showVideo = true,
+                                    singleSessionBlocked = sharedPreviewBlocked,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    } else null
                 // Live TV docked like VOD: Back from fullscreen keeps the channel playing with sound
                 // in this strip; the rail keeps "Aktuelle Wiedergabe" to expand or stop it. Stopp erfolgt
                 // nur aktiv ueber das X im Strip (closeLivePreview). Mutually exclusive mit VOD (ein Live-
@@ -1515,6 +1544,7 @@ fun StubeboxShell(
                             restoreFocus = restoreFocus,
                             onRestored = { restoreFocus = false },
                             onEntryHook = { vodEntry = it },
+                            inlinePreview = inlineVodPreview,
                             modifier = Modifier.fillMaxSize(),
                         )
 
@@ -1524,6 +1554,7 @@ fun StubeboxShell(
                             restoreFocus = restoreFocus,
                             onRestored = { restoreFocus = false },
                             onEntryHook = { vodEntry = it },
+                            inlinePreview = inlineVodPreview,
                             modifier = Modifier.fillMaxSize(),
                         )
 

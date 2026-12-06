@@ -441,6 +441,7 @@ internal fun LiveCategories(
     selectedIndex: Int,
     groupsHeading: String,
     sheet: Boolean,
+    showSearch: Boolean = true,
     listState: LazyListState,
     onSelect: (Int) -> Unit,
     onLongSelect: (Int) -> Unit,
@@ -464,6 +465,7 @@ internal fun LiveCategories(
     var localQuery by remember { mutableStateOf("") }
     val query = searchQuery ?: localQuery
     val setQuery: (String) -> Unit = onSearchQueryChange ?: { localQuery = it }
+    val searchOffset = if (showSearch) 1 else 0
     val visible = remember(entries, query) {
         val q = query.trim()
         if (q.isEmpty()) entries.indices.toList() else entries.indices.filter { entries[it].label.contains(q, ignoreCase = true) }
@@ -476,7 +478,7 @@ internal fun LiveCategories(
     LaunchedEffect(selectedIndex) {
         val pos = visible.indexOf(selectedIndex)
         if (!hasFocus || pos < 0) return@LaunchedEffect
-        runCatching { listState.scrollToItem(pos + 1) } // +1: the search field is item 0
+        runCatching { listState.scrollToItem(pos + searchOffset) } // +1: the search field is item 0
         withFrameNanos { }
         runCatching { rowFocusers[pos].requestFocus() }
     }
@@ -485,7 +487,7 @@ internal fun LiveCategories(
         visible.indexOf(target).takeIf { it >= 0 }?.let { pos ->
             // A row further than the screen (a CH± jump) is not composed yet: scroll to it first.
             if (!runCatching { rowFocusers[pos].requestFocus() }.getOrDefault(false)) {
-                runCatching { listState.scrollToItem(pos + 1) } // +1: the search field is item 0
+                runCatching { listState.scrollToItem(pos + searchOffset) } // +1: the search field is item 0
                 withFrameNanos { }
                 runCatching { rowFocusers[pos].requestFocus() }
             }
@@ -534,10 +536,10 @@ internal fun LiveCategories(
                 .focusProperties {
                     onEnter = {
                         val pos = visible.indexOf(selectedIndex)
-                        val target = if (pos in rowFocusers.indices) rowFocusers[pos] else searchFocus
-                        if (!runCatching { target.requestFocus() }.getOrDefault(false)) {
+                        val target = if (pos in rowFocusers.indices) rowFocusers[pos] else if (showSearch) searchFocus else null
+                        if (target != null && !runCatching { target.requestFocus() }.getOrDefault(false)) {
                             scope.launch {
-                                runCatching { listState.scrollToItem(if (pos >= 0) pos + 1 else 0) }
+                                runCatching { listState.scrollToItem(if (pos >= 0) pos + searchOffset else 0) }
                                 withFrameNanos { }
                                 runCatching { target.requestFocus() }
                             }
@@ -549,7 +551,7 @@ internal fun LiveCategories(
             // Room for the 2 px outer focus ring, which the list would otherwise clip.
             contentPadding = PaddingValues(start = 4.mpx, end = 4.mpx, top = 4.mpx, bottom = 8.mpx),
         ) {
-            item(key = "__search__") {
+            if (showSearch) item(key = "__search__") {
                 StageSearchField(
                     query = query,
                     onQueryChange = setQuery,

@@ -90,8 +90,7 @@ fun PanelWidthSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) 
     // One row per screen, named with the layout it uses now; the panel draws that layout at its widths.
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val rowWidth = maxWidth - BrowseContainerPadding * 2
-        val vodLayout by vm.vodLayout.collectAsStateWithLifecycle()
-        val cinematic = vodLayout == de.stubebox.tv.core.settings.SettingsRepository.VodLayout.CINEMATIC
+        val cinematic = false
         val liveLayout by vm.liveLayout.collectAsStateWithLifecycle()
         val liveStage = liveLayout == de.stubebox.tv.core.settings.SettingsRepository.LiveLayout.STAGE
         val liveStageSaved by vm.liveStageWidths.collectAsStateWithLifecycle()
@@ -125,7 +124,7 @@ fun PanelWidthSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) 
                         else -> R.string.settings_vod_layout_separate
                     },
                 )
-                val title = sectionTitle(section) + sep + layoutName
+                val title = if (section == PanelSection.LIVE) sectionTitle(section) + sep + layoutName else sectionTitle(section)
                 val value = SettingValue.Opens(stringResource(if (enabled) R.string.settings_live_latency_custom else R.string.settings_subtitle_default))
                 StageSettingRow(
                     icon = when (section) {
@@ -215,8 +214,7 @@ private fun PanelWidthDialog(
     val savedEnabled by vm.panelWidthEnabled.getValue(section).collectAsStateWithLifecycle()
     val savedShares by vm.panelShares.getValue(section).collectAsStateWithLifecycle()
     val livePreviewEnabled by vm.livePreviewEnabled.collectAsStateWithLifecycle()
-    val vodLayout by vm.vodLayout.collectAsStateWithLifecycle()
-    val cinematic = vodLayout == de.stubebox.tv.core.settings.SettingsRepository.VodLayout.CINEMATIC
+    val cinematic = false
     val stock = remember(section, rowWidth) { defaultPanelShares(section, rowWidth) }
     // Cinematic's detail block is a HEIGHT, so it is its own stored value and takes no part in the
     // 100% row budget below. Live TV is never Cinematic and never shows this row.
