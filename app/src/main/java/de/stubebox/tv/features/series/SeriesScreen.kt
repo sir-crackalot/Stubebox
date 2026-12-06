@@ -706,7 +706,7 @@ private fun SeriesGrid(
                         // Focused position over total, right above the posters.
                         val focusedIdx = selectedSeries?.let { sel -> series.itemSnapshotList.items.indexOfFirst { it.id == sel.id } } ?: -1
                         Text(
-                            if (focusedIdx >= 0) "${localizedInteger(focusedIdx + 1, grouping = false)} / ${localizedInteger(count, grouping = false)}"
+                            if (focusedIdx >= 0) stringResource(R.string.content_vod_position_count, localizedInteger(focusedIdx + 1, grouping = false), localizedInteger(count, grouping = false))
                             else vodCount(true, count).takeUnless { sealed }.orEmpty(),
                             style = stageText(18, 700),
                             color = StageColors.Muted,

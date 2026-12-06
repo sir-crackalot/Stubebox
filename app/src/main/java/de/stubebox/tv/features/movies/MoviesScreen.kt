@@ -634,7 +634,7 @@ fun MoviesScreen(
                         // Focused position over total, right above the posters.
                         val focusedIdx = selectedMovie?.let { sel -> movies.itemSnapshotList.items.indexOfFirst { it.id == sel.id } } ?: -1
                         Text(
-                            if (focusedIdx >= 0) "${localizedInteger(focusedIdx + 1, grouping = false)} / ${localizedInteger(count, grouping = false)}"
+                            if (focusedIdx >= 0) stringResource(R.string.content_vod_position_count, localizedInteger(focusedIdx + 1, grouping = false), localizedInteger(count, grouping = false))
                             else vodCount(false, count).takeUnless { sealed }.orEmpty(),
                             style = stageText(18, 700),
                             color = StageColors.Muted,
