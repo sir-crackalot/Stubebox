@@ -609,167 +609,167 @@ private fun SeriesGrid(
         // Horizontal geometry is a fraction of the 1920 design width, so every zoom reflows.
         val screenW = maxWidth
         fun fx(px: Int) = screenW * (px / 1920f)
-            // Fixed browse layout: header (clearlogo or now-playing + sort + search), categories
-            // beside title + posters. No layout picker, no List view, no details card anymore.
-            VodBrowseBackdrop(titleInfo?.backdropUrl, series = true)
-            val locked = lockedKey != null
-            val margin = if (locked) 0.dp else fx(64)
-            val rightEdge = if (locked) screenW else fx(1880)
-            val gapCol = if (locked) 0.dp else fx(26)
-            val p = panelShares?.let { computePanelWidths(it, rightEdge - margin, gapCol) }
-            val colW = if (locked) 0.dp else p?.category ?: fx(350)
-            val listX = margin + colW + gapCol
-            val listW = rightEdge - listX
-            // The header media sits over the categories column; a playing stream takes the row's width.
-            val mediaW = if (locked) fx(380) else colW
-            val headerH = 270.mpx
-            val preview = inlinePreview
-            Column(
-                Modifier.padding(start = margin, end = screenW - rightEdge, top = if (locked) 0.mpx else 128.mpx, bottom = 24.mpx)
-                    .fillMaxSize(),
+        // Fixed browse layout: header (clearlogo or now-playing + sort + search), categories
+        // beside title + posters. No layout picker, no List view, no details card anymore.
+        VodBrowseBackdrop(titleInfo?.backdropUrl, series = true)
+        val locked = lockedKey != null
+        val margin = if (locked) 0.dp else fx(64)
+        val rightEdge = if (locked) screenW else fx(1880)
+        val gapCol = if (locked) 0.dp else fx(26)
+        val p = panelShares?.let { computePanelWidths(it, rightEdge - margin, gapCol) }
+        val colW = if (locked) 0.dp else p?.category ?: fx(350)
+        val listX = margin + colW + gapCol
+        val listW = rightEdge - listX
+        // The header media sits over the categories column; a playing stream takes the row's width.
+        val mediaW = if (locked) fx(380) else colW
+        val headerH = 270.mpx
+        val preview = inlinePreview
+        Column(
+            Modifier.padding(start = margin, end = screenW - rightEdge, top = if (locked) 0.mpx else 128.mpx, bottom = 24.mpx)
+                .fillMaxSize(),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().height(headerH).focusGroup(),
+                verticalAlignment = Alignment.Top,
             ) {
-                Row(
-                    Modifier.fillMaxWidth().height(headerH).focusGroup(),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    if (preview != null) {
-                        Box(Modifier.weight(1f).fillMaxHeight()) { preview() }
-                    } else {
-                        Box(Modifier.width(mediaW).fillMaxHeight(), contentAlignment = Alignment.BottomStart) {
-                            val logo = titleInfo?.logoUrl
-                            var logoFailed by remember(logo) { mutableStateOf(false) }
-                            if (!logo.isNullOrBlank() && !logoFailed) {
-                                StageTitleArt(
-                                    url = logo,
-                                    contentDescription = null,
-                                    onFailed = { logoFailed = true },
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.weight(1f))
-                    }
-                    if (selectedKey.hasFixedOrder) {
-                        VodFixedSortTool(Modifier.focusRequester(sortFocus).padding(top = 8.mpx))
-                    } else {
-                        StageTool(text = null, icon = StubeboxIcon.SORT, value = vodSortLabel(sortMode), trailingIcon = StubeboxIcon.CHEVRON_DOWN, onClick = { sortOpen = true }, modifier = Modifier.focusRequester(sortFocus).padding(top = 8.mpx))
-                    }
-                    StageSearchField(
-                        query = searchQuery, onQueryChange = vm::setSearchQuery,
-                        placeholder = stringResource(R.string.content_search_in, headerLabel),
-                        modifier = Modifier.width(440.mpx).padding(top = 8.mpx).focusRequester(listSearchFocus).then(searchLeft),
-                        onEditingChange = { searchEditing = it },
-                    )
-                }
-                Row(Modifier.weight(1f).fillMaxWidth().padding(top = 18.mpx)) {
-                    if (!locked) {
-                        LiveCategories(
-                            entries = categoryEntries,
-                            selectedIndex = selectedIndex,
-                            groupsHeading = groupsHeading,
-                            sheet = false,
-                            showSearch = false,
-                            listState = catListState,
-                            onSelect = onCategorySelect,
-                            onLongSelect = onCategoryLongSelect,
-                            onNavigateRight = { focusTitles() },
-                            focusRequester = railFocus,
-                            focusRowIndex = railFocusRow,
-                            onRowFocused = { railFocusRow = null },
-                            onRowFocus = { catFocusIndex = it },
-                            modifier = categoriesModifier
-                                .width(colW)
-                                .fillMaxHeight(),
-                        )
-                    }
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight()
-                            .then(if (!locked) Modifier.padding(start = gapCol) else Modifier)
-                            .then(paneModifier),
-                    ) {
-                        titleInfo?.let { info ->
-                            VodBrowseTitle(
-                                title = info.title,
-                                parts = listOfNotNull(
-                                    info.year?.toString(),
-                                    info.genres.takeIf { it.isNotEmpty() }?.joinToString(", "),
-                                    info.runtimeSecs?.let { vodRuntime(it) },
-                                ),
-                                rating = info.rating,
-                                tags = info.tags,
-                                plot = info.plot,
-                                modifier = Modifier.fillMaxWidth(),
+                if (preview != null) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) { preview() }
+                } else {
+                    Box(Modifier.width(mediaW).fillMaxHeight(), contentAlignment = Alignment.BottomStart) {
+                        val logo = titleInfo?.logoUrl
+                        var logoFailed by remember(logo) { mutableStateOf(false) }
+                        if (!logo.isNullOrBlank() && !logoFailed) {
+                            StageTitleArt(
+                                url = logo,
+                                contentDescription = null,
+                                onFailed = { logoFailed = true },
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
-                        Spacer(Modifier.height(14.mpx))
-                        // Focused position over total, right above the posters.
-                        val focusedIdx = selectedSeries?.let { sel -> series.itemSnapshotList.items.indexOfFirst { it.id == sel.id } } ?: -1
-                        Text(
-                            if (focusedIdx >= 0) stringResource(R.string.content_vod_position_count, localizedInteger(focusedIdx + 1, grouping = false), localizedInteger(count, grouping = false))
-                            else vodCount(true, count).takeUnless { sealed }.orEmpty(),
-                            style = stageText(18, 700),
-                            color = StageColors.Muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.End,
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+                if (selectedKey.hasFixedOrder) {
+                    VodFixedSortTool(Modifier.focusRequester(sortFocus).padding(top = 8.mpx))
+                } else {
+                    StageTool(text = null, icon = StubeboxIcon.SORT, value = vodSortLabel(sortMode), trailingIcon = StubeboxIcon.CHEVRON_DOWN, onClick = { sortOpen = true }, modifier = Modifier.focusRequester(sortFocus).padding(top = 8.mpx))
+                }
+                StageSearchField(
+                    query = searchQuery, onQueryChange = vm::setSearchQuery,
+                    placeholder = stringResource(R.string.content_search_in, headerLabel),
+                    modifier = Modifier.width(440.mpx).padding(top = 8.mpx).focusRequester(listSearchFocus).then(searchLeft),
+                    onEditingChange = { searchEditing = it },
+                )
+            }
+            Row(Modifier.weight(1f).fillMaxWidth().padding(top = 18.mpx)) {
+                if (!locked) {
+                    LiveCategories(
+                        entries = categoryEntries,
+                        selectedIndex = selectedIndex,
+                        groupsHeading = groupsHeading,
+                        sheet = false,
+                        showSearch = false,
+                        listState = catListState,
+                        onSelect = onCategorySelect,
+                        onLongSelect = onCategoryLongSelect,
+                        onNavigateRight = { focusTitles() },
+                        focusRequester = railFocus,
+                        focusRowIndex = railFocusRow,
+                        onRowFocused = { railFocusRow = null },
+                        onRowFocus = { catFocusIndex = it },
+                        modifier = categoriesModifier
+                            .width(colW)
+                            .fillMaxHeight(),
+                    )
+                }
+                Column(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .then(if (!locked) Modifier.padding(start = gapCol) else Modifier)
+                        .then(paneModifier),
+                ) {
+                    titleInfo?.let { info ->
+                        VodBrowseTitle(
+                            title = info.title,
+                            parts = listOfNotNull(
+                                info.year?.toString(),
+                                info.genres.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                                info.runtimeSecs?.let { vodRuntime(it) },
+                            ),
+                            rating = info.rating,
+                            tags = info.tags,
+                            plot = info.plot,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        // The lists clip what is drawn outside them, which cut the focused card's glow: they are
-                        // laid out [glowRoom] wider at each side and padded back by the same amount.
-                        val glowRoom = 24.mpx
-                        val glowWide = Modifier.layout { measurable, constraints ->
-                            val extra = glowRoom.roundToPx()
-                            val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra * 2, maxWidth = constraints.maxWidth + extra * 2))
-                            layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-extra, 0) }
+                    }
+                    Spacer(Modifier.height(14.mpx))
+                    // Focused position over total, right above the posters.
+                    val focusedIdx = selectedSeries?.let { sel -> series.itemSnapshotList.items.indexOfFirst { it.id == sel.id } } ?: -1
+                    Text(
+                        if (focusedIdx >= 0) stringResource(R.string.content_vod_position_count, localizedInteger(focusedIdx + 1, grouping = false), localizedInteger(count, grouping = false))
+                        else vodCount(true, count).takeUnless { sealed }.orEmpty(),
+                        style = stageText(18, 700),
+                        color = StageColors.Muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    // The lists clip what is drawn outside them, which cut the focused card's glow: they are
+                    // laid out [glowRoom] wider at each side and padded back by the same amount.
+                    val glowRoom = 24.mpx
+                    val glowWide = Modifier.layout { measurable, constraints ->
+                        val extra = glowRoom.roundToPx()
+                        val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra * 2, maxWidth = constraints.maxWidth + extra * 2))
+                        layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-extra, 0) }
+                    }
+                    if (series.itemCount == 0) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            de.stubebox.tv.features.categorylock.CategoryEmptyState(emptyText, sealed, onEnterPin, firstItemFocus, horizontalAlignment = Alignment.CenterHorizontally, onNavigateLeft = { openCategories() }.takeIf { lockedKey == null })
                         }
-                        if (series.itemCount == 0) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                de.stubebox.tv.features.categorylock.CategoryEmptyState(emptyText, sealed, onEnterPin, firstItemFocus, horizontalAlignment = Alignment.CenterHorizontally, onNavigateLeft = { openCategories() }.takeIf { lockedKey == null })
-                            }
-                        } else {
-                            // 156 × 234 posters 20 apart (5 across in an 860 panel); a wider panel gains columns.
-                            val columns = ((listW + 20.mpx) / 176.mpx).toInt().coerceAtLeast(1)
-                            val posterW = (listW - 20.mpx * (columns - 1)) / columns
-                            // A fixed gap under the count that scrolled posters never enter.
-                            Spacer(Modifier.height(12.mpx))
-                            CompositionLocalProvider(LocalBringIntoViewSpec provides edgeScrollSpec) {
-                                LazyVerticalGrid(
-                                    state = effectiveGridState,
-                                    columns = GridCells.Fixed(columns),
-                                    horizontalArrangement = Arrangement.spacedBy(20.mpx),
-                                    verticalArrangement = Arrangement.spacedBy(30.mpx),
-                                    contentPadding = PaddingValues(start = glowRoom, end = glowRoom, top = 12.mpx, bottom = 24.mpx),
-                                    modifier = Modifier.fillMaxWidth().weight(1f).then(glowWide),
-                                ) {
-                                    items(count = series.itemCount, key = series.itemKey { it.id }, contentType = series.itemContentType { "series" }) { index ->
-                                        val show = series[index] ?: return@items
-                                        StagePoster(
-                                            title = show.name,
-                                            rating = show.rating?.takeIf { it > 0 }?.let(::vodRating),
-                                            width = posterW, height = posterW * 1.5f,
-                                            compact = true,
-                                            progress = seriesProgress[show.id],
-                                            onClick = { onOpenAt(index); vm.openSeries(show) },
-                                            onLongClick = { openMenu(show, index) },
-                                            modifier = Modifier
-                                                .gridFocusTarget(
-                                                    itemId = show.id, index = index,
-                                                    contextId = contextSeriesId, contextFocus = contextFocus,
-                                                    selectedId = targetSeriesId, selectedFocus = gridSelFocus,
-                                                    firstItemFocus = firstItemFocus,
-                                                )
-                                                .onFocusChanged { if (it.isFocused) onShowFocus(show) }
-                                                .onPreviewKeyEvent { e ->
-                                                    if (e.type == KeyEventType.KeyDown && e.key == Key.Menu) { openMenu(show, index); true } else false
-                                                },
-                                        ) { VodPosterArt(posterOf(show), StubeboxIcon.SERIES) }
-                                    }
+                    } else {
+                        // 156 × 234 posters 20 apart (5 across in an 860 panel); a wider panel gains columns.
+                        val columns = ((listW + 20.mpx) / 176.mpx).toInt().coerceAtLeast(1)
+                        val posterW = (listW - 20.mpx * (columns - 1)) / columns
+                        // A fixed gap under the count that scrolled posters never enter.
+                        Spacer(Modifier.height(12.mpx))
+                        CompositionLocalProvider(LocalBringIntoViewSpec provides edgeScrollSpec) {
+                            LazyVerticalGrid(
+                                state = effectiveGridState,
+                                columns = GridCells.Fixed(columns),
+                                horizontalArrangement = Arrangement.spacedBy(20.mpx),
+                                verticalArrangement = Arrangement.spacedBy(30.mpx),
+                                contentPadding = PaddingValues(start = glowRoom, end = glowRoom, top = 12.mpx, bottom = 24.mpx),
+                                modifier = Modifier.fillMaxWidth().weight(1f).then(glowWide),
+                            ) {
+                                items(count = series.itemCount, key = series.itemKey { it.id }, contentType = series.itemContentType { "series" }) { index ->
+                                    val show = series[index] ?: return@items
+                                    StagePoster(
+                                        title = show.name,
+                                        rating = show.rating?.takeIf { it > 0 }?.let(::vodRating),
+                                        width = posterW, height = posterW * 1.5f,
+                                        compact = true,
+                                        progress = seriesProgress[show.id],
+                                        onClick = { onOpenAt(index); vm.openSeries(show) },
+                                        onLongClick = { openMenu(show, index) },
+                                        modifier = Modifier
+                                            .gridFocusTarget(
+                                                itemId = show.id, index = index,
+                                                contextId = contextSeriesId, contextFocus = contextFocus,
+                                                selectedId = targetSeriesId, selectedFocus = gridSelFocus,
+                                                firstItemFocus = firstItemFocus,
+                                            )
+                                            .onFocusChanged { if (it.isFocused) onShowFocus(show) }
+                                            .onPreviewKeyEvent { e ->
+                                                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu) { openMenu(show, index); true } else false
+                                            },
+                                    ) { VodPosterArt(posterOf(show), StubeboxIcon.SERIES) }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
 
     }
     if (sortOpen) {
