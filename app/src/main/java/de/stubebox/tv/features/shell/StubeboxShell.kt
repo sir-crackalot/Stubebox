@@ -582,6 +582,13 @@ fun StubeboxShell(
     // picture-in-picture window, in which case the newly-selected stream swaps in place (#6).
     // Callers stop any previewing VOD item BEFORE starting the new stream (see stopVodPreview).
     fun openFullscreen(source: MainSection = selectedSection) {
+        // Live→live while docked stays docked (zap in the strip); every other new stream takes
+        // fullscreen. playingCategoryId() must NOT gate this: VOD play() starts asynchronously,
+        // so it still reads the pre-play state here (null when live is docked) and a fresh film
+        // would land in the strip instead of fullscreen. The source expresses the intent.
+        val liveZapInDock = source == MainSection.LIVE_TV && playerMode == PlayerMode.PREVIEW &&
+            zapSource == MainSection.LIVE_TV && previewChannel != null &&
+            movieVm.playingCategoryId() == null && seriesVm.playingCategoryId() == null
         restoreFocus = false
         zapSource = source
         homeVm.stopPreview()
@@ -596,7 +603,7 @@ fun StubeboxShell(
         // A new stream is opening — make sure any Audio Mode video-off state is cleared, else mpv keeps
         // `vid=no` and the new item would play with no picture.
         player.exitAudioOnly(); runCatching { liveVm.previewEngine.exitAudioOnly() }
-        if (playerMode != PlayerMode.PREVIEW || movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null) playerMode = PlayerMode.FULLSCREEN
+        if (!liveZapInDock) playerMode = PlayerMode.FULLSCREEN
     }
     // Restore video output on both engines (no-op unless we were in Audio Mode). mpv `vid=auto` /
     // ExoPlayer surface is re-attached by the surface remount right after.
