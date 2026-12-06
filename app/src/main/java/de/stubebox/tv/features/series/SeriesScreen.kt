@@ -609,7 +609,6 @@ private fun SeriesGrid(
         // Horizontal geometry is a fraction of the 1920 design width, so every zoom reflows.
         val screenW = maxWidth
         fun fx(px: Int) = screenW * (px / 1920f)
-        {
             // Fixed browse layout: header (clearlogo or now-playing + sort + search), categories
             // beside title + posters. No layout picker, no List view, no details card anymore.
             VodBrowseBackdrop(titleInfo?.backdropUrl, series = true)
@@ -771,7 +770,6 @@ private fun SeriesGrid(
                     }
                 }
             }
-    }
 
     }
     if (sortOpen) {
