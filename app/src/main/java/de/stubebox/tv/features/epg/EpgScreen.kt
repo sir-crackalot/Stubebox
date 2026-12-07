@@ -199,6 +199,11 @@ fun EpgScreen(
     /** False while the full-screen or preview window owns the video surface. */
     previewEnabled: Boolean = true,
     liveMode: Boolean = false,
+    mpvPlayer: de.stubebox.tv.player.StubeboxPlayer? = null,
+    mpvEngine: de.stubebox.tv.player.PlaybackEngine? = null,
+    vodShowVideo: Boolean = false,
+    dockedLiveVideo: Boolean = false,
+    liveOnExo: Boolean = true,
     onListView: () -> Unit = {},
     /** How ▶ from the rail enters the guide: at the grid row focus was on (the rail's entry hook, as Home's). */
     onEntryHook: (((() -> Boolean)?) -> Unit)? = null,
@@ -533,7 +538,12 @@ fun EpgScreen(
             channelLine = videoChannel?.let { listOfNotNull(it.number?.toString(), ProviderTags.parse(it.name).name).joinToString(" · ") },
             nowTitle = videoChannel?.let { ch -> programmeAt(vm.cachedProgrammes(ch), liveNow)?.takeIf { liveNow < it.stopMs }?.title },
             previewEngine = liveVm.previewEngine,
-            showVideo = previewEnabled && (effectivePreview && previewArmed || engineHasPicture),
+            showVideo = previewEnabled && (effectivePreview && previewArmed || engineHasPicture) || vodShowVideo || dockedLiveVideo,
+            mpvPlayer = mpvPlayer,
+            mpvEngine = mpvEngine,
+            vodShowVideo = vodShowVideo,
+            liveOnExo = liveOnExo,
+            showChannelLine = false,
             modifier = Modifier.width(480.mpx),
         )
         // … and the programme under the cursor, with what it can do.

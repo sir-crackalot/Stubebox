@@ -111,11 +111,20 @@ internal fun GuideVideo(
     nowTitle: String?,
     previewEngine: de.stubebox.tv.player.LivePreviewEngine,
     showVideo: Boolean,
+    mpvPlayer: de.stubebox.tv.player.StubeboxPlayer? = null,
+    mpvEngine: de.stubebox.tv.player.PlaybackEngine? = null,
+    vodShowVideo: Boolean = false,
+    liveOnExo: Boolean = true,
+    showChannelLine: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val previewState by previewEngine.state.collectAsStateWithLifecycle()
-    val playing = showVideo && previewState != de.stubebox.tv.player.LivePreviewEngine.State.ERROR &&
-        previewState != de.stubebox.tv.player.LivePreviewEngine.State.IDLE
+    val vodActive = vodShowVideo && mpvEngine != null && mpvPlayer != null
+    val playing = (showVideo && previewState != de.stubebox.tv.player.LivePreviewEngine.State.ERROR &&
+        previewState != de.stubebox.tv.player.LivePreviewEngine.State.IDLE) || vodActive
+    val vodMeta = if (vodActive) mpvEngine?.currentMeta?.collectAsStateWithLifecycle()?.value else null
+    val vodPosition = if (vodActive) mpvEngine?.position?.collectAsStateWithLifecycle()?.value ?: 0L else 0L
+    val vodDuration = if (vodActive) mpvEngine?.duration?.collectAsStateWithLifecycle()?.value ?: 0L else 0L
     val r = 28.mpx
     val videoShadow = de.stubebox.tv.ui.theme.stageShadow(0.55f)
     Box(
@@ -131,20 +140,47 @@ internal fun GuideVideo(
                 StubeboxIcon(StubeboxIcon.LIVE_TV, tint = StageColors.Dim, modifier = Modifier.size(48.mpx))
             }
         }
-        if (playing) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
+        if (vodActive && mpvPlayer != null) {
+            de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
+        } else {
+            if (playing && liveOnExo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
+            if (playing && !liveOnExo && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
+        }
         if (showVideo && previewState == de.stubebox.tv.player.LivePreviewEngine.State.LOADING) StubeboxSpinner(sizeDp = 24)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.58f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
         Box(Modifier.fillMaxSize().drawBehind { drawInnerRing(Color.White.copy(alpha = 0.08f), 1.mpx.toPx(), r.toPx()) })
-        if (channel != null) {
+        if (channel != null && !vodActive) {
             Box(Modifier.align(Alignment.TopStart).padding(start = 20.mpx, top = 18.mpx)) { StageLiveBadge(stringResource(R.string.player_live)) }
-            Text(
-                buildAnnotatedString {
-                    append(channelLine.orEmpty())
-                    if (!nowTitle.isNullOrBlank()) withStyle(SpanStyle(color = StageColors.Muted, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(" · $nowTitle") }
-                },
-                style = stageText(19, 700), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.mpx, end = 22.mpx, bottom = 18.mpx),
-            )
+            if (showChannelLine) {
+                Text(
+                    buildAnnotatedString {
+                        append(channelLine.orEmpty())
+                        if (!nowTitle.isNullOrBlank()) withStyle(SpanStyle(color = StageColors.Muted, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(" · $nowTitle") }
+                    },
+                    style = stageText(19, 700), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.mpx, end = 22.mpx, bottom = 18.mpx),
+                )
+            } else if (!nowTitle.isNullOrBlank()) {
+                Text(
+                    nowTitle,
+                    style = stageText(19, 700), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.mpx, end = 22.mpx, bottom = 18.mpx),
+                )
+            }
+        }
+        if (vodActive) {
+            Column(
+                Modifier.align(Alignment.BottomStart).padding(start = 22.mpx, end = 22.mpx, bottom = 18.mpx),
+            ) {
+                Text(
+                    vodMeta?.title.orEmpty(),
+                    style = stageText(19, 700), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (vodDuration > 0L) {
+                    val frac = (vodPosition.toFloat() / vodDuration.toFloat()).coerceIn(0f, 1f)
+                    de.stubebox.tv.ui.stage.StageProgress(frac, Modifier.fillMaxWidth().padding(top = 6.mpx))
+                }
+            }
         }
     }
 }

@@ -1258,7 +1258,7 @@ fun StubeboxShell(
                 val showVodPreview = multiview == null && !inPip &&
                     playerMode == PlayerMode.PREVIEW &&
                     (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null)
-                if (showVodPreview && !inlineVodActive && selectedSection != MainSection.LIVE_TV) {
+                if (showVodPreview && !inlineVodActive && selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG) {
                     de.stubebox.tv.features.live.VodPreviewStrip(
                         player = player,
                         engine = mpvEngine,
@@ -1328,7 +1328,8 @@ fun StubeboxShell(
                 // nur aktiv ueber das X im Strip (closeLivePreview). Mutually exclusive mit VOD (ein Live-
                 // Start stoppt ein previewendes VOD-Item vorher via stopVodPreview).
                 if (showLivePreview && selectedSection != MainSection.LIVE_TV &&
-                    selectedSection != MainSection.MOVIES && selectedSection != MainSection.SERIES) {
+                    selectedSection != MainSection.MOVIES && selectedSection != MainSection.SERIES &&
+                    selectedSection != MainSection.EPG) {
                     de.stubebox.tv.features.live.LivePreviewStrip(
                         channel = previewChannel,
                         nowNext = sharedNowNext,
@@ -1536,6 +1537,11 @@ fun StubeboxShell(
                             onAddEpg = { openEpgAdd = true; onSelectSection(MainSection.SETTINGS) },
                             previewEnabled = playerMode == PlayerMode.NONE,
                             liveMode = true,
+                            mpvPlayer = player,
+                            mpvEngine = mpvEngine,
+                            vodShowVideo = showVodPreview,
+                            dockedLiveVideo = showLivePreview,
+                            liveOnExo = liveOnExo,
                             onEntryHook = { guideEntry = it },
                             onListView = { liveVm.setLiveView(de.stubebox.tv.core.settings.SettingsRepository.LiveView.LIST) },
                             restoreFocus = restoreFocus,
@@ -1607,6 +1613,11 @@ fun StubeboxShell(
                             onPlayChannel = guidePlayChannel,
                             onPlayCatchup = guidePlayCatchup,
                             previewEnabled = playerMode == PlayerMode.NONE,
+                            mpvPlayer = player,
+                            mpvEngine = mpvEngine,
+                            vodShowVideo = showVodPreview,
+                            dockedLiveVideo = showLivePreview,
+                            liveOnExo = liveOnExo,
                             onEntryHook = { guideEntry = it },
                             onAddEpg = { openEpgAdd = true; onSelectSection(MainSection.SETTINGS) },
                             restoreFocus = restoreFocus,
