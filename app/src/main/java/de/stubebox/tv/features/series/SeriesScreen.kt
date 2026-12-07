@@ -209,6 +209,7 @@ fun SeriesScreen(
             onChildFocused = onChildFocused,
             restoreFocus = restoreFocus,
             onRestored = onRestored,
+            inlinePreview = inlinePreview,
             modifier = modifier,
         )
     } else {
@@ -1092,6 +1093,7 @@ private fun EpisodeView(
     onChildFocused: () -> Unit,
     restoreFocus: Boolean,
     onRestored: () -> Unit,
+    inlinePreview: (@Composable () -> Unit)? = null,
     modifier: Modifier,
 ) {
     val alreadyDownloadedMessage = stringResource(R.string.content_already_downloaded)
@@ -1282,6 +1284,17 @@ private fun EpisodeView(
         val screenW = maxWidth
         fun fx(px: Int) = screenW * (px / 1920f)
         EpisodesBackdrop(info.backdropUrl ?: info.posterUrl, Modifier.align(Alignment.TopEnd))
+        // Now-playing window over the backdrop's right side (as in the grids): a fixed box,
+        // so a starting/stopping stream never moves anything; focus only via preview entry.
+        val episodePreview = inlinePreview
+        if (episodePreview != null) {
+            Box(
+                Modifier.align(Alignment.TopEnd)
+                    .padding(top = 120.mpx, end = fx(64))
+                    .width(screenW - fx(1064) - fx(64))
+                    .height(270.mpx),
+            ) { episodePreview() }
+        }
         // The crumb: "‹ Series · Crunchyroll".
         Row(
             Modifier.padding(start = fx(84), top = 50.mpx).width(fx(980)),
