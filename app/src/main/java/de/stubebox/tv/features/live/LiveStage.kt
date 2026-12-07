@@ -245,12 +245,20 @@ internal fun LiveStagePane(
     showVideo: Boolean,
     singleSessionBlocked: Boolean,
     modifier: Modifier = Modifier,
+    mpvPlayer: de.stubebox.tv.player.StubeboxPlayer? = null,
+    mpvEngine: de.stubebox.tv.player.PlaybackEngine? = null,
+    vodShowVideo: Boolean = false,
+    liveOnExo: Boolean = true,
 ) {
     val previewState by previewEngine.state.collectAsStateWithLifecycle()
     val streamChips by previewEngine.streamChips.collectAsStateWithLifecycle()
-    val playing = showVideo && previewState != de.stubebox.tv.player.LivePreviewEngine.State.ERROR &&
-        previewState != de.stubebox.tv.player.LivePreviewEngine.State.IDLE
+    val vodActive = vodShowVideo && mpvEngine != null && mpvPlayer != null
+    val playing = (showVideo && previewState != de.stubebox.tv.player.LivePreviewEngine.State.ERROR &&
+        previewState != de.stubebox.tv.player.LivePreviewEngine.State.IDLE) || vodActive
     val loading = showVideo && previewState == de.stubebox.tv.player.LivePreviewEngine.State.LOADING
+    val vodMeta = if (vodActive) mpvEngine?.currentMeta?.collectAsStateWithLifecycle()?.value else null
+    val vodPosition = if (vodActive) mpvEngine?.position?.collectAsStateWithLifecycle()?.value ?: 0L else 0L
+    val vodDuration = if (vodActive) mpvEngine?.duration?.collectAsStateWithLifecycle()?.value ?: 0L else 0L
     val videoR = 28.mpx
     val videoShadow = de.stubebox.tv.ui.theme.stageShadow(0.55f)
     Column(modifier) {
@@ -272,7 +280,12 @@ internal fun LiveStagePane(
                     fill = Color.Transparent,
                 ) { StubeboxIcon(StubeboxIcon.LIVE_TV, tint = StageColors.Dim, modifier = Modifier.size(56.mpx)) }
             }
-            if (playing) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
+            if (vodActive && mpvPlayer != null) {
+                de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
+            } else {
+                if (playing && liveOnExo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
+                if (playing && !liveOnExo && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
+            }
             if (loading) StubeboxSpinner(sizeDp = 28)
             // `.shade`: black 72% at the bottom, clear by 42% up — a video-sized gradient, one pass.
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.58f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
@@ -298,7 +311,21 @@ internal fun LiveStagePane(
                     }
                 }
             }
-            if (singleSessionBlocked && !playing) {
+            if (vodActive) {
+                Column(
+                    Modifier.align(Alignment.BottomStart).padding(start = 26.mpx, end = 26.mpx, bottom = 22.mpx),
+                ) {
+                    Text(
+                        vodMeta?.title.orEmpty(),
+                        style = stageText(22, 700), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (vodDuration > 0L) {
+                        val frac = (vodPosition.toFloat() / vodDuration.toFloat()).coerceIn(0f, 1f)
+                        StageProgress(frac, Modifier.fillMaxWidth().padding(top = 8.mpx))
+                    }
+                }
+            }
+            if (singleSessionBlocked && !playing && !vodActive) {
                 Text(
                     stringResource(R.string.content_preview_single_stream),
                     style = stageText(15, 700), color = Color.White,
@@ -307,8 +334,8 @@ internal fun LiveStagePane(
             }
         }
         val now = nowNext?.now
-        Column(Modifier.fillMaxWidth().padding(start = 4.mpx, end = 4.mpx, top = 34.mpx)) {
-            if (now != null) {
+        Column(Modifier.fillMaxWidth().padding(start = 4.mpx, end = 4.mpx, top = if (vodActive) 0.mpx else 34.mpx)) {
+            if (!vodActive && now != null) {
                 Text(now.title, style = stageText(42, 800, (-0.5).mpxSp), color = StageColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     detailsLine(now, nowNext.nowDetails),
@@ -329,7 +356,7 @@ internal fun LiveStagePane(
             }
             val next = nowNext?.next
             val later = nowNext?.upcoming?.firstOrNull()
-            if (next != null) {
+            if (!vodActive && next != null) {
                 Row(
                     Modifier.padding(top = 22.mpx).offset(x = (-12).mpx),
                     horizontalArrangement = Arrangement.spacedBy(6.mpx),

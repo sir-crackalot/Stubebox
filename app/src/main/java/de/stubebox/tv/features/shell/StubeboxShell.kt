@@ -1258,7 +1258,7 @@ fun StubeboxShell(
                 val showVodPreview = multiview == null && !inPip &&
                     playerMode == PlayerMode.PREVIEW &&
                     (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null)
-                if (showVodPreview && !inlineVodActive) {
+                if (showVodPreview && !inlineVodActive && selectedSection != MainSection.LIVE_TV) {
                     de.stubebox.tv.features.live.VodPreviewStrip(
                         player = player,
                         engine = mpvEngine,
@@ -1310,7 +1310,7 @@ fun StubeboxShell(
                     playerMode == PlayerMode.PREVIEW &&
                     zapSource == MainSection.LIVE_TV && previewChannel != null &&
                     movieVm.playingCategoryId() == null && seriesVm.playingCategoryId() == null
-                if (showLivePreview) {
+                if (showLivePreview && selectedSection != MainSection.LIVE_TV) {
                     de.stubebox.tv.features.live.LivePreviewStrip(
                         channel = previewChannel,
                         nowNext = sharedNowNext,
@@ -1535,6 +1535,11 @@ fun StubeboxShell(
                             previewEnabled = playerMode == PlayerMode.NONE,
                             restoreFocus = restoreFocus,
                             onRestored = { restoreFocus = false },
+                            mpvPlayer = player,
+                            mpvEngine = mpvEngine,
+                            vodShowVideo = showVodPreview,
+                            dockedLiveVideo = showLivePreview,
+                            liveOnExo = liveOnExo,
                             modifier = Modifier.fillMaxSize(),
                         )
 

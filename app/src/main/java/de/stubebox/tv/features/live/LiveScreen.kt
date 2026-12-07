@@ -112,6 +112,11 @@ fun LiveScreen(
     lockedKey: LiveKey? = null,
     /** Guide view (Live TV tool row): opens the TV Guide until an in-place guide exists. */
     onOpenGuide: () -> Unit = {},
+    mpvPlayer: de.stubebox.tv.player.StubeboxPlayer? = null,
+    mpvEngine: de.stubebox.tv.player.PlaybackEngine? = null,
+    vodShowVideo: Boolean = false,
+    dockedLiveVideo: Boolean = false,
+    liveOnExo: Boolean = true,
 ) {
     val vm: LiveViewModel = koinViewModel()
     val lockVm: de.stubebox.tv.features.categorylock.CategoryLockViewModel = koinViewModel()
@@ -909,8 +914,12 @@ fun LiveScreen(
                 channelName = videoChannel?.let { ProviderTags.parse(it.name).name },
                 nowNext = nowNext,
                 previewEngine = vm.previewEngine,
-                showVideo = effectivePreview && (!previewOnOk || paneChannel != null),
+                showVideo = effectivePreview && (!previewOnOk || paneChannel != null) || dockedLiveVideo || vodShowVideo,
                 singleSessionBlocked = previewBlockedSingleSession,
+                mpvPlayer = mpvPlayer,
+                mpvEngine = mpvEngine,
+                vodShowVideo = vodShowVideo,
+                liveOnExo = liveOnExo,
                 modifier = Modifier
                     .padding(start = screenW - margin - stageW, top = 120.mpx)
                     .width(stageW),
