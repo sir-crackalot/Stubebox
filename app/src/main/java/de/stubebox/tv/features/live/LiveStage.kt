@@ -305,10 +305,10 @@ internal fun LiveStagePane(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     LivePlate(channel.displayLogoUrl, 64.mpx, 46.mpx)
-                    Column {
-                        channel.number?.let { Text(it.toString(), style = stageText(15, 600), color = Color(0xFFCFD8D4), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        Text(channelName.orEmpty(), style = stageText(22, 700), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    Text(
+                        nowNext?.now?.title ?: channelName.orEmpty(),
+                        style = stageText(22, 700), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             if (vodActive) {
