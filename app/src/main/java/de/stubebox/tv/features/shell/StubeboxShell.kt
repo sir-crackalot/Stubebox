@@ -1277,6 +1277,10 @@ fun StubeboxShell(
 
                 // Filme/Serien zeigen den laufenden Stream im Header-Mediaslot (Clearlogo-Position)
                 // statt im breiten Top-Strip: genau ein Mount, Fokus nur ueber den Vorschau-Einstieg.
+                val showLivePreview = multiview == null && !inPip &&
+                    playerMode == PlayerMode.PREVIEW &&
+                    zapSource == MainSection.LIVE_TV && previewChannel != null &&
+                    movieVm.playingCategoryId() == null && seriesVm.playingCategoryId() == null
                 val inlineLiveDock = showLivePreview &&
                     (selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES)
                 val inlineVodPreview: (@Composable () -> Unit)? =
@@ -1323,10 +1327,6 @@ fun StubeboxShell(
                 // in this strip; the rail keeps "Aktuelle Wiedergabe" to expand or stop it. Stopp erfolgt
                 // nur aktiv ueber das X im Strip (closeLivePreview). Mutually exclusive mit VOD (ein Live-
                 // Start stoppt ein previewendes VOD-Item vorher via stopVodPreview).
-                val showLivePreview = multiview == null && !inPip &&
-                    playerMode == PlayerMode.PREVIEW &&
-                    zapSource == MainSection.LIVE_TV && previewChannel != null &&
-                    movieVm.playingCategoryId() == null && seriesVm.playingCategoryId() == null
                 if (showLivePreview && selectedSection != MainSection.LIVE_TV &&
                     selectedSection != MainSection.MOVIES && selectedSection != MainSection.SERIES) {
                     de.stubebox.tv.features.live.LivePreviewStrip(
