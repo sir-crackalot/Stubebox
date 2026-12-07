@@ -1277,8 +1277,10 @@ fun StubeboxShell(
 
                 // Filme/Serien zeigen den laufenden Stream im Header-Mediaslot (Clearlogo-Position)
                 // statt im breiten Top-Strip: genau ein Mount, Fokus nur ueber den Vorschau-Einstieg.
+                val inlineLiveDock = showLivePreview &&
+                    (selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES)
                 val inlineVodPreview: (@Composable () -> Unit)? =
-                    if (showVodPreview || (showSharedPreview && sharedPreviewChannel != null)) {
+                    if (showVodPreview || inlineLiveDock || (showSharedPreview && sharedPreviewChannel != null)) {
                         {
                             if (showVodPreview) {
                                 de.stubebox.tv.features.live.VodPreviewStrip(
@@ -1286,6 +1288,21 @@ fun StubeboxShell(
                                     engine = mpvEngine,
                                     onExpand = expandPlayer,
                                     onClose = exitPlayer,
+                                    entryFocusRequester = previewEntryFocus,
+                                    onBack = { runCatching { shellContentFocus.requestFocus() } },
+                                    modifier = Modifier.fillMaxSize().onFocusChanged { previewHasFocus = it.hasFocus },
+                                )
+                            } else if (inlineLiveDock) {
+                                de.stubebox.tv.features.live.LivePreviewStrip(
+                                    channel = previewChannel,
+                                    nowNext = sharedNowNext,
+                                    previewEngine = liveVm.previewEngine,
+                                    mpvPlayer = player,
+                                    mpvEngine = mpvEngine,
+                                    liveOnExo = liveOnExo,
+                                    singleSessionBlocked = sharedPreviewBlocked,
+                                    onExpand = expandPlayer,
+                                    onClose = closeLivePreview,
                                     entryFocusRequester = previewEntryFocus,
                                     onBack = { runCatching { shellContentFocus.requestFocus() } },
                                     modifier = Modifier.fillMaxSize().onFocusChanged { previewHasFocus = it.hasFocus },
@@ -1310,7 +1327,8 @@ fun StubeboxShell(
                     playerMode == PlayerMode.PREVIEW &&
                     zapSource == MainSection.LIVE_TV && previewChannel != null &&
                     movieVm.playingCategoryId() == null && seriesVm.playingCategoryId() == null
-                if (showLivePreview && selectedSection != MainSection.LIVE_TV) {
+                if (showLivePreview && selectedSection != MainSection.LIVE_TV &&
+                    selectedSection != MainSection.MOVIES && selectedSection != MainSection.SERIES) {
                     de.stubebox.tv.features.live.LivePreviewStrip(
                         channel = previewChannel,
                         nowNext = sharedNowNext,
