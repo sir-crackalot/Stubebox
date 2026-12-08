@@ -1071,7 +1071,11 @@ class SeriesViewModel(
                     PlaylistItem(
                         url = ep.streamUrl,
                         meta = MediaMeta(
-                            title = ep.name.takeIf { it.isNotBlank() },
+                            title = run {
+                                val tmdb = seasonEpisodeMeta.value[ep.id]?.title?.takeIf { it.isNotBlank() }
+                                val own = de.stubebox.tv.core.content.EpisodeTitles.clean(ep.name, show.name)
+                                if (metadataMode.value.tmdbWins) tmdb ?: own else own ?: tmdb
+                            },
                             subtitle = show.name,
                             seasonNumber = ep.seasonNumber,
                             episodeNumber = ep.episodeNumber,
