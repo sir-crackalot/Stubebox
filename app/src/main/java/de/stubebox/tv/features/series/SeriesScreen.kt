@@ -612,7 +612,7 @@ private fun SeriesGrid(
         fun fx(px: Int) = screenW * (px / 1920f)
         // Fixed browse layout: header (clearlogo or now-playing + sort + search), categories
         // beside title + posters. No layout picker, no List view, no details card anymore.
-        VodBrowseBackdrop(titleInfo?.backdropUrl, series = true)
+        VodBrowseBackdrop(titleInfo?.backdropUrl, series = true, modifier = Modifier.align(Alignment.TopEnd))
         val locked = lockedKey != null
         val margin = if (locked) 0.dp else fx(64)
         val rightEdge = if (locked) screenW else fx(1880)
