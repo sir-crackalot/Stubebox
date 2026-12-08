@@ -817,13 +817,14 @@ internal fun VodPreviewStrip(
             de.stubebox.tv.player.MpvVideoSurface(player = player, modifier = Modifier.fillMaxSize())
         }
         Column(Modifier.weight(1f).padding(start = 28.mpx, top = 30.mpx)) {
+            val subtitle = meta.subtitle
             val rawTitle = meta.title?.takeIf { it.isNotBlank() }
             val titleText = rawTitle
                 ?: meta.episodeNumber?.let { stringResource(R.string.player_episode_number, it) }
-                ?: meta.subtitle.orEmpty()
-            if (!meta.subtitle.isNullOrBlank() && meta.subtitle != titleText) {
+                ?: subtitle.orEmpty()
+            if (!subtitle.isNullOrBlank() && subtitle != titleText) {
                 Text(
-                    meta.subtitle,
+                    subtitle,
                     style = stageText(20, 700),
                     color = StageColors.Muted,
                     maxLines = 1,
@@ -837,8 +838,10 @@ internal fun VodPreviewStrip(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val seasonEpisode = if (meta.seasonNumber != null && meta.episodeNumber != null)
-                stringResource(R.string.content_season_episode, meta.seasonNumber, meta.episodeNumber)
+            val seasonNumber = meta.seasonNumber
+            val episodeNumber = meta.episodeNumber
+            val seasonEpisode = if (seasonNumber != null && episodeNumber != null)
+                stringResource(R.string.content_season_episode, seasonNumber, episodeNumber)
             else null
             if (duration > 0L) {
                 val runtimeText = stringResource(R.string.player_duration_minutes, ((duration + 59_999L) / 60_000L).toInt())
