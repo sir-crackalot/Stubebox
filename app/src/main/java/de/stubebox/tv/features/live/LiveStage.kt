@@ -3,6 +3,7 @@ package de.stubebox.tv.features.live
 import de.stubebox.tv.ui.theme.stageTone
 import de.stubebox.tv.ui.theme.stageShadow
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -803,36 +804,73 @@ internal fun VodPreviewStrip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.width(480.mpx).aspectRatio(16f / 9f).clip(RoundedCornerShape(28.mpx)).background(Color.Black),
+            Modifier.width(480.mpx).aspectRatio(16f / 9f).clip(RoundedCornerShape(28.mpx)).background(Color.Black)
+                .then(if (entryFocusRequester != null) Modifier.focusRequester(entryFocusRequester) else Modifier)
+                .focusable()
+                .onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.DirectionCenter || e.key == Key.NumPadEnter)) {
+                        onExpand(); true
+                    } else false
+                },
             contentAlignment = Alignment.Center,
         ) {
             de.stubebox.tv.player.MpvVideoSurface(player = player, modifier = Modifier.fillMaxSize())
         }
-        Column(Modifier.weight(1f).padding(start = 28.mpx)) {
+        Column(Modifier.weight(1f).padding(start = 28.mpx, top = 30.mpx)) {
+            val rawTitle = meta.title?.takeIf { it.isNotBlank() }
+            val titleText = rawTitle
+                ?: meta.episodeNumber?.let { stringResource(R.string.player_episode_number, it) }
+                ?: meta.subtitle.orEmpty()
+            if (!meta.subtitle.isNullOrBlank() && meta.subtitle != titleText) {
+                Text(
+                    meta.subtitle,
+                    style = stageText(20, 700),
+                    color = StageColors.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
-                meta.title.orEmpty(),
+                titleText,
                 style = stageText(32, 800, (-0.5).mpxSp),
                 color = StageColors.Text,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            val seasonEpisode = if (meta.seasonNumber != null && meta.episodeNumber != null)
+                stringResource(R.string.content_season_episode, meta.seasonNumber, meta.episodeNumber)
+            else null
             if (duration > 0L) {
+                val runtimeText = stringResource(R.string.player_duration_minutes, ((duration + 59_999L) / 60_000L).toInt())
+                Text(
+                    listOfNotNull(seasonEpisode, runtimeText).joinToString(" · "),
+                    style = stageText(17, 400),
+                    color = StageColors.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.mpx, bottom = 10.mpx),
+                )
                 val frac = (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-                StageProgress(frac, Modifier.fillMaxWidth().padding(top = 10.mpx))
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.mpx),
-                modifier = Modifier.padding(top = 14.mpx),
-            ) {
-                androidx.tv.material3.Button(
-                    onClick = onExpand,
-                    modifier = if (entryFocusRequester != null) Modifier.focusRequester(entryFocusRequester) else Modifier,
-                ) {
-                    StubeboxIcon(StubeboxIcon.EXPAND, tint = StageColors.Text, modifier = Modifier.size(28.mpx))
+                val leftMin = ((duration - position).coerceAtLeast(0L) + 59_999L) / 60_000L
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.mpx)) {
+                    StageProgress(frac, Modifier.weight(1f))
+                    Text(
+                        timeLeftText(leftMin),
+                        style = stageText(16, 400).copy(fontFeatureSettings = Tabular),
+                        color = StageColors.Muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                androidx.tv.material3.Button(onClick = onClose) {
-                    StubeboxIcon(StubeboxIcon.CLOSE, tint = StageColors.Text, modifier = Modifier.size(28.mpx))
-                }
+            } else if (seasonEpisode != null) {
+                Text(
+                    seasonEpisode,
+                    style = stageText(17, 400),
+                    color = StageColors.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.mpx),
+                )
             }
         }
     }

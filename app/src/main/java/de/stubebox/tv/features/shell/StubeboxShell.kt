@@ -830,11 +830,12 @@ fun StubeboxShell(
         activePlaylistId <= 0L -> stringResource(R.string.content_all_playlists)
         else -> playlists.firstOrNull { it.id == activePlaylistId }?.name ?: (sourceSummary ?: noSourceLabel)
     }
-    // OK on the rail item moves focus INTO the window (it is not a section and navigates nowhere).
+    // OK on the rail item maximizes the player (it is not a section and navigates nowhere).
+    // The rail's Now-playing entry is fullscreen-only: it maximizes whatever is playing
+    // (VOD, live or audio), never just focusing the dock. Stopping happens in fullscreen.
     val enterNowPlaying = {
         when (playerMode) {
-            PlayerMode.PREVIEW -> runCatching { previewEntryFocus.requestFocus() }
-            PlayerMode.AUDIO -> runCatching { audioEntryFocus.requestFocus() }
+            PlayerMode.PREVIEW, PlayerMode.AUDIO -> expandPlayer()
             else -> Unit
         }
         Unit
