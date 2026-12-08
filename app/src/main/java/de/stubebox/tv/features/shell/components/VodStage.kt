@@ -653,9 +653,9 @@ internal class VodStepper(private val scope: CoroutineScope, private val state: 
 }
 
 /**
- * The browse backdrop: the focused title's fanart wall to wall, under the left and bottom washes
- * so rail and grid always read. Same settle/crossfade as the Cinematic backdrop (art already seen
- * swaps at once, only new art waits), but full-bleed instead of the 1400-wide hero box.
+ * The browse backdrop: the focused title's fanart as a 1400 x 700 box at the top right (like
+ * the episode hero), under the left and bottom washes so rail and grid always read. Same
+ * settle/crossfade as the Cinematic backdrop (art already seen swaps at once, only new art waits).
  */
 @Composable
 internal fun VodBrowseBackdrop(backdropUrl: String?, series: Boolean, modifier: Modifier = Modifier) {
@@ -669,7 +669,13 @@ internal fun VodBrowseBackdrop(backdropUrl: String?, series: Boolean, modifier: 
         backdropUrl?.let { if (seen.size > 300) seen.clear(); seen += it }
     }
     val focus = BiasAlignment(if (series) 1f else -0.4f, -0.2f)
-    Box(modifier.fillMaxSize()) {
+    // Like the episode hero: 1400 x 700 at the top right, not wall to wall.
+    Box(
+        modifier
+            .fillMaxWidth(1400f / 1920f)
+            .aspectRatio(2f)
+            .align(Alignment.TopEnd),
+    ) {
         Crossfade(targetState = settled, animationSpec = stubeboxTween(420), label = "vodBrowseBackdrop") { u ->
             if (!u.isNullOrBlank()) {
                 AsyncImage(model = u, contentDescription = null, contentScale = ContentScale.Crop, alignment = focus, modifier = Modifier.fillMaxSize())
