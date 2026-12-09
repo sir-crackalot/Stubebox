@@ -793,6 +793,7 @@ internal fun VodPreviewStrip(
     entryFocusRequester: androidx.compose.ui.focus.FocusRequester? = null,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    videoWidth: androidx.compose.ui.unit.Dp = 480.mpx,
 ) {
     val meta by engine.currentMeta.collectAsStateWithLifecycle()
     val position by engine.position.collectAsStateWithLifecycle()
@@ -804,7 +805,7 @@ internal fun VodPreviewStrip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.width(480.mpx).aspectRatio(16f / 9f).clip(RoundedCornerShape(28.mpx)).background(Color.Black)
+            Modifier.width(videoWidth).aspectRatio(16f / 9f).clip(RoundedCornerShape(28.mpx)).background(Color.Black)
                 .then(if (entryFocusRequester != null) Modifier.focusRequester(entryFocusRequester) else Modifier)
                 .focusable()
                 .onPreviewKeyEvent { e ->

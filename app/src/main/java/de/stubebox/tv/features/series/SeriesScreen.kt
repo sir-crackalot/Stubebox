@@ -622,7 +622,7 @@ private fun SeriesGrid(
         val listX = margin + colW + gapCol
         val listW = rightEdge - listX
         // The header media sits over the categories column; a playing stream takes the row's width.
-        val mediaW = if (locked) fx(380) else colW
+        val mediaW = if (locked) fx(380) else fx(588)
         val headerH = 270.mpx
         val preview = inlinePreview
         Column(

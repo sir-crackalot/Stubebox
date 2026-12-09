@@ -1317,6 +1317,7 @@ fun StubeboxShell(
                                 de.stubebox.tv.features.live.VodPreviewStrip(
                                     player = player,
                                     engine = mpvEngine,
+                                    videoWidth = 320.mpx,
                                     onExpand = expandPlayer,
                                     onClose = exitPlayer,
                                     entryFocusRequester = previewEntryFocus,

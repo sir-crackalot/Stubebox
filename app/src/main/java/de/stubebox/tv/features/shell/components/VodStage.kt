@@ -673,7 +673,8 @@ internal fun VodBrowseBackdrop(backdropUrl: String?, series: Boolean, modifier: 
     Box(
         modifier
             .fillMaxWidth(1400f / 1920f)
-            .aspectRatio(2f),
+            .aspectRatio(2f)
+            .dissolveEdges(start = 0.34f, bottom = 0.38f),
     ) {
         Crossfade(targetState = settled, animationSpec = stubeboxTween(420), label = "vodBrowseBackdrop") { u ->
             if (!u.isNullOrBlank()) {
