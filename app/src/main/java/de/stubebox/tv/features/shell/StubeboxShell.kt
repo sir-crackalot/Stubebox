@@ -642,31 +642,6 @@ fun StubeboxShell(
         focusRail()
         Unit
     }
-    // A finished film (or the last episode of its queue) ends on a black frame — close the
-    // player by itself and return to the window it came from, like a manual close would.
-    // Only fullscreen VOD: live, PiP/multiview and error/buffering states never trigger it.
-    LaunchedEffect(playerMode) {
-        if (playerMode != PlayerMode.FULLSCREEN) return@LaunchedEffect
-        var endSince = 0L
-        while (true) {
-            kotlinx.coroutines.delay(1_000)
-            if (playerMode != PlayerMode.FULLSCREEN || multiview != null || inPip) return@LaunchedEffect
-            val dur = mpvEngine.duration.value
-            val atEnd = !player.isLiveContent && mpvEngine.error.value == null &&
-                !mpvEngine.buffering.value && dur > 0L &&
-                mpvEngine.position.value >= dur - minOf(8_000L, dur / 4) &&
-                !mpvEngine.nav.value.hasNext && !mpvEngine.isPlaying.value
-            if (atEnd) {
-                if (endSince == 0L) endSince = System.currentTimeMillis()
-                if (System.currentTimeMillis() - endSince >= 2_000L) {
-                    exitPlayer()
-                    return@LaunchedEffect
-                }
-            } else {
-                endSince = 0L
-            }
-        }
-    }
     SealedPlaybackEffect(shellVm, liveVm, movieVm, seriesVm, player, { currentMultiview }, exitPlayer)
     // A one-stream playlist that a download was using: core paused the download; this asks what next.
     de.stubebox.tv.features.downloads.DownloadWatchPrompt(onClosePlayer = { if (playerMode != PlayerMode.NONE) exitPlayer() })
@@ -787,6 +762,32 @@ fun StubeboxShell(
         videoAspect = if (liveOnExo) liveVm.previewEngine.videoAspect else player.videoAspect,
         onReturnToApp = { if (playerMode == PlayerMode.PREVIEW) expandPlayer() },
     )
+    // A finished film (or the last episode of its queue) ends on a black frame — close the
+    // player by itself and return to the window it came from, like a manual close would.
+    // Only fullscreen VOD: live, PiP/multiview and error/buffering states never trigger it.
+    LaunchedEffect(playerMode) {
+        if (playerMode != PlayerMode.FULLSCREEN) return@LaunchedEffect
+        var endSince = 0L
+        while (true) {
+            kotlinx.coroutines.delay(1_000)
+            if (playerMode != PlayerMode.FULLSCREEN || multiview != null || inPip) return@LaunchedEffect
+            val dur = mpvEngine.duration.value
+            val atEnd = !player.isLiveContent && mpvEngine.error.value == null &&
+                !mpvEngine.buffering.value && dur > 0L &&
+                mpvEngine.position.value >= dur - minOf(8_000L, dur / 4) &&
+                !mpvEngine.nav.value.hasNext && !mpvEngine.isPlaying.value
+            if (atEnd) {
+                if (endSince == 0L) endSince = System.currentTimeMillis()
+                if (System.currentTimeMillis() - endSince >= 2_000L) {
+                    exitPlayer()
+                    return@LaunchedEffect
+                }
+            } else {
+                endSince = 0L
+            }
+        }
+    }
+
     // A live start from a window (channel list, browser, guide, reminder) while a film/episode sits
     // in the preview strip: stop the VOD item first and drop back to no-player mode, so the live
     // stream takes the window preview / fullscreen instead of playing audio-only behind a stuck mode.
