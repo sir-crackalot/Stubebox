@@ -24,10 +24,12 @@
 1	log	app/src/main/java/de/stubebox/tv/BlurredBackdropLoader.kt	blur: crop/scale/blur threw ${t.javaClass.simpleName}: ${t.message}
 1	log	app/src/main/java/de/stubebox/tv/BlurredBackdropLoader.kt	blur: decodeFile returned null for $path
 1	log	app/src/main/java/de/stubebox/tv/BlurredBackdropLoader.kt	blur: produceState failed: ${it.javaClass.simpleName}: ${it.message}
+1	technical	app/src/main/java/de/stubebox/tv/MainActivity.kt	86dd18b04874d9c94afadde7993d94e3
 1	compiler	app/src/main/java/de/stubebox/tv/MainActivity.kt	RememberReturnType
 1	log	app/src/main/java/de/stubebox/tv/MainActivity.kt	StubeboxHome
 1	log	app/src/main/java/de/stubebox/tv/MainActivity.kt	database probe failed: $error
 1	performance	app/src/main/java/de/stubebox/tv/MainActivity.kt	db-probed
+1	locale	app/src/main/java/de/stubebox/tv/MainActivity.kt	de
 1	performance	app/src/main/java/de/stubebox/tv/MainActivity.kt	destination-ready
 1	performance	app/src/main/java/de/stubebox/tv/MainActivity.kt	first-composition
 2	technical	app/src/main/java/de/stubebox/tv/MainActivity.kt	none

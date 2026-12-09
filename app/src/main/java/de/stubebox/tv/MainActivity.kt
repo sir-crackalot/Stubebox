@@ -28,10 +28,13 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
 import org.koin.androidx.compose.koinViewModel
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import de.stubebox.tv.core.database.DatabaseUpgrade
 import de.stubebox.tv.core.util.Perf
 import de.stubebox.tv.core.launcher.LauncherDeepLink
@@ -203,6 +206,21 @@ open class MainActivity : ComponentActivity() {
         // postSplashScreenTheme (Theme.Stubebox), so the activity ends up in the same theme as before.
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // First-run TMDB presets (owner key + German content language): blanks only, never
+        // overwriting a choice already made. The language seed also drops cached rows held in
+        // the previous language, exactly like a manual language change does.
+        lifecycleScope.launch {
+            val repo: de.stubebox.tv.core.settings.SettingsRepository = get()
+            runCatching {
+                if (repo.tmdbApiKey.first().isBlank()) repo.setTmdbApiKey("86dd18b04874d9c94afadde7993d94e3")
+            }
+            if (runCatching { repo.metadataLanguage.first().isBlank() }.getOrDefault(false)) {
+                runCatching {
+                    repo.setMetadataLanguage("de")
+                    get<de.stubebox.tv.core.metadata.MetadataRepository>().clearCacheForLanguageChange()
+                }
+            }
+        }
         de.stubebox.tv.features.pip.PictureInPictureWindow.attach(this, get())
         // The window only pauses the activity, so onStop's relock never runs while it is open: going into
         // it is leaving the app, and a channel from a category the PIN opened stops there too.
