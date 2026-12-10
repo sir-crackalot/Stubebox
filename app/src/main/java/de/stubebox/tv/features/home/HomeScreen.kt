@@ -848,7 +848,7 @@ private fun TrendingBackdrop(item: TrendingHomeItem, folded: Boolean, modifier: 
                 .fillMaxWidth()
                 .height(height)
                 .alpha(if (folded) 0.55f else 1f)
-                .dissolveEdges(start = 0.34f, bottom = 0.38f, end = 0.2f),
+                .dissolveEdges(start = 0.34f, bottom = 0.38f, end = 0.25f, top = 0.15f),
         ) {
             AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             if (!folded) {
