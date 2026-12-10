@@ -183,7 +183,7 @@ fun Modifier.gradientWash(vertical: Boolean, vararg stops: Pair<Float, Color>): 
  * Start, not left: in Arabic the backdrop sits on the left with the title on the right, and a fade on
  * its left left the picture ending on a hard line beside the title.
  */
-fun Modifier.dissolveEdges(start: Float, bottom: Float): Modifier = this
+fun Modifier.dissolveEdges(start: Float, bottom: Float, end: Float = 0f): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithCache {
         val across = if (layoutDirection == LayoutDirection.Rtl) {
@@ -192,11 +192,19 @@ fun Modifier.dissolveEdges(start: Float, bottom: Float): Modifier = this
             GradientTextures.get(GradientTextures.Kind.HORIZONTAL, listOf(Color.Transparent, Color.Black), listOf(0f, start))
         }
         val down = GradientTextures.get(GradientTextures.Kind.VERTICAL, listOf(Color.Black, Color.Transparent), listOf(1f - bottom, 1f))
+        val endFade = if (end > 0f) {
+            if (layoutDirection == LayoutDirection.Rtl) {
+                GradientTextures.get(GradientTextures.Kind.HORIZONTAL, listOf(Color.Transparent, Color.Black), listOf(0f, end))
+            } else {
+                GradientTextures.get(GradientTextures.Kind.HORIZONTAL, listOf(Color.Black, Color.Transparent), listOf(1f - end, 1f))
+            }
+        } else null
         val dstSize = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt())
         onDrawWithContent {
             drawContent()
             drawImage(image = across, dstSize = dstSize, blendMode = BlendMode.DstIn)
             drawImage(image = down, dstSize = dstSize, blendMode = BlendMode.DstIn)
+            endFade?.let { drawImage(image = it, dstSize = dstSize, blendMode = BlendMode.DstIn) }
         }
     }
 
