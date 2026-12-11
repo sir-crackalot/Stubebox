@@ -126,6 +126,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: check-reports
+          retention-days: 3
+          overwrite: true
           path: |
             app/build/reports/tests/**
             app/build/reports/lint-results-*.html
@@ -284,6 +286,7 @@ jobs:
         with:
           # Upload the whole dist/ so both the arm APK and the x86_64 APK are captured.
           name: ${{ env.APK_OUT }}
+          retention-days: 3
           path: dist/*
           if-no-files-found: error
 
