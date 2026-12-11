@@ -143,8 +143,9 @@ internal fun GuideVideo(
         if (vodActive && mpvPlayer != null) {
             de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
         } else {
-            if (playing && liveOnExo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
-            if (playing && !liveOnExo && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
+            // Surface steht schon bei showVideo (nicht erst bei playing): siehe LiveStagePane.
+            if (showVideo && liveOnExo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
+            if (showVideo && !liveOnExo && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
         }
         if (showVideo && previewState == de.stubebox.tv.player.LivePreviewEngine.State.LOADING) StubeboxSpinner(sizeDp = 24)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.58f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))

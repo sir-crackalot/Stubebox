@@ -283,7 +283,6 @@ fun SettingsScreen(
     val languageChip = languageChipText(currentLocaleTag)
     val livePreview by settingsVm.livePreviewEnabled.collectAsStateWithLifecycle()
     val livePreviewPanelActive by settingsVm.livePreviewPanelActive.collectAsStateWithLifecycle()
-    val previewAudio by settingsVm.livePreviewAudio.collectAsStateWithLifecycle()
     val hdr by settingsVm.preferSdr.collectAsStateWithLifecycle()
     val autoFrameRateFilms by settingsVm.autoFrameRateFilms.collectAsStateWithLifecycle()
     val autoFrameRateLive by settingsVm.autoFrameRateLive.collectAsStateWithLifecycle()
@@ -450,13 +449,6 @@ fun SettingsScreen(
             chipTone = if (livePreview) TileTone.PRIMARY else TileTone.SECONDARY,
             focus = livePreviewQuickFocus,
             onClick = { toggleLivePreview(livePreviewQuickFocus) },
-        ),
-        RootRow(
-            "quick_preview_sound", TileTone.SECONDARY, StubeboxIcon.AUDIO,
-            title = stringResource(R.string.settings_quick_preview_sound),
-            chip = stringResource(if (previewAudio) R.string.common_on else R.string.common_off),
-            chipTone = if (previewAudio) TileTone.PRIMARY else TileTone.SECONDARY,
-            onClick = { settingsVm.setLivePreviewAudio(!previewAudio) },
         ),
         RootRow(
             "quick_channel_numbers", TileTone.SECONDARY, StubeboxIcon.LIVE_TV,
@@ -843,7 +835,7 @@ fun SettingsScreen(
     // Quick's count says what it lists. Rows that are only hidden for now keep their pins.
     LaunchedEffect(quickPinned, rootItems.size) {
         val known = rootItems.map { it.key }.toSet() + de.stubebox.tv.features.settings.VIDEO_QUICK_ROWS.map { it.key } +
-            setOf("ambient_glow", "catchup_sources", "vp_tunneled", "vp_preview_audio", "vp_timeshift_window", "vp_timeshift_resume", "vp_multiview_tiles")
+            setOf("ambient_glow", "catchup_sources", "vp_tunneled", "vp_timeshift_window", "vp_timeshift_resume", "vp_multiview_tiles")
         val kept = quickPinned.filter { it in known }
         if (kept.size < quickPinned.size) settingsVm.setQuickPinnedKeys(kept)
     }
@@ -1002,8 +994,6 @@ fun SettingsScreen(
                 chip = if (weatherEnabled) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (weatherEnabled) TileTone.PRIMARY else TileTone.SECONDARY) { open(SettingsTab.WEATHER) },
             SettingsSearchEntry(de.stubebox.tv.features.settings.videoRowPath("vp_live_preview"), stringResource(R.string.settings_quick_live_preview), stringResource(R.string.settings_search_keywords_live_preview), StubeboxIcon.LIVE_TV, TileTone.TERTIARY,
                 chip = if (livePreview) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (livePreview) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { toggleLivePreview(searchFieldFocus) },
-            SettingsSearchEntry(de.stubebox.tv.features.settings.videoRowPath("vp_preview_audio"), stringResource(R.string.settings_preview_audio), stringResource(R.string.settings_search_keywords_sound), StubeboxIcon.AUDIO, TileTone.SECONDARY,
-                chip = if (previewAudio) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (previewAudio) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { settingsVm.setLivePreviewAudio(!previewAudio) },
             SettingsSearchEntry(de.stubebox.tv.features.settings.videoRowPath("vp_channel_numbers"), stringResource(R.string.settings_quick_channel_numbers), stringResource(R.string.settings_search_keywords_channel_numbers), StubeboxIcon.LIVE_TV, TileTone.PRIMARY,
                 chip = if (channelNumbers) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (channelNumbers) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { settingsVm.setDirectTune(!channelNumbers) },
             
@@ -1055,7 +1045,7 @@ fun SettingsScreen(
         // in place, or carry a confirmation the search field has to own — so the catalogue skips them
         // rather than listing them a second time.
         val bespokeVideoKeys = setOf(
-            "vp_live_preview", "vp_preview_audio", "vp_channel_numbers", "vp_hdr", "vp_afr", "vp_afr_live",
+            "vp_live_preview", "vp_channel_numbers", "vp_hdr", "vp_afr", "vp_afr_live",
             "vp_surround", "vp_autoplay", "vp_sub_style", "vp_live_latency", "vp_preroll", "vp_logging",
         )
         // …and every OTHER player-group row, taken straight from the catalogue those groups already draw

@@ -284,8 +284,10 @@ internal fun LiveStagePane(
             if (vodActive && mpvPlayer != null) {
                 de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
             } else {
-                if (playing && liveOnExo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
-                if (playing && !liveOnExo && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
+                // Surface steht schon bei showVideo (nicht erst bei playing): Der erste Tune startet sonst
+                // ohne Surface (State war IDLE) und manche Decoder zeigen nach dem späten Attach kein Bild.
+                if (showVideo && liveOnExo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
+                if (showVideo && !liveOnExo && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
             }
             if (loading) StubeboxSpinner(sizeDp = 28)
             // `.shade`: black 72% at the bottom, clear by 42% up — a video-sized gradient, one pass.
@@ -719,7 +721,8 @@ internal fun SharedPreviewStrip(
                     fill = Color.Transparent,
                 ) { StubeboxIcon(StubeboxIcon.LIVE_TV, tint = StageColors.Dim, modifier = Modifier.size(48.mpx)) }
             }
-            if (playing) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
+            // Surface steht schon bei showVideo (nicht erst bei playing): siehe LiveStagePane.
+            if (showVideo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
             if (loading) StubeboxSpinner(sizeDp = 28)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.58f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
             Box(Modifier.fillMaxSize().drawBehind { drawInnerRing(Color.White.copy(alpha = 0.08f), 1.mpx.toPx(), videoR.toPx()) })

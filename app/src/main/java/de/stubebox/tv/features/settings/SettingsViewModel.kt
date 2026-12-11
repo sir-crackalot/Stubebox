@@ -264,10 +264,11 @@ class SettingsViewModel(
     }
 
     val livePreviewAudio: StateFlow<Boolean> = settings.livePreviewAudio
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
+    /** Removed: preview audio is always on. Kept as no-op so old callers don't break. */
     fun setLivePreviewAudio(enabled: Boolean) {
-        viewModelScope.launch { settings.setLivePreviewAudio(enabled) }
+        viewModelScope.launch { settings.setLivePreviewAudio(true) }
     }
 
     val guidePreviewOnOk: StateFlow<Boolean> = settings.guidePreviewOnOk

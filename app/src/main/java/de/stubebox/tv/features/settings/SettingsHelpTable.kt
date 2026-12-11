@@ -12,7 +12,6 @@ import de.stubebox.tv.R
 /** The short line under the title. */
 internal val SETTING_LINE: Map<String, Int> = mapOf(
     "quick_live_preview" to R.string.settings_line_quick_live_preview,
-    "quick_preview_sound" to R.string.settings_line_preview_sound,
     "quick_channel_numbers" to R.string.settings_line_quick_channel_numbers,
     "quick_hdr" to R.string.settings_line_prefer_sdr,
     "quick_autoplay" to R.string.settings_line_quick_autoplay,
@@ -83,7 +82,6 @@ internal val SETTING_LINE: Map<String, Int> = mapOf(
     "vp_sub_style" to R.string.settings_line_sub_style,
     "vp_channel_numbers" to R.string.settings_line_channel_numbers,
     "vp_live_preview" to R.string.settings_line_live_preview,
-    "vp_preview_audio" to R.string.settings_line_preview_sound,
     "vp_preview_on_ok" to R.string.settings_line_preview_on_ok,
     "vp_timeshift" to R.string.settings_line_timeshift,
     "vp_timeshift_window" to R.string.settings_line_timeshift_window,
@@ -124,7 +122,6 @@ internal val SETTING_TITLE: Map<String, Int> = mapOf(
 /** The context panel's explanation, where the row's own description is not already one. */
 internal val SETTING_HELP: Map<String, Int> = mapOf(
     "quick_live_preview" to R.string.settings_help_live_preview,
-    "quick_preview_sound" to R.string.settings_help_preview_audio,
     "quick_channel_numbers" to R.string.settings_help_channel_numbers,
     "quick_check_update" to R.string.settings_help_update_startup,
     "tab_SOURCES" to R.string.settings_help_playlists,
@@ -175,7 +172,6 @@ internal val SETTING_HELP: Map<String, Int> = mapOf(
     "vp_sub_lang" to R.string.settings_help_sub_lang,
     "vp_channel_numbers" to R.string.settings_help_channel_numbers,
     "vp_live_preview" to R.string.settings_help_live_preview,
-    "vp_preview_audio" to R.string.settings_help_preview_audio,
     "vp_preview_on_ok" to R.string.settings_help_preview_on_ok,
     "vp_timeshift_window" to R.string.settings_help_timeshift_window,
     "vp_seek_step" to R.string.settings_help_seek_step,

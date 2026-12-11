@@ -287,7 +287,7 @@ class LiveViewModel(
     }
 
     private val livePreviewAudio: StateFlow<Boolean> = settings.livePreviewAudio
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     /** Settings → "Channel numbers": shows the provider number in the lists and the player, and enables
      *  typing one to tune. Off hides every number without touching the stored data. Eager so a playback
@@ -1401,9 +1401,8 @@ class LiveViewModel(
      *  The shell renders the ExoPlayer surface instead of mpv's when this is set. */
     val liveOnExo: StateFlow<Boolean> = live.liveOnExo
 
-    // Apply the "Preview audio" toggle to a preview that is ALREADY playing — it used to take effect only
-    // on the next tune, so turning it off left the current channel audible until focus moved. Never while
-    // promoted to full-screen (_liveOnExo): that stream is meant to be heard.
+    // Preview audio is always on (former toggle removed): keep an already-playing preview unmuted.
+    // Never while promoted to full-screen (_liveOnExo): that stream is meant to be heard.
     // Declared HERE, below _liveOnExo/previewEngine: viewModelScope is Main.immediate, so this collector
     // starts inline during construction and must not touch a property initialized further down the class.
     init {
