@@ -179,7 +179,6 @@ fun SettingsScreen(
     var showGuideDays by remember { mutableStateOf(false) }
     var showAnimations by remember { mutableStateOf(false) }
     var showNavigation by remember { mutableStateOf(false) }
-    var showLiveLayout by remember { mutableStateOf(false) }
     // The three Stage pickers (Live TV opens in, Programme reminders, Reminder time): their state, rows,
     // search entries and dialogs live outside this function, which sits at the JVM's 64 KB method limit.
     val stageSettings = remember { StageSettingsState() }
@@ -225,7 +224,6 @@ fun SettingsScreen(
     val epgOffsetRowFocus = remember { FocusRequester() }
     val guideDaysRowFocus = remember { FocusRequester() }
     val animationsRowFocus = remember { FocusRequester() }
-    val liveLayoutRowFocus = remember { FocusRequester() }
     val navigationRowFocus = remember { FocusRequester() }
     val startupRowFocus = remember { FocusRequester() }
     val livePreviewQuickFocus = remember { FocusRequester() }
@@ -259,13 +257,13 @@ fun SettingsScreen(
         }
         onStartConsumed()
     }
-    val anyDialogOpen = showZoom || showPopupSize || showTheme || showAccent || showUpdate || showCatchupTime || showCatchupSources || showCatchupSourceValue || showEpgOffset || showGuideDays || showAnimations || showStartup || showStartupChannelPicker || showAfrWarning || showLivePreviewPanelWarning || showBgImageChooser || showBgPicker || showAmbientGlow || showFocusHighlight || showBgRemote || showNavigation || showLiveLayout || stageSettings.open != null || settingsLock.open
+    val anyDialogOpen = showZoom || showPopupSize || showTheme || showAccent || showUpdate || showCatchupTime || showCatchupSources || showCatchupSourceValue || showEpgOffset || showGuideDays || showAnimations || showStartup || showStartupChannelPicker || showAfrWarning || showLivePreviewPanelWarning || showBgImageChooser || showBgPicker || showAmbientGlow || showFocusHighlight || showBgRemote || showNavigation || stageSettings.open != null || settingsLock.open
     // When a dialog closes, restore focus to the row that opened it. NOTE: this restore crosses
     // INTO the root focus group from outside (the dialog), but onEnter does NOT fire for programmatic
     // requestsFocus (only for directional entry) — so dialogReturn must be cleared HERE, not in onEnter.
     // If it's left set, the next directional entry (e.g. sidebar→here) would re-route to a stale row.
     var dialogReturn by remember { mutableStateOf<FocusRequester?>(null) }
-    LaunchedEffect(showZoom, showPopupSize, showTheme, showAccent, showUpdate, showCatchupTime, showCatchupSources, showCatchupSourceValue, showEpgOffset, showGuideDays, showAnimations, showStartup, showStartupChannelPicker, showAfrWarning, showLivePreviewPanelWarning, showBgImageChooser, showBgPicker, showAmbientGlow, showFocusHighlight, showBgRemote, showNavigation, showLiveLayout, stageSettings.open, settingsLock.open) {
+    LaunchedEffect(showZoom, showPopupSize, showTheme, showAccent, showUpdate, showCatchupTime, showCatchupSources, showCatchupSourceValue, showEpgOffset, showGuideDays, showAnimations, showStartup, showStartupChannelPicker, showAfrWarning, showLivePreviewPanelWarning, showBgImageChooser, showBgPicker, showAmbientGlow, showFocusHighlight, showBgRemote, showNavigation, stageSettings.open, settingsLock.open) {
         // Only after a popup really closed: on first composition there is no opener, and holding a stale
         // offset for the settle frames bounced the page.
         if (!anyDialogOpen && dialogReturn != null) {
@@ -628,7 +626,6 @@ fun SettingsScreen(
         ),
         RootGroup("group_layout", stringResource(R.string.settings_group_layout), StubeboxIcon.LIST_GRID, stringResource(R.string.settings_group_summary_layout)),
         navigationRootRow(settingsVm, navigationRowFocus) { saveScroll(); dialogReturn = navigationRowFocus; showNavigation = true },
-        liveLayoutRootRow(settingsVm, liveLayoutRowFocus) { saveScroll(); dialogReturn = liveLayoutRowFocus; showLiveLayout = true },
         *stageLayoutRows(settingsVm, stageSettings) { saveScroll(); dialogReturn = it }.toTypedArray(),
         RootRow(
             tabRowKey(SettingsTab.PANEL_WIDTH), TileTone.PRIMARY, StubeboxIcon.PANEL_WIDTH,
@@ -941,7 +938,6 @@ fun SettingsScreen(
             SettingsSearchEntry(stringResource(R.string.settings_group_content_metadata), stringResource(R.string.settings_customize), stringResource(R.string.settings_search_keywords_customize), StubeboxIcon.SORT, TileTone.PRIMARY) { open(SettingsTab.CUSTOMIZE) },
             navigationSearchEntry(settingsVm) { saveScroll(); dialogReturn = searchFieldFocus; showNavigation = true },
             menuLabelsSearchEntry(settingsVm) { saveScroll(); dialogReturn = searchFieldFocus; showNavigation = true },
-            liveLayoutSearchEntry(settingsVm) { saveScroll(); dialogReturn = searchFieldFocus; showLiveLayout = true },
             SettingsSearchEntry(stringResource(R.string.settings_group_layout), stringResource(R.string.settings_live_opens_in), stringResource(R.string.settings_search_keywords_live_opens_in), StubeboxIcon.LIVE_TV, TileTone.PRIMARY) { saveScroll(); dialogReturn = searchFieldFocus; stageSettings.open = StageSettingsDialog.LIVE_OPENS_IN },
             SettingsSearchEntry(stringResource(R.string.settings_group_sources), stringResource(R.string.settings_reminders), stringResource(R.string.settings_search_keywords_reminders), StubeboxIcon.BELL, TileTone.SECONDARY) { saveScroll(); dialogReturn = searchFieldFocus; stageSettings.open = StageSettingsDialog.REMINDERS },
             SettingsSearchEntry(stringResource(R.string.settings_group_layout), stringResource(R.string.settings_ch_paging), stringResource(R.string.settings_search_keywords_ch), StubeboxIcon.CH_NAV, TileTone.PRIMARY,
@@ -1258,7 +1254,6 @@ fun SettingsScreen(
     if (showNavigation) {
         NavigationPopupHost(settingsVm, onDismiss = { showNavigation = false })
     }
-    if (showLiveLayout) LiveLayoutDialog(settingsVm, onClose = { showLiveLayout = false })
     StageSettingsDialogHost(settingsVm, stageSettings)
     de.stubebox.tv.features.settings.lock.SettingsLockDialogHost(settingsLock, settingsLockVm)
     if (showFocusHighlight) {
@@ -1412,58 +1407,6 @@ private fun menuLabelsSearchEntry(settingsVm: SettingsViewModel, onClick: () -> 
         chip = stringResource(labels.labelRes),
         chipTone = if (labels == de.stubebox.tv.features.settings.MenuLabels.OFF) TileTone.SECONDARY else TileTone.PRIMARY,
         onClick = onClick,
-    )
-}
-
-/** The Layout group's Live TV layout row: Stage, or Separate panels. */
-@Composable
-private fun liveLayoutRootRow(settingsVm: SettingsViewModel, focus: FocusRequester, onClick: () -> Unit): RootRow {
-    val layout by settingsVm.liveLayout.collectAsStateWithLifecycle()
-    return RootRow(
-        "live_layout", TileTone.PRIMARY, StubeboxIcon.LIVE_TV,
-        title = stringResource(R.string.settings_live_layout),
-        desc = stringResource(R.string.settings_live_layout_description),
-        chip = stringResource(liveLayoutLabelRes(layout)),
-        chipTone = TileTone.PRIMARY,
-        focus = focus,
-        onClick = onClick,
-    )
-}
-
-@Composable
-private fun liveLayoutSearchEntry(settingsVm: SettingsViewModel, onClick: () -> Unit): SettingsSearchEntry {
-    val layout by settingsVm.liveLayout.collectAsStateWithLifecycle()
-    return SettingsSearchEntry(
-        stringResource(R.string.settings_group_layout), stringResource(R.string.settings_live_layout),
-        stringResource(R.string.settings_search_keywords_live_layout), StubeboxIcon.LIVE_TV, TileTone.PRIMARY,
-        chip = stringResource(liveLayoutLabelRes(layout)), chipTone = TileTone.PRIMARY, onClick = onClick,
-    )
-}
-
-private fun liveLayoutLabelRes(layout: de.stubebox.tv.core.settings.SettingsRepository.LiveLayout): Int =
-    if (layout == de.stubebox.tv.core.settings.SettingsRepository.LiveLayout.SEPARATE) R.string.settings_vod_layout_separate
-    else R.string.settings_live_layout_stage
-
-@Composable
-private fun LiveLayoutDialog(settingsVm: SettingsViewModel, onClose: () -> Unit) {
-    val current by settingsVm.liveLayout.collectAsStateWithLifecycle()
-    val layouts = de.stubebox.tv.core.settings.SettingsRepository.LiveLayout.entries
-    de.stubebox.tv.features.settings.PickerDialog(
-        title = stringResource(R.string.settings_live_layout),
-        subtitle = stringResource(R.string.settings_live_layout_description),
-        options = layouts.map { it.name to stringResource(liveLayoutLabelRes(it)) },
-        descriptions = layouts.associate {
-            it.name to stringResource(
-                if (it == de.stubebox.tv.core.settings.SettingsRepository.LiveLayout.SEPARATE) R.string.settings_live_layout_separate_description
-                else R.string.settings_live_layout_stage_description,
-            )
-        },
-        selected = current.name,
-        onSelect = {
-            settingsVm.setLiveLayout(de.stubebox.tv.core.settings.SettingsRepository.LiveLayout.valueOf(it))
-            onClose()
-        },
-        onDismiss = onClose,
     )
 }
 
@@ -2475,7 +2418,6 @@ private fun stageRowExtras(
     val navStyle by vm.navStyle.collectAsStateWithLifecycle()
     val navSize by vm.navSize.collectAsStateWithLifecycle()
     val navWiden by vm.navWiden.collectAsStateWithLifecycle()
-    val liveLayout by vm.liveLayout.collectAsStateWithLifecycle()
     val liveView by vm.liveView.collectAsStateWithLifecycle()
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val brandAccent by vm.brandAccentTriangle.collectAsStateWithLifecycle()
@@ -2486,7 +2428,6 @@ private fun stageRowExtras(
 
     val themes = ThemeMode.entries
     val themeNames = themes.map { themeLabel(it) }
-    val liveLayouts = de.stubebox.tv.core.settings.SettingsRepository.LiveLayout.entries
     val liveViews = de.stubebox.tv.core.settings.SettingsRepository.LiveView.entries
     val presets = de.stubebox.tv.core.theme.AccentColor.entries
     val presetColors = presets.map { it.primary(true) }
@@ -2561,11 +2502,6 @@ private fun stageRowExtras(
             choices = listOf(stringResource(R.string.settings_nav_floating), stringResource(R.string.settings_nav_docked)),
             chosen = navStyle.ordinal,
             recommended = 1,
-        ),
-        "live_layout" to RowExtra(
-            SettingValue.Segmented(liveLayouts.map { stringResource(if (it == de.stubebox.tv.core.settings.SettingsRepository.LiveLayout.STAGE) R.string.settings_live_layout_stage else R.string.settings_seg_separate) }, liveLayouts.indexOf(liveLayout)),
-            onStep = { vm.setLiveLayout(cycle(liveLayouts, liveLayout, it)) },
-            onClick = { vm.setLiveLayout(cycle(liveLayouts, liveLayout, 1)) },
         ),
         "live_opens_in" to RowExtra(
             SettingValue.Segmented(liveViews.map { stringResource(if (it == de.stubebox.tv.core.settings.SettingsRepository.LiveView.LIST) R.string.settings_view_list else R.string.settings_seg_guide) }, liveViews.indexOf(liveView)),

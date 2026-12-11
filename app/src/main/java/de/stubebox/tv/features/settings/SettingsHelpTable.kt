@@ -142,7 +142,6 @@ internal val SETTING_HELP: Map<String, Int> = mapOf(
     "animations" to R.string.settings_help_animations,
     "tab_WEATHER" to R.string.settings_help_weather,
     "navigation" to R.string.settings_help_navigation,
-    "live_layout" to R.string.settings_help_live_layout,
     "live_opens_in" to R.string.settings_live_opens_in_description,
     "vod_layout" to R.string.settings_help_vod_layout,
     "tab_PANEL_WIDTH" to R.string.settings_panel_width_description,

@@ -408,8 +408,6 @@ fun EpgScreen(
     var offsetChannel by remember { mutableStateOf<ChannelEntity?>(null) }
     var orderOpen by remember { mutableStateOf(false) }
     var dayOpen by remember { mutableStateOf(false) }
-    var sheetOpen by remember { mutableStateOf(false) }
-    var sheetHadFocus by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     // The field reports "not focused" when it first attaches; it only closes after it has had focus (playbook 10).
     var searchHadFocus by remember { mutableStateOf(false) }
@@ -464,7 +462,10 @@ fun EpgScreen(
 
     // Channel names as the rows show them: provider tags parsed off, and the category's own name left out
     // when every channel in it starts with it ("Sky Cinema Highlights" under Sky Cinema → "Highlights").
-    val (entries, groupsHeading) = liveCategoryEntries(railItems, emptyMap())
+    val railCounts by liveVm.railCounts.collectAsStateWithLifecycle()
+    val (entries, groupsHeading) = liveCategoryEntries(railItems, railCounts)
+    val railSelectedIndex = railItems.indexOfFirst { it.key == (categoryKey ?: LiveKey.All) }.coerceAtLeast(0)
+    var railFocusRow by remember { mutableStateOf<Int?>(null) }
     val categoryEntry = entries.firstOrNull { it.item.key == (categoryKey ?: LiveKey.All) }
     val categoryLabel = categoryEntry?.label ?: stringResource(R.string.content_category_all_channels)
     val prefix = categoryLabel.takeIf { categoryKey is LiveKey.Folder || categoryKey is LiveKey.Custom }
@@ -480,45 +481,39 @@ fun EpgScreen(
     }
 
     val dayTool = remember { FocusRequester() }
-    val categoryTool = remember { FocusRequester() }
     val orderTool = remember { FocusRequester() }
     val searchFocus = remember { FocusRequester() }
-    val sheetFocus = remember { FocusRequester() }
+    val railFocus = remember { FocusRequester() }
     val catListState = rememberLazyListState()
 
     DisposableEffect(onEntryHook) {
-        onEntryHook?.invoke {
-            state.channels.isNotEmpty() &&
-                runCatching { rowFocus(focusedRow.coerceIn(0, state.channels.size - 1)).requestFocus() }.getOrDefault(false)
-        }
+        onEntryHook?.invoke { railFocusRow = railSelectedIndex; true }
         onDispose { onEntryHook?.invoke(null) }
-    }
-
-    BackHandler(enabled = sheetOpen) { sheetOpen = false; runCatching { categoryTool.requestFocus() } }
-    LaunchedEffect(sheetOpen) {
-        if (sheetOpen) { withFrameNanos { }; runCatching { sheetFocus.requestFocus() } } else sheetHadFocus = false
     }
     LaunchedEffect(searchOpen) { if (searchOpen) { withFrameNanos { }; runCatching { searchFocus.requestFocus() } } }
 
     BoxWithConstraints(
         modifier
             .fillMaxSize()
-            // Entering from the rail lands in the grid, on the row focus was on. Not while the search field
-            // is opening: the Search button it replaces held focus, so the field's own request enters from
-            // outside too, and redirecting it would send focus to the grid instead.
+            // Entering from the app rail lands on the category rail (like Live TV / Movies).
+            // Not while the search field is opening: the Search button it replaces held focus, so the
+            // field's own request enters from outside too, and redirecting it would send focus away.
             .focusProperties {
                 onEnter = {
-                    if (state.channels.isNotEmpty() && !(searchOpen && !searchHadFocus)) {
-                        runCatching { rowFocus(focusedRow.coerceIn(0, state.channels.size - 1)).requestFocus() }
-                    }
+                    if (!(searchOpen && !searchHadFocus)) {
+                        railFocusRow = railSelectedIndex; true
+                    } else false
                 }
             }
             .focusGroup(),
     ) {
         val screenW = maxWidth
         fun fx(px: Int) = screenW * (px / 1920f)
-        val labelW = guideWidthShares?.let { (screenW - fx(112)) * (it.channels / 100f) } ?: (screenW * GuideGridDefaults.ChannelColShare)
-        val timelineW = screenW - fx(48) - labelW - fx(64)
+        // The category rail (like Live TV / Movies): its width comes off the grid area.
+        val railW = fx(380)
+        val gridW = screenW - railW - fx(26) - fx(48) - fx(64)
+        val labelW = guideWidthShares?.let { gridW * (it.channels / 100f) } ?: (gridW * GuideGridDefaults.ChannelColShare)
+        val timelineW = gridW - labelW
         LaunchedEffect(timelineW) { timelinePx = with(density) { timelineW.roundToPx() } }
 
         val top = selected ?: state.channels.getOrNull(focusedRow)?.let { ch -> ch to programmeAt(vm.cachedProgrammes(ch), liveNow) }
@@ -583,11 +578,6 @@ fun EpgScreen(
             )
             StageTool(text = stringResource(R.string.content_epg_now_short), icon = StubeboxIcon.NOW, onClick = { showTime(System.currentTimeMillis()); cursorTime = System.currentTimeMillis() })
             StageTool(
-                text = null, icon = StubeboxIcon.LIST, value = categoryLabel, valueAccent = true, trailingIcon = StubeboxIcon.CHEVRON_DOWN,
-                onClick = { sheetOpen = true },
-                modifier = Modifier.focusRequester(categoryTool).widthIn(max = 380.mpx),
-            )
-            StageTool(
                 text = null, icon = StubeboxIcon.SORT, value = guideSortLabel(sortGuide), trailingIcon = StubeboxIcon.CHEVRON_DOWN,
                 onClick = { returnTo = { runCatching { orderTool.requestFocus() } }; orderOpen = true },
                 modifier = Modifier.focusRequester(orderTool),
@@ -624,8 +614,34 @@ fun EpgScreen(
             }
         }
 
-        // The grid: ruler at 518, rows from 566.
-        Box(Modifier.fillMaxWidth().weight(1f).padding(top = 18.mpx)) {
+        // The grid: ruler at 518, rows from 566 — with the category rail on its left.
+        Row(Modifier.fillMaxWidth().weight(1f).padding(top = 18.mpx)) {
+            LiveCategories(
+                entries = entries,
+                selectedIndex = railSelectedIndex,
+                groupsHeading = groupsHeading,
+                sheet = false,
+                showSearch = false,
+                listState = catListState,
+                onSelect = { idx ->
+                    railItems.getOrNull(idx)?.key?.let { key ->
+                        if (liveMode) liveVm.select(key)
+                        else {
+                            vm.selectCategoryFilter(key)
+                            if (followsLive) liveVm.select(key) // one remembered category for both
+                        }
+                    }
+                    focusedRow = 0
+                    scope.launch { runCatching { rowListState.scrollToItem(0) } }
+                },
+                onLongSelect = {},
+                onNavigateRight = { focusGrid() },
+                focusRequester = railFocus,
+                focusRowIndex = railFocusRow,
+                onRowFocused = { railFocusRow = null },
+                modifier = Modifier.padding(start = fx(64)).width(railW).fillMaxHeight(),
+            )
+            Box(Modifier.weight(1f).fillMaxHeight().padding(start = fx(26), end = fx(64))) {
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { StubeboxSpinner(sizeDp = 44) }
                 // No EPG feed added yet → a guide it can't fill. Point the user to EPG Sources.
@@ -643,7 +659,7 @@ fun EpgScreen(
                 )
                 state.channels.isEmpty() -> GuideEmpty(title = state.message?.let { epgMessageText(it) } ?: stringResource(R.string.content_epg_no_guide))
                 else -> {
-                    val gx = fx(48) + labelW
+                    val gx = labelW
                     // The number column fits the longest channel number (38 = three digits).
                     val numberWidth = maxOf(38f, (state.channels.maxOfOrNull { it.number?.toString()?.length ?: 0 } ?: 0) * 11f).mpx
                     GuideRuler(
@@ -654,7 +670,7 @@ fun EpgScreen(
                         LazyColumn(
                             state = rowListState,
                             modifier = Modifier
-                                .padding(start = fx(48), end = fx(64), top = 48.mpx)
+                                .padding(top = 48.mpx)
                                 .fillMaxSize()
                                 .onFocusChanged { gridHasFocus = it.hasFocus }
                                 .focusProperties { onEnter = { runCatching { rowFocus(focusedRow.coerceIn(0, state.channels.size - 1)).requestFocus() } } }
@@ -733,50 +749,9 @@ fun EpgScreen(
                     }
                 }
             }
+            }
         }
 
-        }
-
-        // ◀ … Category ▾: Live TV's own list as the sheet, titled for the guide.
-        if (sheetOpen) {
-            val railCounts by liveVm.railCounts.collectAsStateWithLifecycle()
-            val (sheetEntries, _) = liveCategoryEntries(railItems, railCounts)
-            LiveCategories(
-                searchQuery = vm.categoryQuery.collectAsStateWithLifecycle().value,
-                onSearchQueryChange = vm::setCategoryQuery,
-                entries = sheetEntries,
-                selectedIndex = railItems.indexOfFirst { it.key == (categoryKey ?: LiveKey.All) }.coerceAtLeast(0),
-                groupsHeading = groupsHeading,
-                sheet = true,
-                listState = catListState,
-                onSelect = { idx ->
-                    railItems.getOrNull(idx)?.key?.let { key ->
-                        if (liveMode) {
-                            liveVm.select(key)
-                        } else {
-                            vm.selectCategoryFilter(key)
-                            if (followsLive) liveVm.select(key) // one remembered category for both
-                        }
-                    }
-                    sheetOpen = false
-                    focusedRow = 0
-                    scope.launch { runCatching { rowListState.scrollToItem(0) } }
-                    focusGrid(0)
-                },
-                onLongSelect = {},
-                onNavigateRight = { sheetOpen = false; focusGrid() },
-                focusRequester = sheetFocus,
-                sheetTitle = stringResource(R.string.content_epg_guide_category),
-                sheetHint = stringResource(R.string.content_epg_category_hint),
-                modifier = Modifier
-                    .padding(start = fx(24), top = 24.mpx, bottom = 24.mpx)
-                    .width(fx(450))
-                    .fillMaxHeight()
-                    .onFocusChanged {
-                        // Closes when focus leaves it — not on the "unfocused" report every node gets when it attaches.
-                        if (it.hasFocus) sheetHadFocus = true else if (sheetHadFocus && sheetOpen) sheetOpen = false
-                    },
-            )
         }
     }
 
