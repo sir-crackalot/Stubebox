@@ -1661,25 +1661,8 @@ fun StubeboxShell(
             }
           }
             de.stubebox.tv.features.shell.components.StageStatusCluster(
-                // Not on Sports: its header runs to the top right, and in a long language the pill
-                // covered its tabs.
-                continuePill = continueTarget?.takeIf { selectedSection != MainSection.SPORTS }?.let { target ->
-                    val live = target.kind == de.stubebox.tv.features.home.ContinueKind.LIVE
-                    de.stubebox.tv.features.shell.components.ContinuePill(
-                        icon = if (live) StubeboxIcon.LIVE_TV else StubeboxIcon.PLAY,
-                        iconFilled = !live,
-                        action = stringResource(
-                            when (target.action) {
-                                de.stubebox.tv.features.home.ContinueAction.RESUME -> R.string.content_action_resume
-                                de.stubebox.tv.features.home.ContinueAction.PLAY -> R.string.content_action_play
-                                de.stubebox.tv.features.home.ContinueAction.NEXT_UP -> R.string.content_action_next_episode
-                                de.stubebox.tv.features.home.ContinueAction.LAST_CHANNEL -> R.string.content_action_last_channel
-                            },
-                        ),
-                        title = target.name,
-                        onClick = continueLastWatched,
-                    )
-                },
+                // No continue pill anywhere: the top row stays clean (clock/weather/playlist only).
+                continuePill = null,
                 audioBar = audioBarContent,
                 playlistLabel = playlistLabel,
                 playlistInteractive = playlists.size > 1,

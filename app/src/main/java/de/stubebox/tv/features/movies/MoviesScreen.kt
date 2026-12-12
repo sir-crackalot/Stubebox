@@ -553,9 +553,27 @@ fun MoviesScreen(
         val headerH = 270.mpx
         val preview = inlinePreview
         Column(
-            Modifier.padding(start = margin, end = screenW - rightEdge, top = if (locked) 0.mpx else 128.mpx, bottom = 24.mpx)
+            Modifier.padding(start = margin, end = screenW - rightEdge, top = if (locked) 0.mpx else 56.mpx, bottom = 24.mpx)
                 .fillMaxSize(),
         ) {
+            // Sort + search live at the very top now (the continue pill is gone).
+            Row(
+                Modifier.fillMaxWidth().height(48.mpx).focusGroup(),
+                horizontalArrangement = Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (selectedKey.hasFixedOrder) {
+                    VodFixedSortTool(Modifier.focusRequester(sortFocus))
+                } else {
+                    StageTool(text = null, icon = StubeboxIcon.SORT, value = vodSortLabel(sortMode), trailingIcon = StubeboxIcon.CHEVRON_DOWN, onClick = { sortOpen = true }, modifier = Modifier.focusRequester(sortFocus))
+                }
+                StageSearchField(
+                    query = searchQuery, onQueryChange = vm::setSearchQuery,
+                    placeholder = stringResource(R.string.content_search_in, headerLabel),
+                    modifier = Modifier.width(440.mpx).focusRequester(listSearchFocus).then(searchLeft),
+                    onEditingChange = { searchEditing = it },
+                )
+            }
             Row(
                 Modifier.fillMaxWidth().height(headerH).focusGroup(),
                 verticalAlignment = Alignment.Top,
@@ -577,17 +595,6 @@ fun MoviesScreen(
                     }
                     Spacer(Modifier.weight(1f))
                 }
-                if (selectedKey.hasFixedOrder) {
-                    VodFixedSortTool(Modifier.focusRequester(sortFocus).padding(top = 8.mpx))
-                } else {
-                    StageTool(text = null, icon = StubeboxIcon.SORT, value = vodSortLabel(sortMode), trailingIcon = StubeboxIcon.CHEVRON_DOWN, onClick = { sortOpen = true }, modifier = Modifier.focusRequester(sortFocus).padding(top = 8.mpx))
-                }
-                StageSearchField(
-                    query = searchQuery, onQueryChange = vm::setSearchQuery,
-                    placeholder = stringResource(R.string.content_search_in, headerLabel),
-                    modifier = Modifier.width(440.mpx).padding(top = 8.mpx).focusRequester(listSearchFocus).then(searchLeft),
-                    onEditingChange = { searchEditing = it },
-                )
             }
             Row(Modifier.weight(1f).fillMaxWidth().padding(top = 18.mpx)) {
                 if (!locked) {
@@ -705,7 +712,7 @@ fun MoviesScreen(
     if (sortOpen) {
         VodSortMenu(
             series = false, current = sortMode,
-            x = 880f, top = 186.mpx,
+            x = 64f, top = 114.mpx,
             onPick = vm::setSort,
             onDismiss = { sortOpen = false; runCatching { sortFocus.requestFocus() } },
         )
