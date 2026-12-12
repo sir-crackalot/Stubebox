@@ -124,6 +124,8 @@ jobs:
       - name: Upload test and lint reports
         if: always()   # the reports matter most when the step above failed
         uses: actions/upload-artifact@v7
+        if: false
+        if: false
         with:
           name: check-reports
           retention-days: 3
