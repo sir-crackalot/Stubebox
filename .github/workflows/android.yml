@@ -290,6 +290,15 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+      - name: Publish dev APK to rolling release
+        if: env.IS_TAG != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "dist/$APK_OUT" dist/Stubebox-dev-latest.apk
+          gh release view dev-latest >/dev/null 2>&1 || gh release create dev-latest --prerelease --title "Latest dev build" --notes "Rolling dev APK, updated on every main push."
+          gh release upload dev-latest dist/Stubebox-dev-latest.apk --clobber
+
       - name: Extract release notes from CHANGELOG.md
         if: env.IS_TAG == 'true'
         env:
