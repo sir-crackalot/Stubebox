@@ -626,7 +626,6 @@ fun SettingsScreen(
         ),
         RootGroup("group_layout", stringResource(R.string.settings_group_layout), StubeboxIcon.LIST_GRID, stringResource(R.string.settings_group_summary_layout)),
         navigationRootRow(settingsVm, navigationRowFocus) { saveScroll(); dialogReturn = navigationRowFocus; showNavigation = true },
-        *stageLayoutRows(settingsVm, stageSettings) { saveScroll(); dialogReturn = it }.toTypedArray(),
         RootRow(
             tabRowKey(SettingsTab.PANEL_WIDTH), TileTone.PRIMARY, StubeboxIcon.PANEL_WIDTH,
             title = stringResource(R.string.settings_panel_width),
@@ -938,7 +937,6 @@ fun SettingsScreen(
             SettingsSearchEntry(stringResource(R.string.settings_group_content_metadata), stringResource(R.string.settings_customize), stringResource(R.string.settings_search_keywords_customize), StubeboxIcon.SORT, TileTone.PRIMARY) { open(SettingsTab.CUSTOMIZE) },
             navigationSearchEntry(settingsVm) { saveScroll(); dialogReturn = searchFieldFocus; showNavigation = true },
             menuLabelsSearchEntry(settingsVm) { saveScroll(); dialogReturn = searchFieldFocus; showNavigation = true },
-            SettingsSearchEntry(stringResource(R.string.settings_group_layout), stringResource(R.string.settings_live_opens_in), stringResource(R.string.settings_search_keywords_live_opens_in), StubeboxIcon.LIVE_TV, TileTone.PRIMARY) { saveScroll(); dialogReturn = searchFieldFocus; stageSettings.open = StageSettingsDialog.LIVE_OPENS_IN },
             SettingsSearchEntry(stringResource(R.string.settings_group_sources), stringResource(R.string.settings_reminders), stringResource(R.string.settings_search_keywords_reminders), StubeboxIcon.BELL, TileTone.SECONDARY) { saveScroll(); dialogReturn = searchFieldFocus; stageSettings.open = StageSettingsDialog.REMINDERS },
             SettingsSearchEntry(stringResource(R.string.settings_group_layout), stringResource(R.string.settings_ch_paging), stringResource(R.string.settings_search_keywords_ch), StubeboxIcon.CH_NAV, TileTone.PRIMARY,
                 chip = if (chNavEnabled) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (chNavEnabled) TileTone.PRIMARY else TileTone.SECONDARY) { open(SettingsTab.CH_NAV) },
@@ -1473,20 +1471,13 @@ private fun GuideDaysDialog(settingsVm: SettingsViewModel, guideDays: Int, onClo
     )
 }
 
-private enum class StageSettingsDialog { LIVE_OPENS_IN, REMINDERS, REMINDER_LEAD }
+private enum class StageSettingsDialog { REMINDERS, REMINDER_LEAD }
 
 /** Which Stage picker is open, and each row's focus to come back to. */
 @androidx.compose.runtime.Stable
 private class StageSettingsState {
     var open by mutableStateOf<StageSettingsDialog?>(null)
     val focus = StageSettingsDialog.entries.associateWith { FocusRequester() }
-}
-
-/** Layout: Live TV opens in. [onOpen] saves the scroll and names the focus to return to. */
-@Composable
-private fun stageLayoutRows(settingsVm: SettingsViewModel, state: StageSettingsState, onOpen: (FocusRequester) -> Unit): List<RootRow> {
-    val f = state.focus.getValue(StageSettingsDialog.LIVE_OPENS_IN)
-    return listOf(liveOpensInRootRow(settingsVm, f) { onOpen(f); state.open = StageSettingsDialog.LIVE_OPENS_IN })
 }
 
 /** The guide block: Programme reminders, Reminder time. */
@@ -1504,42 +1495,10 @@ private fun stageGuideRows(settingsVm: SettingsViewModel, state: StageSettingsSt
 private fun StageSettingsDialogHost(settingsVm: SettingsViewModel, state: StageSettingsState) {
     val close = { state.open = null }
     when (state.open) {
-        StageSettingsDialog.LIVE_OPENS_IN -> LiveOpensInDialog(settingsVm, close)
         StageSettingsDialog.REMINDERS -> RemindersDialog(settingsVm, close)
         StageSettingsDialog.REMINDER_LEAD -> ReminderLeadDialog(settingsVm, close)
         null -> Unit
     }
-}
-
-/** Layout › Live TV opens in: List view or Guide view — the same value Live TV's toggle sets. */
-@Composable
-private fun liveOpensInRootRow(settingsVm: SettingsViewModel, focus: FocusRequester, onClick: () -> Unit): RootRow {
-    val view by settingsVm.liveView.collectAsStateWithLifecycle()
-    return RootRow(
-        "live_opens_in", TileTone.PRIMARY, StubeboxIcon.LIVE_TV,
-        title = stringResource(R.string.settings_live_opens_in),
-        desc = stringResource(R.string.settings_live_opens_in_description),
-        chip = stringResource(liveViewLabelRes(view)),
-        chipTone = TileTone.PRIMARY,
-        focus = focus,
-        onClick = onClick,
-    )
-}
-
-private fun liveViewLabelRes(view: de.stubebox.tv.core.settings.SettingsRepository.LiveView): Int =
-    if (view == de.stubebox.tv.core.settings.SettingsRepository.LiveView.GUIDE) R.string.content_live_guide_view else R.string.content_live_list_view
-
-@Composable
-private fun LiveOpensInDialog(settingsVm: SettingsViewModel, onClose: () -> Unit) {
-    val current by settingsVm.liveView.collectAsStateWithLifecycle()
-    de.stubebox.tv.features.settings.PickerDialog(
-        title = stringResource(R.string.settings_live_opens_in),
-        subtitle = stringResource(R.string.settings_live_opens_in_description),
-        options = de.stubebox.tv.core.settings.SettingsRepository.LiveView.entries.map { it.name to stringResource(liveViewLabelRes(it)) },
-        selected = current.name,
-        onSelect = { settingsVm.setLiveView(de.stubebox.tv.core.settings.SettingsRepository.LiveView.valueOf(it)); onClose() },
-        onDismiss = onClose,
-    )
 }
 
 /** The guide block's Programme reminders: Ask to switch · Switch · Notify only. */
@@ -2418,7 +2377,6 @@ private fun stageRowExtras(
     val navStyle by vm.navStyle.collectAsStateWithLifecycle()
     val navSize by vm.navSize.collectAsStateWithLifecycle()
     val navWiden by vm.navWiden.collectAsStateWithLifecycle()
-    val liveView by vm.liveView.collectAsStateWithLifecycle()
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val brandAccent by vm.brandAccentTriangle.collectAsStateWithLifecycle()
     val focusHighlight by vm.focusHighlight.collectAsStateWithLifecycle()
@@ -2428,7 +2386,6 @@ private fun stageRowExtras(
 
     val themes = ThemeMode.entries
     val themeNames = themes.map { themeLabel(it) }
-    val liveViews = de.stubebox.tv.core.settings.SettingsRepository.LiveView.entries
     val presets = de.stubebox.tv.core.theme.AccentColor.entries
     val presetColors = presets.map { it.primary(true) }
     val current = de.stubebox.tv.ui.theme.stageAccent.accent
@@ -2502,11 +2459,6 @@ private fun stageRowExtras(
             choices = listOf(stringResource(R.string.settings_nav_floating), stringResource(R.string.settings_nav_docked)),
             chosen = navStyle.ordinal,
             recommended = 1,
-        ),
-        "live_opens_in" to RowExtra(
-            SettingValue.Segmented(liveViews.map { stringResource(if (it == de.stubebox.tv.core.settings.SettingsRepository.LiveView.LIST) R.string.settings_view_list else R.string.settings_seg_guide) }, liveViews.indexOf(liveView)),
-            onStep = { vm.setLiveView(cycle(liveViews, liveView, it)) },
-            onClick = { vm.setLiveView(cycle(liveViews, liveView, 1)) },
         ),
         "app_icon" to RowExtra(SettingValue.Opens(stringResource(appIcon.label))),
         "brand_accent" to RowExtra(SettingValue.Switch(brandAccent), onClick = { vm.setBrandAccentTriangle(!brandAccent) }),
