@@ -79,6 +79,7 @@ import de.stubebox.tv.ui.stage.StageLiveBadge
 import de.stubebox.tv.ui.stage.StageMenu
 import de.stubebox.tv.ui.stage.StageMenuHeader
 import de.stubebox.tv.ui.stage.StageMenuItem
+import de.stubebox.tv.ui.stage.StageSpecChip
 import de.stubebox.tv.ui.stage.StageSurface
 import de.stubebox.tv.ui.stage.StageSwitch
 import de.stubebox.tv.ui.stage.StageTool
@@ -127,6 +128,7 @@ internal fun GuideVideo(
     val vodDuration = if (vodActive) mpvEngine?.duration?.collectAsStateWithLifecycle()?.value ?: 0L else 0L
     val r = 28.mpx
     val videoShadow = de.stubebox.tv.ui.theme.stageShadow(0.55f)
+    val streamChips by previewEngine.streamChips.collectAsStateWithLifecycle()
     Box(
         modifier
             .aspectRatio(16f / 9f)
@@ -152,21 +154,37 @@ internal fun GuideVideo(
         Box(Modifier.fillMaxSize().drawBehind { drawInnerRing(Color.White.copy(alpha = 0.08f), 1.mpx.toPx(), r.toPx()) })
         if (channel != null && !vodActive) {
             Box(Modifier.align(Alignment.TopStart).padding(start = 20.mpx, top = 18.mpx)) { StageLiveBadge(stringResource(R.string.player_live)) }
-            if (showChannelLine) {
-                Text(
-                    buildAnnotatedString {
-                        append(channelLine.orEmpty())
-                        if (!nowTitle.isNullOrBlank()) withStyle(SpanStyle(color = StageColors.Muted, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(" · $nowTitle") }
-                    },
-                    style = stageText(19, 700), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.mpx, end = 22.mpx, bottom = 18.mpx),
-                )
-            } else if (!nowTitle.isNullOrBlank()) {
-                Text(
-                    nowTitle,
-                    style = stageText(19, 700), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.mpx, end = 22.mpx, bottom = 18.mpx),
-                )
+            if (playing && streamChips.isNotEmpty()) {
+                Row(Modifier.align(Alignment.TopEnd).padding(end = 20.mpx, top = 18.mpx), horizontalArrangement = Arrangement.spacedBy(6.mpx)) {
+                    streamChips.filterNot { it.contains(':') || it.endsWith("Mbps") }.forEach { StageSpecChip(it) }
+                }
+            }
+            val bottomInfo = when {
+                showChannelLine && (channelLine.orEmpty().isNotBlank() || !nowTitle.isNullOrBlank()) -> buildAnnotatedString {
+                    append(channelLine.orEmpty())
+                    if (!nowTitle.isNullOrBlank()) withStyle(SpanStyle(color = StageColors.Muted, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(" · $nowTitle") }
+                }
+                !showChannelLine && !nowTitle.isNullOrBlank() -> buildAnnotatedString { append(nowTitle.orEmpty()) }
+                else -> null
+            }
+            Row(
+                Modifier.align(Alignment.BottomStart).padding(start = 22.mpx, end = 22.mpx, bottom = 18.mpx),
+                horizontalArrangement = Arrangement.spacedBy(12.mpx),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LivePlate(channel.displayLogoUrl, 56.mpx, 40.mpx)
+                if (bottomInfo != null) {
+                    Text(
+                        bottomInfo,
+                        style = stageText(19, 700), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.content_preview_no_info),
+                        style = stageText(19, 700), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         if (vodActive) {

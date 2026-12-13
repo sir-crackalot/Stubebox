@@ -110,8 +110,6 @@ fun LiveScreen(
      * More → History show channels without a second copy of this list existing.
      */
     lockedKey: LiveKey? = null,
-    /** Guide view (Live TV tool row): opens the TV Guide until an in-place guide exists. */
-    onOpenGuide: () -> Unit = {},
     mpvPlayer: de.stubebox.tv.player.StubeboxPlayer? = null,
     mpvEngine: de.stubebox.tv.player.PlaybackEngine? = null,
     vodShowVideo: Boolean = false,
@@ -773,11 +771,6 @@ fun LiveScreen(
                         },
                         onClick = vm::toggleSort,
                         enabled = !fixedOrder,
-                    )
-                    de.stubebox.tv.ui.stage.StageTool(
-                        text = stringResource(R.string.content_live_guide_view),
-                        icon = StubeboxIcon.GRID,
-                        onClick = onOpenGuide,
                     )
                 }
                 Spacer(Modifier.height(20.mpx))
