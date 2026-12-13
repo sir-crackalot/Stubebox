@@ -48,7 +48,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import de.stubebox.tv.R
 import de.stubebox.tv.core.database.entity.ChannelEntity
-import de.stubebox.tv.core.live.ProviderTags
 import de.stubebox.tv.core.sports.WatchFilter
 import de.stubebox.tv.core.sports.WatchOption
 import de.stubebox.tv.core.sports.WatchTier
@@ -58,7 +57,6 @@ import de.stubebox.tv.core.sports.model.MatchState
 import de.stubebox.tv.core.sports.model.MatchSummary
 import de.stubebox.tv.core.sports.model.Sport
 import de.stubebox.tv.core.sports.model.StandingsTable
-import de.stubebox.tv.features.epg.GuideVideo
 import de.stubebox.tv.features.live.LiveViewModel
 import de.stubebox.tv.ui.components.ChannelLogoTile
 import de.stubebox.tv.ui.components.StubeboxIcon
@@ -91,9 +89,10 @@ internal val TierPick = Color(0xFFE7C56A)
 /**
  * A match. Left: the crumb, the score header, the tabs and their content, all
  * from the stored board. Right: *Watch live* — Find channels first (a search of this one match, only
- * when asked); then the preview (Live TV's own engine), the filter chips, every channel showing it with
- * the reason, and how many the filters hide. ▲ ▼ in the list preview each channel, OK plays it full
- * screen, Hold OK remembers it for the competition, ◀ opens the filter panel.
+ * when asked); then the filter chips, every channel showing it with the reason, and how many the
+ * filters hide. The focused channel plays in the shell's top strip, so this page mounts no second
+ * video. ▲ ▼ in the list preview each channel, OK plays it full screen, Hold OK remembers it for
+ * the competition, ◀ opens the filter panel.
  */
 @Composable
 fun SportsMatchScreen(
@@ -129,7 +128,7 @@ fun SportsMatchScreen(
     // The league name in the crumb: ▲ from a side reaches it (the list around the score box would not hand it on).
     val crumbFocus = remember { FocusRequester() }
 
-    // The focused channel plays in the box above after the focus settles, exactly as in Live TV.
+    // The focused channel plays in the shell's top strip after the focus settles, exactly as in Live TV.
     val previewOn by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
     LaunchedEffect(focused?.channel?.id, previewOn) {
         val ch = focused?.channel ?: return@LaunchedEffect
@@ -240,15 +239,6 @@ fun SportsMatchScreen(
                     Text(stringResource(R.string.sports_not_on_channels), style = stageText(19, 400), color = StageColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.mpx))
                     return@Column
                 }
-                val video = focused ?: shown.firstOrNull()
-                GuideVideo(
-                    channel = video?.channel,
-                    channelLine = video?.channel?.let { listOfNotNull(it.number?.toString(), ProviderTags.parse(it.name).name).joinToString(sep) },
-                    nowTitle = video?.guideTitle,
-                    previewEngine = liveVm.previewEngine,
-                    showVideo = previewOn && focused != null,
-                    modifier = Modifier.fillMaxWidth(),
-                )
                 Row(Modifier.fillMaxWidth().padding(top = 18.mpx), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         pluralStringResource(R.plurals.sports_watch_live_count, state.list.total, state.list.total),
