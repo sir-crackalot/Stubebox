@@ -740,7 +740,12 @@ internal fun SharedPreviewStrip(
                 )
             }
         }
-        Column(Modifier.weight(1f).padding(start = 28.mpx)) {
+        // Scrim hinter den Infos: Lesbarkeit ueber Videoraendern/Backdrops.
+        Column(
+            Modifier.weight(1f).padding(start = 28.mpx)
+                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(16.mpx))
+                .padding(horizontal = 18.mpx, vertical = 14.mpx),
+        ) {
             if (channel != null) {
                 Text(
                     ProviderTags.parse(channel.name).name,
@@ -771,12 +776,11 @@ internal fun SharedPreviewStrip(
                         if (later != null) LiveScheduleItem(later, accentTime = false)
                     }
                 }
-            } else if (channel != null) {
+            } else {
                 Text(
-                    channel.number?.toString().orEmpty(),
-                    style = stageText(20, 600).copy(textAlign = TextAlign.End, fontFeatureSettings = Tabular),
-                    color = StageColors.Dim,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    stringResource(R.string.content_preview_no_info),
+                    style = stageText(20, 600), color = StageColors.Muted,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -820,7 +824,12 @@ internal fun VodPreviewStrip(
         ) {
             de.stubebox.tv.player.MpvVideoSurface(player = player, modifier = Modifier.fillMaxSize())
         }
-        Column(Modifier.weight(1f).padding(start = 28.mpx, top = 30.mpx)) {
+        // Scrim hinter den Infos: Lesbarkeit ueber Backdrops.
+        Column(
+            Modifier.weight(1f).padding(start = 28.mpx, top = 30.mpx)
+                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(16.mpx))
+                .padding(horizontal = 18.mpx, vertical = 14.mpx),
+        ) {
             val subtitle = meta.subtitle
             val rawTitle = meta.title?.takeIf { it.isNotBlank() }
             val titleText = rawTitle
@@ -836,7 +845,7 @@ internal fun VodPreviewStrip(
                 )
             }
             Text(
-                titleText,
+                titleText.takeIf { it.isNotBlank() } ?: stringResource(R.string.content_preview_no_info),
                 style = stageText(32, 800, (-0.5).mpxSp),
                 color = StageColors.Text,
                 maxLines = 2,
@@ -885,9 +894,10 @@ internal fun VodPreviewStrip(
 
 /**
  * Preview window for Live TV: same docked pattern as [VodPreviewStrip] (video left,
- * channel + now/next + expand/close right). Shown when Back leaves a live fullscreen
+ * channel + now/next right, no buttons). Shown when Back leaves a live fullscreen
  * into PREVIEW mode, so the rail keeps its "Aktuelle Wiedergabe" entry. Ton ist hier
- * immer an (Shell asserted unmuted beim Andocken); Stopp nur aktiv ueber X.
+ * immer an (Shell asserted unmuted beim Andocken); Vollbild per OK auf dem Video,
+ * Stopp nur ueber die Rail ("Aktuelle Wiedergabe").
  *
  * ExoPlayer renders its own surface for the common live route; the mpv fallback
  * (forced engine, Stalker/archive edge cases) renders mpv's surface instead.
@@ -919,7 +929,14 @@ internal fun LivePreviewStrip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.width(480.mpx).aspectRatio(16f / 9f).clip(RoundedCornerShape(28.mpx)).background(Color.Black),
+            Modifier.width(480.mpx).aspectRatio(16f / 9f).clip(RoundedCornerShape(28.mpx)).background(Color.Black)
+                .then(if (entryFocusRequester != null) Modifier.focusRequester(entryFocusRequester) else Modifier)
+                .focusable()
+                .onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.DirectionCenter || e.key == Key.NumPadEnter)) {
+                        onExpand(); true
+                    } else false
+                },
             contentAlignment = Alignment.Center,
         ) {
             if (channel != null && !playing && !loading) {
@@ -951,7 +968,12 @@ internal fun LivePreviewStrip(
                 )
             }
         }
-        Column(Modifier.weight(1f).padding(start = 28.mpx)) {
+        // Scrim hinter den Infos: Lesbarkeit ueber Videoraendern/Backdrops.
+        Column(
+            Modifier.weight(1f).padding(start = 28.mpx)
+                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(16.mpx))
+                .padding(horizontal = 18.mpx, vertical = 14.mpx),
+        ) {
             if (channel != null) {
                 Text(
                     ProviderTags.parse(channel.name).name,
@@ -971,27 +993,12 @@ internal fun LivePreviewStrip(
                     StageProgress(progressOf(now), Modifier.weight(1f))
                     Text(timeLeftText(minutesLeft(now)), style = stageText(16, 400).copy(fontFeatureSettings = Tabular), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-            } else if (channel != null) {
+            } else {
                 Text(
-                    channel.number?.toString().orEmpty(),
-                    style = stageText(20, 600).copy(textAlign = TextAlign.End, fontFeatureSettings = Tabular),
-                    color = StageColors.Dim,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    stringResource(R.string.content_preview_no_info),
+                    style = stageText(20, 600), color = StageColors.Muted,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.mpx),
-                modifier = Modifier.padding(top = 14.mpx),
-            ) {
-                androidx.tv.material3.Button(
-                    onClick = onExpand,
-                    modifier = if (entryFocusRequester != null) Modifier.focusRequester(entryFocusRequester) else Modifier,
-                ) {
-                    StubeboxIcon(StubeboxIcon.EXPAND, tint = StageColors.Text, modifier = Modifier.size(28.mpx))
-                }
-                androidx.tv.material3.Button(onClick = onClose) {
-                    StubeboxIcon(StubeboxIcon.CLOSE, tint = StageColors.Text, modifier = Modifier.size(28.mpx))
-                }
             }
         }
     }

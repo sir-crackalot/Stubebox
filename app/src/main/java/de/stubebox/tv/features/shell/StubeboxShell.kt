@@ -1352,9 +1352,9 @@ fun StubeboxShell(
                         }
                     } else null
                 // Live TV docked like VOD: Back from fullscreen keeps the channel playing with sound
-                // in this strip; the rail keeps "Aktuelle Wiedergabe" to expand or stop it. Stopp erfolgt
-                // nur aktiv ueber das X im Strip (closeLivePreview). Mutually exclusive mit VOD (ein Live-
-                // Start stoppt ein previewendes VOD-Item vorher via stopVodPreview).
+                // in this strip; the rail keeps "Aktuelle Wiedergabe" to expand or stop it (der Strip
+                // selbst hat keine Buttons mehr). Mutually exclusive mit VOD (ein Live-Start stoppt
+                // ein previewendes VOD-Item vorher via stopVodPreview).
                 if (showLivePreview && selectedSection != MainSection.LIVE_TV &&
                     selectedSection != MainSection.MOVIES && selectedSection != MainSection.SERIES &&
                     selectedSection != MainSection.EPG) {
