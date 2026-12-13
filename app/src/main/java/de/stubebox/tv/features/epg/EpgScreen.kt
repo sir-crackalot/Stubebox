@@ -235,6 +235,8 @@ fun EpgScreen(
     val livePreviewSetting by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
     val previewChannel by liveVm.previewChannel.collectAsStateWithLifecycle()
     val previewArmed by liveVm.previewArmed.collectAsStateWithLifecycle()
+    // Sendungstitel wie in LiveTV (Provider-/Short-EPG), wenn der Guide-Cache leer ist.
+    val liveNowPlaying by liveVm.nowPlaying.collectAsStateWithLifecycle()
     val guidePreview by vm.guidePreview.collectAsStateWithLifecycle()
 
     // Live TV's Guide view shows Live TV's own category; the TV Guide keeps its own choice, remembered
@@ -531,7 +533,10 @@ fun EpgScreen(
         GuideVideo(
             channel = videoChannel,
             channelLine = videoChannel?.let { listOfNotNull(it.number?.toString(), ProviderTags.parse(it.name).name).joinToString(" · ") },
-            nowTitle = videoChannel?.let { ch -> programmeAt(vm.cachedProgrammes(ch), liveNow)?.takeIf { liveNow < it.stopMs }?.title },
+            nowTitle = videoChannel?.let { ch ->
+                programmeAt(vm.cachedProgrammes(ch), liveNow)?.takeIf { liveNow < it.stopMs }?.title
+                    ?: liveNowPlaying[ch.id]
+            },
             previewEngine = liveVm.previewEngine,
             showVideo = previewEnabled && (effectivePreview && previewArmed || engineHasPicture) || vodShowVideo || dockedLiveVideo,
             mpvPlayer = mpvPlayer,
