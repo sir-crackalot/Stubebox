@@ -278,7 +278,7 @@ private fun rememberFirstFocus(): FocusRequester {
  * sample alike — resizes as the user presses. No draft state and no Apply.
  */
 @Composable
-private fun DisplaySizeStep(onNext: () -> Unit, onBack: () -> Unit) {
+private fun DisplaySizeStep(onNext: () -> Unit, onBack: (() -> Unit)?) {
     val vm: DisplaySizeViewModel = koinViewModel()
     val zoom by vm.uiZoomPercent.collectAsStateWithLifecycle()
     val fontSize by vm.fontSizePercent.collectAsStateWithLifecycle()
@@ -301,7 +301,7 @@ private fun DisplaySizeStep(onNext: () -> Unit, onBack: () -> Unit) {
         step = WizardStep.DISPLAY,
         title = stringResource(R.string.setup_display_size_title),
         sub = stringResource(R.string.setup_display_sub),
-        back = WizardAction(stringResource(R.string.common_back), onBack),
+        back = onBack?.let { WizardAction(stringResource(R.string.common_back), it) },
         next = WizardAction(stringResource(R.string.setup_continue), onNext),
         extraLeft = listOf(WizardAction(stringResource(R.string.settings_reset), { vm.reset() })),
     ) {
