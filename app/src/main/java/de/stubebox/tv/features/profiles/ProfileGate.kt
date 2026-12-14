@@ -36,12 +36,13 @@ import de.stubebox.tv.ui.components.StubeboxAvatar
 import de.stubebox.tv.ui.components.StubeboxIcon
 
 /**
- * The "Who's watching?" launch gate. Shown when more than one profile exists. Picking a
- * profile makes it active (and prompts for a PIN if it's locked); [onEnter] records the selected
- * profile id and proceeds into the shell.
+ * The "Who's watching?" launch gate. Shown for a PIN-locked Master or when more than one
+ * profile exists (restored backups). Picking a profile makes it active (and prompts for a PIN
+ * if it's locked); [onEnter] records the selected profile id and proceeds into the shell.
+ * Profiles can no longer be added here — there is exactly one Master profile.
  */
 @Composable
-fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Modifier = Modifier) {
+fun ProfileGate(onEnter: (Long) -> Unit, modifier: Modifier = Modifier) {
     val vm: ProfilesViewModel = koinViewModel()
     val profiles by vm.profiles.collectAsStateWithLifecycle()
 
@@ -80,7 +81,6 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                         onClick = { choose(p) },
                     )
                 }
-                item { AddTile(onClick = onAddProfile) }
             }
         }
     }
@@ -125,24 +125,3 @@ private fun ProfileTile(profile: ProfileEntity, modifier: Modifier = Modifier, o
     }
 }
 
-@Composable
-private fun AddTile(onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        de.stubebox.tv.ui.stage.StageSurface(
-            onClick = onClick,
-            radius = 24.dp,
-            modifier = Modifier.size(132.dp),
-            focusStyle = de.stubebox.tv.ui.stage.StageFocus.FX,
-            contentAlignment = Alignment.Center,
-        ) { _ ->
-            Box(
-                modifier = Modifier.size(104.dp).clip(CircleShape).background(de.stubebox.tv.ui.theme.StageColors.Ink.copy(alpha = 0.08f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                StubeboxIcon(StubeboxIcon.ADD, tint = de.stubebox.tv.ui.theme.StageColors.Muted, modifier = Modifier.size(40.dp))
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.profiles_add), style = de.stubebox.tv.ui.theme.stageText(32, 600), color = de.stubebox.tv.ui.theme.StageColors.Muted)
-    }
-}

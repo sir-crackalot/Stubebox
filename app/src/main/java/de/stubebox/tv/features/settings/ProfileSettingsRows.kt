@@ -30,8 +30,6 @@ import de.stubebox.tv.ui.theme.StageColors
 import de.stubebox.tv.ui.theme.mpx
 import de.stubebox.tv.ui.theme.stageAccent
 
-private const val ADD_ROW = -1L
-
 /** How many profiles Settings › Profile lists, for the page's count. */
 @Composable
 internal fun profileCount(): Int {
@@ -41,9 +39,9 @@ internal fun profileCount(): Int {
 }
 
 /**
- * Settings › Profile: the profiles themselves, then Add a profile. OK edits a profile (the profile
- * editor), a held OK offers to delete it while more than one exists. The panel explains
- * profiles as a whole.
+ * Settings › Profile: the single Master profile. OK edits it (the profile editor, including
+ * its PIN); a held OK offers to delete it while more than one exists (restored backups).
+ * The panel explains profiles as a whole.
  */
 @Composable
 internal fun ProfileSettingsRows() {
@@ -51,9 +49,7 @@ internal fun ProfileSettingsRows() {
     val gateSession: ProfileGateSessionViewModel = koinViewModel()
     val profiles by vm.profiles.collectAsStateWithLifecycle()
     val activeProfileId by vm.activeProfileId.collectAsStateWithLifecycle()
-    val defaultProfileName = stringResource(R.string.profiles_default_name)
     var editing by remember { mutableStateOf<ProfileEntity?>(null) }
-    var creating by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<ProfileEntity?>(null) }
     // Editing or deleting a protected profile from another one asks one of its PINs first:
     // the profile and what opens once it is right.
@@ -65,14 +61,13 @@ internal fun ProfileSettingsRows() {
     // A closing editor or confirmation hands focus back to the row it came from (Add a profile, or the
     // profile — its neighbour when it was deleted).
     val rowFocus = remember { HashMap<Long, FocusRequester>() }
-    val addFocus = remember { FocusRequester() }
     var returnTo by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(editing, creating, confirmDelete, pinFirst, profiles) {
-        if (editing != null || creating || confirmDelete != null || pinFirst != null) return@LaunchedEffect
+    LaunchedEffect(editing, confirmDelete, pinFirst, profiles) {
+        if (editing != null || confirmDelete != null || pinFirst != null) return@LaunchedEffect
         val id = returnTo ?: return@LaunchedEffect
         withFrameNanos { }
-        val target = rowFocus[id].takeIf { profiles.any { it.id == id } } ?: profiles.lastOrNull()?.let { rowFocus[it.id] } ?: addFocus
-        if (id == ADD_ROW) runCatching { addFocus.requestFocus() } else runCatching { target.requestFocus() }
+        val target = rowFocus[id].takeIf { profiles.any { it.id == id } } ?: profiles.lastOrNull()?.let { rowFocus[it.id] } ?: return@LaunchedEffect
+        runCatching { target.requestFocus() }
         returnTo = null
     }
 
@@ -114,25 +109,6 @@ internal fun ProfileSettingsRows() {
             onLongClick = if (profiles.size > 1) ({ returnTo = p.id; guarded(p) { confirmDelete = p } }) else null,
             help = help,
             modifier = Modifier.focusRequester(remember(p.id) { rowFocus.getOrPut(p.id) { FocusRequester() } }),
-        )
-    }
-    StageSettingRow(
-        icon = StubeboxIcon.SPARKLE,
-        title = stringResource(R.string.settings_profile_add),
-        desc = stringResource(R.string.settings_profile_add_line),
-        value = null,
-        onClick = { returnTo = ADD_ROW; creating = true },
-        help = help,
-        modifier = Modifier.focusRequester(addFocus),
-    )
-
-    if (creating) {
-        ProfileEditorDialog(
-            initial = null,
-            onConfirm = { name, avatarId, isKids, pin, picture -> vm.create(name, avatarId, isKids, pin, defaultProfileName, picture); creating = false },
-            onDismiss = { creating = false },
-            // Names must stay unique (backup restore matches profiles by name).
-            takenNames = profiles.map { it.name.trim().lowercase() }.toSet(),
         )
     }
     editing?.let { p ->

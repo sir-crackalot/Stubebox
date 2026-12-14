@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import de.stubebox.tv.R
 import de.stubebox.tv.core.brand.AppIcon
@@ -44,7 +46,6 @@ import de.stubebox.tv.features.settings.EpgSyncDialog
 import de.stubebox.tv.features.settings.RemoteBackupRestoreScreen
 import de.stubebox.tv.features.settings.SectionPickerDialog
 import de.stubebox.tv.features.settings.SettingValue
-import de.stubebox.tv.features.settings.SetupLocalSyncScreen
 import de.stubebox.tv.features.settings.StageFieldRow
 import de.stubebox.tv.features.settings.StageSettingRow
 import de.stubebox.tv.features.settings.SettingHelp
@@ -68,12 +69,13 @@ import de.stubebox.tv.ui.theme.mpx
 import de.stubebox.tv.ui.theme.stageAccent
 import de.stubebox.tv.ui.theme.stageText
 
-private enum class Step { WELCOME, DISPLAY_SIZE, DISCLAIMER, SETUP_CHOICE, SYNC_DEVICE, CREATE_PROFILE, ADD_CONTENT, ADD_SOURCE_REMOTE, ADD_SOURCE, IMPORTING, EXISTING, IMPORT_BACKUP_CHOOSER, IMPORT_BACKUP_REMOTE, IMPORT_BACKUP }
+private enum class Step { DISPLAY_SIZE, CREATE_PROFILE, ADD_CONTENT, ADD_SOURCE_REMOTE, ADD_SOURCE, IMPORTING, EXISTING, IMPORT_BACKUP_CHOOSER, IMPORT_BACKUP_REMOTE, IMPORT_BACKUP }
 
 /**
- * Onboarding for one profile. [firstRun] shows language/welcome/disclaimer; otherwise it
- * starts at profile creation (used by "Add profile"). [onDone] receives the newly active profile id and
- * enters the app; [onCancel] backs out (to the gate). Every step is a [WizardFrame]; adding a playlist
+ * Onboarding for the single Master profile. [firstRun] starts at the display-size step, creates
+ * Master silently, then goes to the playlist step; otherwise it starts at profile creation
+ * (recovery for a stale active id). [onDone] receives the newly active profile id and enters
+ * the app; [onCancel] backs out (to the gate). Every step is a [WizardFrame]; adding a playlist
  * reuses the Settings › Add a source pages.
  */
 @Composable
@@ -83,7 +85,11 @@ fun Onboarding(firstRun: Boolean, onDone: (Long?) -> Unit, onCancel: () -> Unit,
     val defaultIptvName = stringResource(R.string.setup_default_iptv)
     val defaultPlaylistName = stringResource(R.string.setup_name_default_playlist)
     val defaultPortalName = stringResource(R.string.setup_default_portal)
-    var step by rememberSaveable(firstRun) { mutableStateOf(if (firstRun) Step.WELCOME else Step.CREATE_PROFILE) }
+    val masterProfileName = stringResource(R.string.master_profile_name)
+    var step by rememberSaveable(firstRun) { mutableStateOf(if (firstRun) Step.DISPLAY_SIZE else Step.CREATE_PROFILE) }
+    // Guards the silent Master creation against a double-tap on Continue.
+    var creatingMaster by remember { mutableStateOf(false) }
+    val wizardScope = rememberCoroutineScope()
     val importState by vm.state.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
     val epgSync by vm.epgSync.collectAsStateWithLifecycle()
@@ -107,50 +113,20 @@ fun Onboarding(firstRun: Boolean, onDone: (Long?) -> Unit, onCancel: () -> Unit,
     val accent = stageAccent.accent
     Box(modifier = modifier.fillMaxSize().stageBackground(accent)) {
         when (step) {
-            Step.WELCOME -> WelcomeStep(onNext = { step = Step.DISPLAY_SIZE })
-            // Before the disclaimer, which is the first screen with a paragraph of real text on it:
-            // if the interface is too small to read, that is the screen it first hurts on.
-            Step.DISPLAY_SIZE -> DisplaySizeStep(onNext = { step = Step.DISCLAIMER }, onBack = { step = Step.WELCOME })
-            Step.DISCLAIMER -> WizardFrame(
-                step = WizardStep.DISPLAY,
-                title = stringResource(R.string.setup_before_you_start),
-                sub = stringResource(R.string.setup_disclaimer),
-                back = WizardAction(stringResource(R.string.common_back), { step = Step.DISPLAY_SIZE }),
-                next = WizardAction(stringResource(R.string.setup_i_understand), { step = Step.SETUP_CHOICE }, rememberFirstFocus()),
-            )
-            // First decision: start fresh or bring everything back from a backup (profiles included —
-            // no point creating a profile first that the restore would replace).
-            Step.SETUP_CHOICE -> {
-                val first = rememberFirstFocus()
-                WizardFrame(
-                    step = WizardStep.PROFILE,
-                    title = stringResource(R.string.setup_set_up_stubebox),
-                    sub = stringResource(R.string.setup_setup_choice_description),
-                    back = WizardAction(stringResource(R.string.common_back), { step = Step.DISCLAIMER }),
-                    next = null,
-                ) {
-                    WizardCards(
-                        listOf(
-                            WizardCard(StubeboxIcon.PERSON, stringResource(R.string.setup_new_profile), stringResource(R.string.setup_create_profile_add_sources)) { step = Step.CREATE_PROFILE },
-                            WizardCard(StubeboxIcon.DOWNLOADS, stringResource(R.string.setup_restore_a_backup), stringResource(R.string.setup_restore_card_line)) {
-                                backupOrigin = Step.SETUP_CHOICE; step = Step.IMPORT_BACKUP_CHOOSER
-                            },
-                            WizardCard(StubeboxIcon.PHONE, stringResource(R.string.setup_sync_device), stringResource(R.string.setup_sync_device_description)) { step = Step.SYNC_DEVICE },
-                        ),
-                        first,
-                    )
-                }
-            }
-            // A sync brings whole profiles with it, exactly as a restored backup does, so it finishes
-            // the wizard the same way: hand over with no profile chosen and let MainActivity ask for
-            // the PIN of whichever one the user picks.
-            Step.SYNC_DEVICE -> SetupLocalSyncScreen(
-                onRestored = { onDone(null) },
-                onBack = { step = Step.SETUP_CHOICE },
+            // Display size first: leaving it creates the single Master profile, so a restart
+            // mid-wizard finds it and attaches content to it instead of making a second one.
+            Step.DISPLAY_SIZE -> DisplaySizeStep(
+                onNext = {
+                    if (!creatingMaster) {
+                        creatingMaster = true
+                        wizardScope.launch { vm.ensureMasterProfile(masterProfileName); step = Step.ADD_CONTENT }
+                    }
+                },
+                onBack = null,
             )
             Step.CREATE_PROFILE -> ProfileStep(
                 onCreate = { name, avatar, kids, pin, picture -> vm.createProfile(name.ifBlank { defaultProfileName }, avatar, kids, pin, picture) { step = Step.ADD_CONTENT } },
-                onBack = { if (firstRun) step = Step.SETUP_CHOICE else onCancel() },
+                onBack = onCancel,
             )
             Step.ADD_CONTENT -> AddContentStep(
                 hasExisting = existing.isNotEmpty(),
@@ -217,7 +193,7 @@ fun Onboarding(firstRun: Boolean, onDone: (Long?) -> Unit, onCancel: () -> Unit,
             Step.IMPORT_BACKUP_CHOOSER -> {
                 val first = rememberFirstFocus()
                 WizardFrame(
-                    step = if (backupOrigin == Step.SETUP_CHOICE) WizardStep.PROFILE else WizardStep.PLAYLIST,
+                    step = WizardStep.PLAYLIST,
                     title = stringResource(R.string.setup_restore_a_backup),
                     sub = stringResource(R.string.setup_restore_choice_description),
                     back = WizardAction(stringResource(R.string.common_back), { step = backupOrigin }),
@@ -248,7 +224,7 @@ fun Onboarding(firstRun: Boolean, onDone: (Long?) -> Unit, onCancel: () -> Unit,
             )
             Step.IMPORT_BACKUP -> ImportBackupStep(
                 state = importState,
-                wizardStep = if (backupOrigin == Step.SETUP_CHOICE) WizardStep.PROFILE else WizardStep.PLAYLIST,
+                wizardStep = WizardStep.PLAYLIST,
                 onPick = { file -> restoreSections = null; restoreFile = file },
                 fileChosen = restoreFile != null,
                 // The same choice, carried across the password question: a sealed file is chosen
@@ -294,18 +270,6 @@ private fun rememberFirstFocus(): FocusRequester {
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { fr.requestFocus() } }
     return fr
-}
-
-/** Welcome without language choice — fresh installs start in German (see StubeboxApp). */
-@Composable
-private fun WelcomeStep(onNext: () -> Unit) {
-    WizardFrame(
-        step = WizardStep.DISPLAY,
-        title = stringResource(R.string.setup_welcome_title),
-        sub = null,
-        back = null,
-        next = WizardAction(stringResource(R.string.setup_get_started), onNext, rememberFirstFocus()),
-    )
 }
 
 /**

@@ -101,6 +101,16 @@ class SetupViewModel(
         }
     }
 
+    /**
+     * Single-profile mode: returns the Master profile, creating it on a truly fresh install.
+     * A restart mid-wizard finds the already-created Master and attaches content to it ([useProfile])
+     * instead of creating a second profile.
+     */
+    suspend fun ensureMasterProfile(name: String): Long {
+        profileDao.getAllOnce().firstOrNull()?.let { importer.useProfile(it.id); return it.id }
+        return importer.createProfile(name, -1, false, null)
+    }
+
     fun startXtream(
         name: String,
         server: String,

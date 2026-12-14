@@ -334,7 +334,6 @@ open class MainActivity : ComponentActivity() {
             // (see docs/internationalization.md, "The profile gate: configuration-only retention").
             val gateSession: ProfileGateSessionViewModel = koinViewModel()
             val authenticatedProfileId = gateSession.authenticatedProfileId
-            val addingProfile = gateSession.addingProfile
             val switchProfileRequested = gateSession.switchProfileRequested
             // The active id and the Room list are separate asynchronous streams. Neither one is a
             // launch decision by itself: an id >= 0 can point at a locked profile that Room has not
@@ -366,7 +365,7 @@ open class MainActivity : ComponentActivity() {
                 gateRequired = gateRequired,
             )
             // Back from a user-requested switch returns to the shell (the cold-start gate exits the app).
-            BackHandler(enabled = switchProfileRequested && !addingProfile) {
+            BackHandler(enabled = switchProfileRequested) {
                 gateSession.cancelSwitchProfileRequest(loadedProfileId)
             }
             LaunchedEffect(profilesLoaded) {
@@ -458,13 +457,6 @@ open class MainActivity : ComponentActivity() {
                         val profile = activeProfileId
                         when {
                             profile == null || !profilesLoaded -> Unit // active id / Room list loading
-                            // Adding a profile from the gate → onboard the new profile.
-                            addingProfile -> Onboarding(
-                                firstRun = false,
-                                onDone = { profileId -> gateSession.completeAddingProfile(profileId) },
-                                onCancel = { gateSession.cancelAddingProfile() },
-                                modifier = Modifier.fillMaxSize(),
-                            )
                             // First run (no profile yet) → full onboarding.
                             profile < 0L -> Onboarding(
                                 firstRun = true,
@@ -486,7 +478,6 @@ open class MainActivity : ComponentActivity() {
                             // which is the only way to switch when there's a single unpinned profile.
                             gateRequired && !authenticatedForActiveProfile -> ProfileGate(
                                 onEnter = { profileId -> gateSession.authenticateProfile(profileId) },
-                                onAddProfile = { gateSession.startAddingProfile() },
                                 modifier = Modifier.fillMaxSize(),
                             )
                             shellReady -> StubeboxShell(

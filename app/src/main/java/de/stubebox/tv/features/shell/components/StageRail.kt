@@ -4,6 +4,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -50,10 +51,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -464,12 +467,11 @@ private fun RailActiveDot(modifier: Modifier) {
 }
 
 /**
- * The profile: the 46 px avatar alone in the capsule, avatar + name when open, with "All playlists ·
- * switch ›" under it from Size Wide up ([line]). OK switches profile; a long press changes the avatar.
+ * The profile: the 46 px avatar alone in the capsule, the memorial banner when open. OK opens
+ * the profile gate (a PIN check when Master is locked); a long press changes the avatar.
  */
 @Composable
 private fun RailProfile(open: Boolean, namesAlpha: () -> Float, name: String, line: String?, avatarId: Int, avatarPath: String, onSwitchProfile: () -> Unit, onPickAvatar: () -> Unit) {
-    val a = stageAccent
     val initial = name.trim().take(1).uppercase().ifEmpty { "?" }
     StageSurface(
         onClick = onSwitchProfile,
@@ -484,19 +486,13 @@ private fun RailProfile(open: Boolean, namesAlpha: () -> Float, name: String, li
             RailAvatar(initial, avatarId = avatarId, imagePath = avatarPath)
             return@StageSurface
         }
-        Row(
-            Modifier.padding(horizontal = 12.mpx),
-            horizontalArrangement = Arrangement.spacedBy(14.mpx),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RailAvatar(initial, avatarId = avatarId, imagePath = avatarPath)
-            Column(Modifier.graphicsLayer { alpha = namesAlpha() }) {
-                Text(name, style = stageText(19, 700), color = if (focused) a.onAccent else StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (line != null) {
-                    Text("$line ›", style = stageText(15, 400), color = if (focused) a.onAccent else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
+        // Memorial for Micha / Gatekeeper in place of the profile name.
+        Image(
+            painter = painterResource(R.drawable.micha_memorial),
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.mpx).graphicsLayer { alpha = namesAlpha() },
+            contentScale = ContentScale.FillWidth,
+        )
     }
 }
 

@@ -2,4 +2,5 @@
 <resources>
     <string name="content_vod_position_count">%1$s / %2$s</string>
     <string name="content_preview_no_info">No information available</string>
+    <string name="master_profile_name">Master</string>
 </resources>
