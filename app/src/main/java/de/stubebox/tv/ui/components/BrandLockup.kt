@@ -3,10 +3,8 @@ package de.stubebox.tv.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,26 +53,18 @@ private fun accentTriangle(): Color? {
 }
 
 /**
- * The icon's flat mark (no shadow, no next card); at 32 dp and below the simpler small drawing. Pixel
- * above 32 dp is its dot matrix ([PixelMark]). With Accent-colored logo on, the play triangle takes the
- * accent: on a card a white triangle is drawn over the card's own and tinted (Pixel has none).
- * [followAccent] false draws the icon as the launcher shows it (the icon pickers).
+ * The single Stubebox mark: the white logo mask, tinted with the accent when
+ * Accent-colored logo is on ([followAccent] false shows it white, as in the pickers).
  */
 @Composable
 fun BrandMark(icon: AppIcon, size: Dp, modifier: Modifier = Modifier, followAccent: Boolean = true) {
-    val small = size <= 32.dp
     val accent = accentTriangle().takeIf { followAccent }
-    Box(modifier.size(size)) {
-        Image(painterResource(if (small) icon.markSmall else icon.mark), contentDescription = null, modifier = Modifier.fillMaxSize())
-        if (accent != null && icon.isCard(small)) {
-            Image(
-                painterResource(if (small) R.drawable.stubebox_mark_play_small else R.drawable.stubebox_mark_play),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                colorFilter = ColorFilter.tint(accent),
-            )
-        }
-    }
+    Image(
+        painterResource(R.drawable.stubelogo),
+        contentDescription = null,
+        modifier = modifier.size(size),
+        colorFilter = accent?.let { ColorFilter.tint(it) },
+    )
 }
 
 /**

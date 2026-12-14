@@ -48,7 +48,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -497,8 +497,8 @@ private fun RailProfile(open: Boolean, namesAlpha: () -> Float, name: String, li
 }
 
 /**
- * `.frail .av`: the profile's avatar or own picture in a circle; with neither, its initial on the orange
- * gradient, 20/800 in #2A0D12. More's profile row draws it 58 / 24.
+ * `.frail .av`: the profile's avatar or own picture in a circle; with neither, the logo mask
+ * in the accent color. More's profile row draws it 58 / 24.
  */
 @Composable
 internal fun RailAvatar(initial: String, size: Int = 46, textSize: Int = 20, avatarId: Int = -1, imagePath: String = "") {
@@ -506,12 +506,10 @@ internal fun RailAvatar(initial: String, size: Int = 46, textSize: Int = 20, ava
         de.stubebox.tv.ui.components.StubeboxAvatar(avatarId = avatarId, imagePath = imagePath, modifier = Modifier.size(size.mpx).clip(CircleShape))
         return
     }
-    Box(
-        Modifier
-            .size(size.mpx)
-            .background(Brush.linearGradient(listOf(Color(0xFFFFB35C), Color(0xFFFF5F7A))), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(initial, style = stageText(textSize, 800), color = Color(0xFF2A0D12), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    Image(
+        painter = painterResource(R.drawable.stubelogo),
+        contentDescription = null,
+        modifier = Modifier.size(size.mpx).clip(CircleShape),
+        colorFilter = ColorFilter.tint(stageAccent.accent),
+    )
 }

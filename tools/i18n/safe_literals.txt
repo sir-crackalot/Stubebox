@@ -656,7 +656,7 @@
 1	technical	app/src/main/java/de/stubebox/tv/features/setup/RemoteSetupScreen.kt	…
 14	empty	app/src/main/java/de/stubebox/tv/features/setup/SetupViewModel.kt	\0
 5	empty	app/src/main/java/de/stubebox/tv/features/setup/SetupWizard.kt	\0
-2	technical	app/src/main/java/de/stubebox/tv/features/setup/SetupWizard.kt	+
+1	technical	app/src/main/java/de/stubebox/tv/features/setup/SetupWizard.kt	+
 8	technical	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	\0
 1	log	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	StubeboxHome
 1	log	app/src/main/java/de/stubebox/tv/features/shell/ShellViewModel.kt	activeProfileChanged profile=$pid androidTvHomeEnabled=${settings.androidTvHomeEnabled.first()}

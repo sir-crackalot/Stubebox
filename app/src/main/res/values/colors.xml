@@ -2,4 +2,14 @@
 <resources>
     <!-- Launch-window background. Matches DarkBackground (#040E0B) so cold start is seamless. -->
     <color name="stubebox_window_bg">#040e0b</color>
+    <!-- Single-logo override: black launcher background so the white logo reads on every variant. -->
+    <color name="stubebox_icon_bg_petrol">#FF000000</color>
+    <color name="stubebox_icon_bg_sunflower">#FF000000</color>
+    <color name="stubebox_icon_bg_cobalt">#FF000000</color>
+    <color name="stubebox_icon_bg_tomato">#FF000000</color>
+    <color name="stubebox_icon_bg_board">#FF000000</color>
+    <color name="stubebox_icon_bg_eggshell">#FF000000</color>
+    <color name="stubebox_icon_bg_olive">#FF000000</color>
+    <color name="stubebox_icon_bg_olive_cream">#FF000000</color>
+    <color name="stubebox_icon_bg_pixel">#FF000000</color>
 </resources>
