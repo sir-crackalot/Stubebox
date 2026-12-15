@@ -174,7 +174,11 @@ fun MetadataSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val back = stringResource(R.string.common_back)
     val content = stringResource(R.string.settings_group_content_metadata)
     val modeLabels = de.stubebox.tv.core.metadata.MetadataMode.entries.map { stringResource(metadataModeLabelRes(it)) }
-    val rows = if (mode.enrich) 4 else 1
+    val titleRules by vm.tmdbTitleRules.collectAsStateWithLifecycle(initialValue = de.stubebox.tv.core.metadata.TmdbTitleRules())
+    var showTitleRules by remember { mutableStateOf(false) }
+    var titleRulesWasOpen by remember { mutableStateOf(false) }
+    val titleRulesFocus = remember { FocusRequester() }
+    val rows = if (mode.enrich) 5 else 1
     StageFullPage(
         parents = listOf(content),
         title = stringResource(R.string.settings_metadata),
@@ -236,6 +240,18 @@ fun MetadataSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 onClick = { showLangPicker = true },
                 modifier = Modifier.focusRequester(langRowFocus),
                 help = SettingHelp(langTitle, stringResource(R.string.settings_metadata_language_description), hints = listOf(stringResource(R.string.common_ok) to stringResource(R.string.settings_key_change), back to content)),
+            )
+
+            val cleanupTitle = stringResource(R.string.settings_tmdb_cleanup_title)
+            val cleanupDescription = stringResource(R.string.settings_tmdb_cleanup_description)
+            StageSettingRow(
+                icon = StubeboxIcon.PENCIL,
+                title = cleanupTitle,
+                desc = cleanupDescription,
+                value = SettingValue.Opens(stringResource(R.string.common_ok)),
+                onClick = { showTitleRules = true },
+                modifier = Modifier.focusRequester(titleRulesFocus),
+                help = SettingHelp(cleanupTitle, cleanupDescription, hints = listOf(stringResource(R.string.common_ok) to stringResource(R.string.settings_key_open), back to content)),
             )
 
             StageSettingsHeading(stringResource(R.string.settings_metadata_connection), null)
@@ -357,6 +373,18 @@ fun MetadataSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             },
             onDismiss = { showModePicker = false },
         )
+    }
+
+    if (showTitleRules) {
+        TmdbTitleCleanupDialog(
+            rules = titleRules,
+            onSave = { prefixes, suffixes -> vm.setTmdbTitleRules(prefixes, suffixes); showTitleRules = false },
+            onDismiss = { showTitleRules = false },
+        )
+    }
+    LaunchedEffect(showTitleRules) {
+        if (showTitleRules) titleRulesWasOpen = true
+        else if (titleRulesWasOpen) runCatching { titleRulesFocus.requestFocus() }
     }
 
     if (showLangPicker) {

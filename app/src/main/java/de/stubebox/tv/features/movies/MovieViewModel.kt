@@ -613,7 +613,7 @@ class MovieViewModel(
 
     suspend fun movieTmdbNamePrefill(movie: MovieEntity): TmdbNamePrefill {
         metadata.movieOverride(movie)?.let { return TmdbNamePrefill(it.title, it.year, hasOverride = true) }
-        val norm = de.stubebox.tv.core.metadata.TitleNormalizer.normalize(movie.name)
+        val norm = metadata.normalizedTmdbTitle(movie.name)
         return TmdbNamePrefill(norm.query, movie.year ?: norm.year, hasOverride = false)
     }
 

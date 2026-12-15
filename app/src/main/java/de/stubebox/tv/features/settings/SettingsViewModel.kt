@@ -1705,6 +1705,12 @@ class SettingsViewModel(
     private val _metadataTest = MutableStateFlow<MetadataTestState>(MetadataTestState.Idle)
     val metadataTest: StateFlow<MetadataTestState> = _metadataTest.asStateFlow()
 
+    val tmdbTitleRules = settings.tmdbTitleRules
+
+    fun setTmdbTitleRules(prefixes: String, suffixes: String) {
+        viewModelScope.launch { withContext(NonCancellable) { settings.setTmdbTitleRules(prefixes, suffixes) } }
+    }
+
     fun resetMetadataTest() { _metadataTest.value = MetadataTestState.Idle }
 
     /** Manual "look up title" through the configured tier — proves the plumbing end-to-end. */
@@ -1719,14 +1725,16 @@ class SettingsViewModel(
         viewModelScope.launch {
             val profileId = settings.activeProfileId.first()
             val includeAdult = de.stubebox.tv.core.metadata.profileAllowsAdultMetadata(profileDao.getById(profileId)?.isKids)
-            val result = runCatching { metadataProvider.searchMovie(q, includeAdult = includeAdult) }
+            val normalized = metadataRepository.normalizedTmdbTitle(q)
+            val query = normalized.query.ifBlank { q }
+            val result = runCatching { metadataProvider.searchMovie(query, year = normalized.year, includeAdult = includeAdult) }
             _metadataTest.value = result.fold(
                 onSuccess = { hits ->
                     val top = hits?.firstOrNull()
                     if (hits == null) {
                         MetadataTestState.Fail(MetadataFailure.ServerUnavailable)
                     } else if (top == null) {
-                        MetadataTestState.Fail(MetadataFailure.NoMatch(q))
+                        MetadataTestState.Fail(MetadataFailure.NoMatch(query))
                     } else {
                         MetadataTestState.Ok(top.title, top.year, top.tmdbId)
                     }

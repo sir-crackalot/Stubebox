@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_tmdb_cleanup_title">Titel für TMDB bereinigen</string>
+    <string name="settings_tmdb_cleanup_description">Mehrere Einträge mit Semikolon trennen. Regeln greifen nur am Anfang oder Ende des Titels. Endungen wie ||61 werden automatisch entfernt.</string>
+    <string name="settings_tmdb_cleanup_prefix">Präfixe (am Anfang)</string>
+    <string name="settings_tmdb_cleanup_suffix">Suffixe (am Ende)</string>
+    <string name="settings_tmdb_cleanup_prefix_example">Beispiel: DE |; VOD -</string>
+    <string name="settings_tmdb_cleanup_suffix_example">Beispiel: DE NEU; [NEU]</string>
+</resources>
