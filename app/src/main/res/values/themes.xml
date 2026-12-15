@@ -24,30 +24,30 @@
         <item name="postSplashScreenTheme">@style/Theme.Stubebox</item>
     </style>
     <style name="Theme.Stubebox.Starting.Petrol">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_static_petrol</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_dragon_white</item>
     </style>
     <style name="Theme.Stubebox.Starting.Sunflower">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_static_sunflower</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_dragon_white</item>
     </style>
     <style name="Theme.Stubebox.Starting.Cobalt">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_static_cobalt</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_dragon_white</item>
     </style>
     <style name="Theme.Stubebox.Starting.Tomato">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_static_tomato</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_dragon_white</item>
     </style>
     <style name="Theme.Stubebox.Starting.Board">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_static_board</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_dragon_white</item>
     </style>
     <style name="Theme.Stubebox.Starting.Eggshell">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_static_eggshell</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_dragon_white</item>
     </style>
     <style name="Theme.Stubebox.Starting.Olive">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_static_olive</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_dragon_white</item>
     </style>
     <style name="Theme.Stubebox.Starting.OliveCream">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_static_olive_cream</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_dragon_white</item>
     </style>
     <style name="Theme.Stubebox.Starting.Pixel">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_static_pixel</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/stubebox_splash_dragon_white</item>
     </style>
 </resources>
