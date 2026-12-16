@@ -161,6 +161,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     restoreFocus: Boolean = false,
     restoreTrendingSearchFocus: Boolean = false,
+    restoreTrendingFocus: Boolean = false,
     onRestored: () -> Unit = {},
     previewEnabled: Boolean = true,
     firstRowFocusRequester: FocusRequester? = null,
@@ -298,13 +299,14 @@ fun HomeScreen(
         if (fullBleed) runCatching { listState.scrollToItem(0) }
     }
 
-    LaunchedEffect(orderedRows, state.trendingItems, state.heroItems, state.recentLive, state.favoriteLive, state.recentGuide, state.favoriteGuide, state.continueMovies, state.continueSeries, state.favoriteMovies, state.favoriteSeries, restoreFocus, restoreTrendingSearchFocus) {
+    LaunchedEffect(orderedRows, state.trendingItems, state.heroItems, state.recentLive, state.favoriteLive, state.recentGuide, state.favoriteGuide, state.continueMovies, state.continueSeries, state.favoriteMovies, state.favoriteSeries, restoreFocus, restoreTrendingSearchFocus, restoreTrendingFocus) {
         if (orderedRows.isEmpty()) {
-            if (restoreFocus) onRestored()
+            if (restoreFocus || restoreTrendingFocus || restoreTrendingSearchFocus) onRestored()
             return@LaunchedEffect
         }
 
         val targetRow = when {
+            restoreTrendingFocus && state.trendingItems.isNotEmpty() -> HomeRow.TRENDING
             restoreTrendingSearchFocus && state.trendingItems.isNotEmpty() -> HomeRow.TRENDING
             restoreFocus && heroVisible && state.heroItems.isNotEmpty() -> HomeRow.HERO
             restoreFocus && showHeroFallback -> HomeRow.HERO
@@ -316,9 +318,10 @@ fun HomeScreen(
 
         // Only pull focus INTO the Home content when returning from the player (restoreFocus). On a cold
         // start or a tab switch, leave focus on the rail's Home item so the nav is immediately navigable.
-        if (restoreFocus || restoreTrendingSearchFocus) {
+        if (restoreFocus || restoreTrendingSearchFocus || restoreTrendingFocus) {
             kotlinx.coroutines.delay(60)
             val focusTarget = when {
+                restoreTrendingFocus && state.trendingItems.isNotEmpty() -> rowFocusRequester(HomeRow.TRENDING) ?: trendingPrimaryFocus
                 restoreTrendingSearchFocus && state.trendingItems.isNotEmpty() -> trendingVersionsFocus
                 heroVisible && state.heroItems.isNotEmpty() -> rowFocusRequester(HomeRow.HERO)
                 showHeroFallback -> rowFocusRequester(HomeRow.HERO)

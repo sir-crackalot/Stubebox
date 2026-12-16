@@ -176,6 +176,10 @@ fun StubeboxShell(
     // One-shot: set when leaving the player so the returning browse screen re-focuses the item you played.
     var restoreFocus by remember { mutableStateOf(false) }
     var searchReturn by remember { mutableStateOf<MainSection?>(null) }
+    // Home's trending hero opened a series ("Folgen öffnen"): closing its seasons/episodes
+    // returns to Home on that trending item, mirroring searchReturn for Search.
+    var homeReturnSeries by remember { mutableStateOf(false) }
+    var restoreTrendingFocus by remember { mutableStateOf(false) }
     var restoreTrendingSearchFocus by remember { mutableStateOf(false) }
     var trendingSearchActive by remember { mutableStateOf(false) }
     val player = koinInject<StubeboxPlayer>()
@@ -1037,10 +1041,16 @@ fun StubeboxShell(
     }
     LaunchedEffect(selectedSection) {
         if (selectedSection != MainSection.SEARCH && selectedSection != searchReturn) searchReturn = null
+        if (selectedSection != MainSection.SERIES && selectedSection != MainSection.HOME) homeReturnSeries = false
     }
     val openedSeries by seriesVm.openedSeries.collectAsStateWithLifecycle()
     LaunchedEffect(openedSeries == null) {
         if (openedSeries == null && searchReturn == MainSection.SERIES && selectedSection == MainSection.SERIES) returnToSearch()
+        if (openedSeries == null && homeReturnSeries && selectedSection == MainSection.SERIES) {
+            homeReturnSeries = false
+            restoreTrendingFocus = true
+            onSelectSection(MainSection.HOME)
+        }
     }
 
     BackHandler {
@@ -1491,6 +1501,7 @@ fun StubeboxShell(
                                         }
                                         is TrendingHomeItem.Series -> {
                                             seriesVm.openSeries(current.series)
+                                            homeReturnSeries = true
                                             restoreFocus = true
                                             onSelectSection(MainSection.SERIES)
                                         }
@@ -1518,9 +1529,11 @@ fun StubeboxShell(
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             restoreFocus = restoreFocus,
                             restoreTrendingSearchFocus = restoreTrendingSearchFocus,
+                            restoreTrendingFocus = restoreTrendingFocus,
                             onRestored = {
                                 restoreFocus = false
                                 restoreTrendingSearchFocus = false
+                                restoreTrendingFocus = false
                             },
                             previewEnabled = playerMode == PlayerMode.NONE && !sharedStreamActive,
                             firstRowFocusRequester = homeFirstRowFocus,
