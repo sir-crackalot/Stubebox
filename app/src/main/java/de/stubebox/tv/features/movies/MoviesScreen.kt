@@ -510,9 +510,10 @@ fun MoviesScreen(
                     // ◀ out of the first column reaches the category column. Nothing lies to the right.
                     androidx.compose.ui.focus.FocusDirection.Left -> Unit
                     androidx.compose.ui.focus.FocusDirection.Right -> cancelFocusChange()
-                    // Pinned (More) keeps Up for its tabs.
+                    // Up from the first row leaves to the sort + search row above (Down back in);
+                    // only a locked (PIN) pane stays sealed.
                     androidx.compose.ui.focus.FocusDirection.Up, androidx.compose.ui.focus.FocusDirection.Down ->
-                        if (lockedKey == null) cancelFocusChange()
+                        if (lockedKey != null) cancelFocusChange()
                     else -> Unit
                 }
             }
@@ -604,6 +605,7 @@ fun MoviesScreen(
                         groupsHeading = groupsHeading,
                         sheet = false,
                         showSearch = false,
+                        allowVerticalExit = true,
                         listState = catListState,
                         onSelect = onCategorySelect,
                         onLongSelect = onCategoryLongSelect,

@@ -491,6 +491,8 @@ internal fun LiveCategories(
     onSearchQueryChange: ((String) -> Unit)? = null,
     /** The category search is being typed in (the player's sheet then leaves ◀ to the text cursor). */
     onSearchEditingChange: (Boolean) -> Unit = {},
+    /** Movies/Series only: Up from the first row leaves to the sort + search row above. */
+    allowVerticalExit: Boolean = false,
 ) {
     var localQuery by remember { mutableStateOf("") }
     val query = searchQuery ?: localQuery
@@ -576,7 +578,7 @@ internal fun LiveCategories(
                         }
                     }
                 }
-                .trapVerticalFocusExit()
+                .then(if (allowVerticalExit) Modifier else Modifier.trapVerticalFocusExit())
                 .focusGroup(),
             // Room for the 2 px outer focus ring, which the list would otherwise clip.
             contentPadding = PaddingValues(start = 4.mpx, end = 4.mpx, top = 4.mpx, bottom = 8.mpx),
