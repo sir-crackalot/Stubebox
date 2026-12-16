@@ -20,7 +20,7 @@
   <img alt="License" src="https://img.shields.io/badge/license-GPLv3-blue">
   <img alt="Built with the help of AI" src="https://img.shields.io/badge/built%20with-the%20help%20of%20AI-8A2BE2">
   <a href="https://hosted.weblate.org/engage/stubebox/">
-    <img alt="Translation status" src="https://hosted.weblate.org/widget/stubebox/svg-badge.svg">
+    
   </a>
 </p>
 
