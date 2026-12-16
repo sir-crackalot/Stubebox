@@ -329,6 +329,12 @@ fun StubeboxShell(
     val multiviewEnabled by settingsRepo.multiviewEnabled.collectAsStateWithLifecycle(false)
     val recordWatchingEnabled by settingsRepo.recordWhatImWatching.collectAsStateWithLifecycle(false)
     val liveLeftRightRewinds by settingsRepo.liveLeftRightRewinds.collectAsStateWithLifecycle(false)
+    val zapOsdDurationSec by settingsRepo.zapOsdDurationSec.collectAsStateWithLifecycle(
+        initialValue = de.stubebox.tv.core.settings.OsdDurations.DEFAULT_ZAP_OSD_SEC,
+    )
+    val controlsOsdDurationSec by settingsRepo.controlsOsdDurationSec.collectAsStateWithLifecycle(
+        initialValue = de.stubebox.tv.core.settings.OsdDurations.DEFAULT_CONTROLS_OSD_SEC,
+    )
     val multiviewTileCount by settingsRepo.multiviewTiles.collectAsStateWithLifecycle(
         de.stubebox.tv.core.live.DEFAULT_MULTIVIEW_TILES,
     )
@@ -730,6 +736,15 @@ fun StubeboxShell(
         if (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null) previewPlayer()
         else if (zapSource == MainSection.LIVE_TV && previewChannel != null) previewLive()
         else exitPlayer()
+    }
+    // The HUD's Stop button: playback ends completely, unlike Back above, which docks the stream
+    // into the preview strip and keeps it playing. exitPlayer alone stops the mpv player (and a
+    // film); a live channel on the preview engine also has to come down there, or it would keep
+    // playing detached — the same pairing the preview strip's own close button uses.
+    val stopFromFullscreen = {
+        if (zapSource == MainSection.LIVE_TV && previewChannel != null) liveVm.stopPreview()
+        exitPlayer()
+        Unit
     }
     // Closing the live preview strip: the ONLY active stop for a docked live stream.
     // VOD's onClose is exitPlayer alone (mpv stops there); live on ExoPlayer would otherwise
@@ -1922,6 +1937,9 @@ fun StubeboxShell(
                 PlayerHud(
                     player = if (liveOnExo) liveVm.previewEngine else mpvEngine, // HUD drives the active engine
                     onBack = backFromFullscreen,
+                    onStop = stopFromFullscreen,
+                    zapOsdDurationSec = zapOsdDurationSec,
+                    controlsOsdDurationSec = controlsOsdDurationSec,
                     onPip = previewPlayer, // PiP/preview works for live on either engine now
                     onAudioMode = toAudioMode,
                     // The channel-list overlay draws ABOVE the HUD; while it's open the HUD goes inert so

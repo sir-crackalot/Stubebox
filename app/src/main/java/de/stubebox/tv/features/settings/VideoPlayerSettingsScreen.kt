@@ -104,7 +104,7 @@ internal fun videoSectionCounts(vm: SettingsViewModel): List<Int> {
         3,
         4 + (if (livePreview) 2 else 0) + (if (timeshift) 1 else 0),
         3 + (if (perPlaylist) 3 else 0),
-        2,
+        4,
         2 + (if (multiview) 1 else 0) + (if (de.stubebox.tv.features.pip.PictureInPicture.supported()) 1 else 0),
         9, 3, 2, 2,
     )
@@ -182,6 +182,8 @@ internal val VIDEO_QUICK_ROWS: List<VideoQuickRef> = listOf(
     VideoQuickRef("vp_tune_timeout_sources", SECTION_LIVE_TUNING, StubeboxIcon.LIVE_TV, R.string.settings_live_tune_timeout_per_playlist, R.string.settings_live_tune_timeout_per_playlist_description),
     VideoQuickRef("vp_seek_step", SECTION_CONTROLS, StubeboxIcon.FORWARD, R.string.settings_seek_step, R.string.settings_seek_step_description),
     VideoQuickRef("vp_rewind_step", SECTION_CONTROLS, StubeboxIcon.REWIND, R.string.settings_live_rewind_step, R.string.settings_live_rewind_step_description),
+    VideoQuickRef("vp_osd_zap_duration", SECTION_CONTROLS, StubeboxIcon.INFO, R.string.settings_osd_zap_duration, R.string.settings_osd_zap_duration_description),
+    VideoQuickRef("vp_osd_controls_duration", SECTION_CONTROLS, StubeboxIcon.CLOCK, R.string.settings_osd_controls_duration, R.string.settings_osd_controls_duration_description),
     VideoQuickRef("vp_multiview", SECTION_MULTIVIEW, StubeboxIcon.LIST_GRID, R.string.settings_multiview, R.string.settings_multiview_description),
     VideoQuickRef("vp_multiview_tiles", SECTION_MULTIVIEW, StubeboxIcon.LIST_GRID, R.string.settings_multiview_tiles_max, R.string.settings_multiview_description),
     VideoQuickRef("vp_pip", SECTION_MULTIVIEW, StubeboxIcon.PIP, R.string.settings_pip_on_leave, R.string.settings_pip_on_leave_description),
@@ -351,6 +353,14 @@ internal fun videoQuickBinding(key: String, vm: SettingsViewModel): VideoQuickBi
         }
         "vp_rewind_step" -> {
             val secs by vm.liveRewindStepSec.collectAsStateWithLifecycle()
+            link(stringResource(R.string.settings_live_buffer_seconds, secs))
+        }
+        "vp_osd_zap_duration" -> {
+            val secs by vm.zapOsdDurationSec.collectAsStateWithLifecycle()
+            link(stringResource(R.string.settings_live_buffer_seconds, secs))
+        }
+        "vp_osd_controls_duration" -> {
+            val secs by vm.controlsOsdDurationSec.collectAsStateWithLifecycle()
             link(stringResource(R.string.settings_live_buffer_seconds, secs))
         }
         "vp_live_preview" -> {
@@ -568,6 +578,8 @@ internal fun VideoPlayerGroupRows(
     val savedAudioDelay by vm.savedAudioDelayCount.collectAsStateWithLifecycle()
     val seekStep by vm.seekStepSec.collectAsStateWithLifecycle()
     val liveRewindStep by vm.liveRewindStepSec.collectAsStateWithLifecycle()
+    val zapOsdDuration by vm.zapOsdDurationSec.collectAsStateWithLifecycle()
+    val controlsOsdDuration by vm.controlsOsdDurationSec.collectAsStateWithLifecycle()
     val measuredStats by vm.measuredStreamStats.collectAsStateWithLifecycle()
     val detailedDiagnostics by vm.detailedDiagnostics.collectAsStateWithLifecycle()
     val directTune by vm.directTune.collectAsStateWithLifecycle()
@@ -1165,6 +1177,30 @@ internal fun VideoPlayerGroupRows(
             value = SettingValue.Choice(stringResource(R.string.settings_live_buffer_seconds, liveRewindStep)),
             modifier = Modifier.focusRequester(dialogRowFocus.getValue(Dialog.LIVE_REWIND_STEP)),
             onClick = { savedScroll = scrollState.value; dialog = Dialog.LIVE_REWIND_STEP },
+        )
+        KeyedSettingRow(
+            quickKey = "vp_osd_zap_duration",
+            choices = de.stubebox.tv.core.settings.OsdDurations.ZAP_CHOICES_SEC.map { stringResource(R.string.settings_live_buffer_seconds, it) },
+            chosen = de.stubebox.tv.core.settings.OsdDurations.ZAP_CHOICES_SEC.indexOf(zapOsdDuration),
+            recommended = de.stubebox.tv.core.settings.OsdDurations.ZAP_CHOICES_SEC.indexOf(de.stubebox.tv.core.settings.OsdDurations.DEFAULT_ZAP_OSD_SEC),
+            icon = StubeboxIcon.INFO,
+            title = stringResource(R.string.settings_osd_zap_duration),
+            desc = stringResource(R.string.settings_osd_zap_duration_description),
+            value = SettingValue.Choice(stringResource(R.string.settings_live_buffer_seconds, zapOsdDuration)),
+            modifier = Modifier.focusRequester(dialogRowFocus.getValue(Dialog.OSD_ZAP_DURATION)),
+            onClick = { savedScroll = scrollState.value; dialog = Dialog.OSD_ZAP_DURATION },
+        )
+        KeyedSettingRow(
+            quickKey = "vp_osd_controls_duration",
+            choices = de.stubebox.tv.core.settings.OsdDurations.CONTROLS_CHOICES_SEC.map { stringResource(R.string.settings_live_buffer_seconds, it) },
+            chosen = de.stubebox.tv.core.settings.OsdDurations.CONTROLS_CHOICES_SEC.indexOf(controlsOsdDuration),
+            recommended = de.stubebox.tv.core.settings.OsdDurations.CONTROLS_CHOICES_SEC.indexOf(de.stubebox.tv.core.settings.OsdDurations.DEFAULT_CONTROLS_OSD_SEC),
+            icon = StubeboxIcon.CLOCK,
+            title = stringResource(R.string.settings_osd_controls_duration),
+            desc = stringResource(R.string.settings_osd_controls_duration_description),
+            value = SettingValue.Choice(stringResource(R.string.settings_live_buffer_seconds, controlsOsdDuration)),
+            modifier = Modifier.focusRequester(dialogRowFocus.getValue(Dialog.OSD_CONTROLS_DURATION)),
+            onClick = { savedScroll = scrollState.value; dialog = Dialog.OSD_CONTROLS_DURATION },
         )
                     }
                     SECTION_MULTIVIEW -> {
@@ -1855,6 +1891,24 @@ internal fun VideoPlayerGroupRows(
             onSelect = { vm.setLiveRewindStepSec(it.toIntOrNull() ?: de.stubebox.tv.core.settings.SeekSteps.DEFAULT_LIVE_REWIND_STEP_SEC); dialog = Dialog.NONE },
             onDismiss = { dialog = Dialog.NONE },
         )
+        Dialog.OSD_ZAP_DURATION -> PickerDialog(
+            title = stringResource(R.string.settings_osd_zap_duration),
+            options = de.stubebox.tv.core.settings.OsdDurations.ZAP_CHOICES_SEC.map {
+                it.toString() to stringResource(R.string.settings_live_buffer_seconds, it)
+            },
+            selected = zapOsdDuration.toString(),
+            onSelect = { vm.setZapOsdDurationSec(it.toIntOrNull() ?: de.stubebox.tv.core.settings.OsdDurations.DEFAULT_ZAP_OSD_SEC); dialog = Dialog.NONE },
+            onDismiss = { dialog = Dialog.NONE },
+        )
+        Dialog.OSD_CONTROLS_DURATION -> PickerDialog(
+            title = stringResource(R.string.settings_osd_controls_duration),
+            options = de.stubebox.tv.core.settings.OsdDurations.CONTROLS_CHOICES_SEC.map {
+                it.toString() to stringResource(R.string.settings_live_buffer_seconds, it)
+            },
+            selected = controlsOsdDuration.toString(),
+            onSelect = { vm.setControlsOsdDurationSec(it.toIntOrNull() ?: de.stubebox.tv.core.settings.OsdDurations.DEFAULT_CONTROLS_OSD_SEC); dialog = Dialog.NONE },
+            onDismiss = { dialog = Dialog.NONE },
+        )
         Dialog.RESET_SAVED_ZOOM -> ConfirmResetDialog(
             title = stringResource(R.string.settings_reset_saved_zoom_confirm),
             description = stringResource(R.string.settings_reset_saved_zoom_confirm_description),
@@ -1965,6 +2019,8 @@ private fun dialogForQuickKey(key: String): Dialog? = when (key) {
     "vp_vod_timeout" -> Dialog.VOD_TIMEOUT
     "vp_vod_reconnects" -> Dialog.VOD_RECONNECTS
     "vp_rewind_step" -> Dialog.LIVE_REWIND_STEP
+    "vp_osd_zap_duration" -> Dialog.OSD_ZAP_DURATION
+    "vp_osd_controls_duration" -> Dialog.OSD_CONTROLS_DURATION
     "vp_live_preview" -> Dialog.LIVE_PREVIEW_PANEL
     "vp_live_latency" -> Dialog.LIVE_LATENCY
     "vp_latency_sources" -> Dialog.LIVE_LATENCY_SOURCES
@@ -1984,7 +2040,7 @@ private fun dialogForQuickKey(key: String): Dialog? = when (key) {
     else -> null
 }
 
-private enum class Dialog { NONE, LIVE_ENGINE, LIVE_ENGINE_SOURCES, LIVE_ENGINE_SOURCE, LIVE_LATENCY_SOURCES, LIVE_LATENCY_SOURCE, LIVE_LATENCY_CUSTOM_SOURCE, VOD_ENGINE, VOD_ENGINE_SOURCES, VOD_ENGINE_SOURCE, ZOOM, VOLUME, RESET_SAVED_ZOOM, RESET_SAVED_VOLUME, RESET_SAVED_AUDIO_DELAY, SEEK_STEP, LIVE_REWIND_STEP, SUB_STYLE, SUB_LANG, AUDIO_LANG, SURROUND, FFMPEG_AUDIO, AUDIO_SYNC, OUTPUT_AUDIO_DELAY, RESUME, LIVE_LATENCY, LIVE_CUSTOM, LIVE_PREROLL, LIVE_TUNE_TIMEOUT, LIVE_TUNE_TIMEOUT_SOURCES, LIVE_TUNE_TIMEOUT_SOURCE, LIVE_PREROLL_SOURCES, LIVE_PREROLL_SOURCE, EXTERNAL_PLAYER, PREVIEW_ON_OK, RESET_PINS, RESET_LIVE_PINS, AFR_WARNING, AFR_LIVE_WARNING, AFR_PAUSE, VOD_BUFFER, VOD_TIMEOUT, VOD_RECONNECTS, TIMESHIFT_WINDOW, TIMESHIFT_RESUME, MAX_QUALITY, LIVE_PREVIEW_PANEL, MULTIVIEW_TILES, MULTIVIEW_WARNING }
+private enum class Dialog { NONE, LIVE_ENGINE, LIVE_ENGINE_SOURCES, LIVE_ENGINE_SOURCE, LIVE_LATENCY_SOURCES, LIVE_LATENCY_SOURCE, LIVE_LATENCY_CUSTOM_SOURCE, VOD_ENGINE, VOD_ENGINE_SOURCES, VOD_ENGINE_SOURCE, ZOOM, VOLUME, RESET_SAVED_ZOOM, RESET_SAVED_VOLUME, RESET_SAVED_AUDIO_DELAY, SEEK_STEP, LIVE_REWIND_STEP, SUB_STYLE, SUB_LANG, AUDIO_LANG, SURROUND, FFMPEG_AUDIO, AUDIO_SYNC, OUTPUT_AUDIO_DELAY, RESUME, LIVE_LATENCY, LIVE_CUSTOM, LIVE_PREROLL, LIVE_TUNE_TIMEOUT, LIVE_TUNE_TIMEOUT_SOURCES, LIVE_TUNE_TIMEOUT_SOURCE, LIVE_PREROLL_SOURCES, LIVE_PREROLL_SOURCE, EXTERNAL_PLAYER, PREVIEW_ON_OK, RESET_PINS, RESET_LIVE_PINS, AFR_WARNING, AFR_LIVE_WARNING, AFR_PAUSE, VOD_BUFFER, VOD_TIMEOUT, VOD_RECONNECTS, TIMESHIFT_WINDOW, TIMESHIFT_RESUME, MAX_QUALITY, LIVE_PREVIEW_PANEL, MULTIVIEW_TILES, MULTIVIEW_WARNING, OSD_ZAP_DURATION, OSD_CONTROLS_DURATION }
 
 /** "Auto" for 0, else seconds ("60s") — the film buffer and network timeout choices. */
 @Composable

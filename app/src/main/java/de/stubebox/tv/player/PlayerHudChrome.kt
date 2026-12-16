@@ -315,6 +315,8 @@ internal fun CenterControls(
     player: PlaybackEngine, nav: NavState, isPlaying: Boolean, isLive: Boolean,
     onRewindLive: (() -> Unit)?, onForwardLive: (() -> Unit)?, timeshiftOffset: () -> Int?,
     playFocus: FocusRequester, modifier: Modifier = Modifier,
+    // Ends playback completely (not a pause). Null hides the button.
+    onStop: (() -> Unit)? = null,
 ) {
     val seekStep by player.seekStepMs.collectAsStateWithLifecycle() // Settings -> Seek step
     val rewindMode = onRewindLive != null // this is a catch-up-capable Live channel
@@ -338,6 +340,11 @@ internal fun CenterControls(
                 !isLive -> CircleButton(StubeboxIcon.REWIND, size = 44) { player.seekBy(-seekStep) }
             }
             CircleButton(if (isPlaying) StubeboxIcon.PAUSE else StubeboxIcon.PLAY, size = 64, primary = true, modifier = Modifier.focusRequester(playFocus)) { player.togglePlayPause() }
+            // Stop: playback ends entirely — the shell stops the engine and closes the player.
+            // Pause only holds the position, and Back only docks into the preview strip, so
+            // neither does this. Between play/pause and forward, where a transport strip has
+            // always put the square.
+            if (onStop != null) CircleButton(StubeboxIcon.STOP, size = 44) { onStop() }
             when {
                 rewindMode && timeshifting -> CircleButton(StubeboxIcon.FORWARD, size = 44) { onForwardLive?.invoke() } // toward live
                 !isLive && !rewindMode -> CircleButton(StubeboxIcon.FORWARD, size = 44) { player.seekBy(seekStep) }

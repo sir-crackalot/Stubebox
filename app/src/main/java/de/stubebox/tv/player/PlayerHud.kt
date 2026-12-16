@@ -52,6 +52,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import de.stubebox.tv.R
 import de.stubebox.tv.core.i18n.HorizontalDirection
 import de.stubebox.tv.core.i18n.horizontalDirection
+import de.stubebox.tv.core.settings.OsdDurations
 import de.stubebox.tv.core.settings.PlayerDpadUpDownAction
 import de.stubebox.tv.core.settings.PlayerRemoteOptions
 import de.stubebox.tv.core.settings.RemoteShortcutAction
@@ -224,6 +225,15 @@ fun PlayerHud(
     // Sports Hub — only for a channel started from a match; all null means the plain Live player.
     // The match's score line under the channel name, drawn only while the controls are up.
     matchLine: (@Composable () -> Unit)? = null,
+    // Settings → Player → Controls: how long the channel banner stays after a zap, and how long
+    // the controls stay after OK (any key press restarts the second). The defaults are the values
+    // the HUD used to hardcode — 3 s and, rounded to the nearest offered step, 5 s.
+    zapOsdDurationSec: Int = OsdDurations.DEFAULT_ZAP_OSD_SEC,
+    controlsOsdDurationSec: Int = OsdDurations.DEFAULT_CONTROLS_OSD_SEC,
+    // The transport's Stop button: ends playback completely (the shell stops the engine and
+    // closes the player), unlike Back, which only docks into the preview strip and keeps
+    // playing. Null hides the button.
+    onStop: (() -> Unit)? = null,
     // The other channels showing the match, and their count for the tool's label.
     onOtherChannels: (() -> Unit)? = null,
     otherChannelsCount: Int = 0,
@@ -303,7 +313,7 @@ fun PlayerHud(
     val canZap = onChannelUp != null && onChannelDown != null
     var channelFlash by remember { mutableIntStateOf(0) }
     var showFlash by remember { mutableStateOf(false) }
-    LaunchedEffect(channelFlash) { if (channelFlash > 0) { showFlash = true; delay(3000); showFlash = false } }
+    LaunchedEffect(channelFlash) { if (channelFlash > 0) { showFlash = true; delay(zapOsdDurationSec * 1000L); showFlash = false } }
 
     // Engine-switch confirmation toast: a brief "Switched to MPV/ExoPlayer" at the bottom-center when the
     // user flips the engine via the HUD toggle. Mirrors the channel-flash pattern above.
@@ -441,7 +451,7 @@ fun PlayerHud(
     }
     LaunchedEffect(controlsVisible, wakeTick, forceShow, inert) {
         // Don't auto-hide under an overlay — hiding is what triggers the catch-all focus grab below.
-        if (controlsVisible && !forceShow && !inert) { delay(4500); controlsVisible = false }
+        if (controlsVisible && !forceShow && !inert) { delay(controlsOsdDurationSec * 1000L); controlsVisible = false }
     }
     LaunchedEffect(controlsVisible, error, dialog, inert, showNextCard) {
         // Never steal focus while a dialog is open (its rows own it) or while a shell overlay is up
@@ -727,7 +737,7 @@ fun PlayerHud(
             // Hide the transport (play/seek/prev/next) and bottom bar while an error is up — the error
             // overlay owns the screen with its own Retry, so the play/rewind/forward must not show behind it.
             if (error == null) {
-                CenterControls(player, nav, isPlaying, isLive, onRewindLive, onForwardLive, timeshiftOffset, playFocus, modifier = Modifier.align(Alignment.Center))
+                CenterControls(player, nav, isPlaying, isLive, onRewindLive, onForwardLive, timeshiftOffset, playFocus, onStop = onStop, modifier = Modifier.align(Alignment.Center))
 
                 val reportDuration = duration.takeIf { it > 0 }?.let { formatTime(it) }
                 val reportSavedMessage = stringResource(R.string.player_report_saved)

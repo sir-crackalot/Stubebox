@@ -528,6 +528,15 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), de.stubebox.tv.core.settings.SeekSteps.DEFAULT_LIVE_REWIND_STEP_SEC)
     fun setLiveRewindStepSec(seconds: Int) { viewModelScope.launch { settings.setLiveRewindStepSec(seconds) } }
 
+    /** How long the channel banner stays after a zap, and the controls after OK. */
+    val zapOsdDurationSec: StateFlow<Int> = settings.zapOsdDurationSec
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), de.stubebox.tv.core.settings.OsdDurations.DEFAULT_ZAP_OSD_SEC)
+    fun setZapOsdDurationSec(seconds: Int) { viewModelScope.launch { settings.setZapOsdDurationSec(seconds) } }
+
+    val controlsOsdDurationSec: StateFlow<Int> = settings.controlsOsdDurationSec
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), de.stubebox.tv.core.settings.OsdDurations.DEFAULT_CONTROLS_OSD_SEC)
+    fun setControlsOsdDurationSec(seconds: Int) { viewModelScope.launch { settings.setControlsOsdDurationSec(seconds) } }
+
 
     val measuredStreamStats: StateFlow<Boolean> = settings.measuredStreamStats.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), settings.measuredStreamStatsDefault)
     fun setMeasuredStreamStats(enabled: Boolean) { viewModelScope.launch { settings.setMeasuredStreamStats(enabled) } }
