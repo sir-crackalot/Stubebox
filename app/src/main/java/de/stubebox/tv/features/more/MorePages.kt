@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -245,8 +246,17 @@ internal fun SettingsPage(entry: FocusRequester, pinned: Int, onOpenGroup: (Int)
                 Text(stringResource(R.string.more_settings_search), style = stageText(19, 500), color = if (focused) StageColors.Text else StageColors.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Column(Modifier.padding(top = 22.mpx), verticalArrangement = Arrangement.spacedBy(20.mpx)) {
-            SettingsCards.chunked(3).forEach { row ->
+        // Lazy, so the rows scroll when the preview strip above More shrinks this page: moving
+        // focus down brings the focused row into view instead of landing on a clipped card.
+        val cardRows = SettingsCards.chunked(3)
+        val cardsListState = rememberLazyListState(initialFirstVisibleItemIndex = (back ?: 0) / 3)
+        LazyColumn(
+            Modifier.padding(top = 22.mpx).weight(1f).fillMaxWidth(),
+            state = cardsListState,
+            verticalArrangement = Arrangement.spacedBy(20.mpx),
+            contentPadding = PaddingValues(bottom = 40.mpx),
+        ) {
+            items(cardRows) { row ->
                 // 150 at the default font; a larger app font grows the row rather than cutting the
                 // summary, and the row's cards keep one height.
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(20.mpx)) {
