@@ -20,7 +20,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,14 +32,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
-import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import de.stubebox.tv.R
 import de.stubebox.tv.core.database.entity.SourceEntity
 import de.stubebox.tv.core.setup.SourceImporter
 import de.stubebox.tv.core.sync.importProgressDisplay
-import de.stubebox.tv.core.theme.UiFontScale
-import de.stubebox.tv.core.theme.UiZoom
 import de.stubebox.tv.features.settings.EpgSyncDialog
 import de.stubebox.tv.features.settings.RemoteBackupRestoreScreen
 import de.stubebox.tv.features.settings.SectionPickerDialog
@@ -67,11 +63,11 @@ import de.stubebox.tv.ui.theme.mpx
 import de.stubebox.tv.ui.theme.stageAccent
 import de.stubebox.tv.ui.theme.stageText
 
-private enum class Step { DISPLAY_SIZE, CREATE_PROFILE, ADD_CONTENT, ADD_SOURCE_REMOTE, ADD_SOURCE, IMPORTING, EXISTING, IMPORT_BACKUP_CHOOSER, IMPORT_BACKUP_REMOTE, IMPORT_BACKUP }
+private enum class Step { CREATE_PROFILE, ADD_CONTENT, ADD_SOURCE_REMOTE, ADD_SOURCE, IMPORTING, EXISTING, IMPORT_BACKUP_CHOOSER, IMPORT_BACKUP_REMOTE, IMPORT_BACKUP }
 
 /**
- * Onboarding for the single Master profile. [firstRun] starts at the display-size step, creates
- * Master silently, then goes to the playlist step; otherwise it starts at profile creation
+ * Onboarding for the single Master profile. [firstRun] creates Master silently and starts
+ * at the playlist step; otherwise it starts at profile creation
  * (recovery for a stale active id). [onDone] receives the newly active profile id and enters
  * the app; [onCancel] backs out (to the gate). Every step is a [WizardFrame]; adding a playlist
  * reuses the Settings › Add a source pages.
@@ -84,10 +80,16 @@ fun Onboarding(firstRun: Boolean, onDone: (Long?) -> Unit, onCancel: () -> Unit,
     val defaultPlaylistName = stringResource(R.string.setup_name_default_playlist)
     val defaultPortalName = stringResource(R.string.setup_default_portal)
     val masterProfileName = stringResource(R.string.master_profile_name)
-    var step by rememberSaveable(firstRun) { mutableStateOf(if (firstRun) Step.DISPLAY_SIZE else Step.CREATE_PROFILE) }
-    // Guards the silent Master creation against a double-tap on Continue.
+    var step by rememberSaveable(firstRun) { mutableStateOf(if (firstRun) Step.ADD_CONTENT else Step.CREATE_PROFILE) }
     var creatingMaster by remember { mutableStateOf(false) }
-    val wizardScope = rememberCoroutineScope()
+    // First run starts at the playlist step: create Master silently up front (idempotent -
+    // a restart mid-wizard finds it again), so sources attach to it from the first tap.
+    LaunchedEffect(firstRun) {
+        if (firstRun && !creatingMaster) {
+            creatingMaster = true
+            vm.ensureMasterProfile(masterProfileName)
+        }
+    }
     val importState by vm.state.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
     val epgSync by vm.epgSync.collectAsStateWithLifecycle()
@@ -111,17 +113,6 @@ fun Onboarding(firstRun: Boolean, onDone: (Long?) -> Unit, onCancel: () -> Unit,
     val accent = stageAccent.accent
     Box(modifier = modifier.fillMaxSize().stageBackground(accent)) {
         when (step) {
-            // Display size first: leaving it creates the single Master profile, so a restart
-            // mid-wizard finds it and attaches content to it instead of making a second one.
-            Step.DISPLAY_SIZE -> DisplaySizeStep(
-                onNext = {
-                    if (!creatingMaster) {
-                        creatingMaster = true
-                        wizardScope.launch { vm.ensureMasterProfile(masterProfileName); step = Step.ADD_CONTENT }
-                    }
-                },
-                onBack = null,
-            )
             Step.CREATE_PROFILE -> ProfileStep(
                 onCreate = { name, avatar, kids, pin, picture -> vm.createProfile(name.ifBlank { defaultProfileName }, avatar, kids, pin, picture) { step = Step.ADD_CONTENT } },
                 onBack = onCancel,
@@ -268,98 +259,6 @@ private fun rememberFirstFocus(): FocusRequester {
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { fr.requestFocus() } }
     return fr
-}
-
-/**
- * First-run interface size: UI zoom and text size as steppers (◀ ▶), and a
- * sample row to judge them by. Both steppers write straight through, so the whole step — rows and
- * sample alike — resizes as the user presses. No draft state and no Apply.
- */
-@Composable
-private fun DisplaySizeStep(onNext: () -> Unit, onBack: (() -> Unit)?) {
-    val vm: DisplaySizeViewModel = koinViewModel()
-    val zoom by vm.uiZoomPercent.collectAsStateWithLifecycle()
-    val fontSize by vm.fontSizePercent.collectAsStateWithLifecycle()
-    val zoomFocus = rememberFirstFocus()
-    // Zoom below LOW_RAM_WARN can OOM a 2 GB device, so the first step under the line is gated
-    // exactly as the Settings dialog gates it. Accepting once arms the rest of this visit; arriving
-    // already below the line (a restored backup) must not nag.
-    var lowZoomAccepted by remember { mutableStateOf(zoom < UiZoom.LOW_RAM_WARN) }
-    var pendingLowZoom by remember { mutableStateOf<Int?>(null) }
-    val stepZoom: (Int) -> Unit = { dir ->
-        if (dir > 0) vm.setZoom(zoom + UiZoom.STEP)
-        else {
-            val next = UiZoom.clamp(zoom - UiZoom.STEP)
-            if (next < UiZoom.LOW_RAM_WARN && !lowZoomAccepted) pendingLowZoom = next else vm.setZoom(next)
-        }
-    }
-    WizardFrame(
-        step = WizardStep.DISPLAY,
-        title = stringResource(R.string.setup_display_size_title),
-        sub = stringResource(R.string.setup_display_sub),
-        back = onBack?.let { WizardAction(stringResource(R.string.common_back), it) },
-        next = WizardAction(stringResource(R.string.setup_continue), onNext),
-        extraLeft = listOf(WizardAction(stringResource(R.string.settings_reset), { vm.reset() })),
-    ) {
-        StageSettingRow(
-            icon = StubeboxIcon.EXPAND,
-            title = stringResource(R.string.settings_ui_zoom),
-            desc = stringResource(R.string.setup_line_zoom),
-            value = SettingValue.Stepper(stringResource(R.string.common_percent, zoom)),
-            onClick = { stepZoom(1) },
-            onStep = stepZoom,
-            modifier = Modifier.focusRequester(zoomFocus),
-        )
-        StageSettingRow(
-            icon = StubeboxIcon.PENCIL,
-            title = stringResource(R.string.settings_font_size),
-            desc = stringResource(R.string.setup_line_font),
-            value = SettingValue.Stepper(stringResource(R.string.common_percent, fontSize)),
-            onClick = { vm.setFontSize(fontSize + UiFontScale.STEP) },
-            onStep = { dir -> vm.setFontSize(fontSize + dir * UiFontScale.STEP) },
-        )
-        // No restart prompt here: nothing is on the home screen yet, and the pick applies as soon as
-        // the app is next in the background.
-        // The sample: a row's own type at the size it will really be.
-        Row(
-            Modifier
-                .padding(top = 14.mpx)
-                .fillMaxWidth()
-                .height(84.mpx)
-                .background(StageColors.Ink.copy(alpha = 0.05f), RoundedCornerShape(20.mpx))
-                .padding(horizontal = 22.mpx),
-            horizontalArrangement = Arrangement.spacedBy(18.mpx),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.settings_panel_width_preview).uppercase(), style = stageText(13, 800, androidx.compose.ui.unit.TextUnit(0.13f, androidx.compose.ui.unit.TextUnitType.Em)), color = StageColors.Dim)
-            Text(stringResource(R.string.home_row_now_trending), style = stageText(21, 700), color = StageColors.Text, modifier = Modifier.weight(1f))
-            Text(stringResource(R.string.common_on), style = stageText(18, 700), color = stageAccent.accent)
-        }
-    }
-
-    // Accept-the-risk gate for zoom below LOW_RAM_WARN, the same prompt Settings shows. One
-    // button, focus locked in every D-pad direction — OK accepts and applies the pending step, Back
-    // cancels and leaves the zoom where it was.
-    pendingLowZoom?.let { target ->
-        // The same low-memory question Settings asks, as a Stage question with focus on Cancel.
-        de.stubebox.tv.ui.stage.StageConfirm(
-            title = stringResource(R.string.settings_low_zoom_warning_title),
-            body = stringResource(R.string.settings_low_zoom_warning, UiZoom.LOW_RAM_WARN, UiZoom.LOW_RAM_WARN),
-            confirm = stringResource(R.string.settings_low_zoom_accept),
-            onConfirm = {
-                lowZoomAccepted = true
-                pendingLowZoom = null
-                vm.setZoom(target)
-                runCatching { zoomFocus.requestFocus() }
-            },
-            onCancel = {
-                pendingLowZoom = null
-                runCatching { zoomFocus.requestFocus() }
-            },
-            focusCancel = true,
-            eyebrow = null,
-        )
-    }
 }
 
 /**

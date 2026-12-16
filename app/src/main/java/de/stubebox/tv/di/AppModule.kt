@@ -39,7 +39,6 @@ import de.stubebox.tv.features.settings.LanguageSettingsViewModel
 import de.stubebox.tv.features.settings.OpenSubtitlesViewModel
 import de.stubebox.tv.features.settings.PlayerButtonsSettingsViewModel
 import de.stubebox.tv.features.settings.SettingsViewModel
-import de.stubebox.tv.features.setup.DisplaySizeViewModel
 import de.stubebox.tv.features.setup.SetupViewModel
 import de.stubebox.tv.features.shell.ShellViewModel
 import de.stubebox.tv.features.subtitles.FolderSubtitleViewModel
@@ -76,7 +75,6 @@ val appModule = module {
     }
     viewModelOf(::HomeViewModel)
     viewModelOf(::SetupViewModel)
-    viewModelOf(::DisplaySizeViewModel)
     // Takes a Context first; Koin resolves it from androidContext().
     //
     // Spelled out rather than `viewModelOf(::LiveViewModel)`: that reflective helper is generated for

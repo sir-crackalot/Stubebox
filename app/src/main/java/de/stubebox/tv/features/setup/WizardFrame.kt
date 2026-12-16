@@ -52,8 +52,8 @@ import de.stubebox.tv.ui.theme.stageText
 /** One footer button of a wizard step: its label and what OK on it does. */
 internal class WizardAction(val label: String, val onClick: () -> Unit, val focus: FocusRequester? = null, val enabled: Boolean = true)
 
-/** The four steps the dots show: which one a page belongs to. */
-internal enum class WizardStep { DISPLAY, PROFILE, PLAYLIST, READY }
+/** The three steps the dots show: which one a page belongs to. */
+internal enum class WizardStep { PROFILE, PLAYLIST, READY }
 
 /**
  * Every setup step's frame: the Stage background, the Stubebox lockup top left, the step
@@ -151,7 +151,6 @@ private fun StepDots(current: WizardStep, modifier: Modifier) {
 }
 
 private val WizardStep.labelRes: Int get() = when (this) {
-    WizardStep.DISPLAY -> R.string.setup_step_display
     WizardStep.PROFILE -> R.string.settings_group_profile
     WizardStep.PLAYLIST -> R.string.setup_step_playlist
     WizardStep.READY -> R.string.setup_step_ready
