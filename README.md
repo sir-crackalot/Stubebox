@@ -1,7 +1,4 @@
 > **Stubebox - Fork von OwnTV by ahXN00 (GPLv3).**
-> Rebranding: App-ID de.stubebox.tv, Backup *.stubebox (liest auch alte *.own), Deep-Link stubebox://, Name Stubebox.
-> Eigenstaendige App - installiert parallel zu OwnTV, keine Datenuebernahme ausser via Backup-Restore.
-> Eigenes GitHub einrichten: sir-crackalot/sir-crackalot durch deinen Namen ersetzen (siehe REBRANDING-CHECKLISTE.md), Core 1.0.0 publizieren, dann APK bauen.
 
 <p align="center">
   <picture>
