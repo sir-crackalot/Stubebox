@@ -157,10 +157,11 @@ fun MoreScreen(
     val logCount by produceState(0, logVersion) { value = withContext(Dispatchers.IO) { PlaybackErrorLog.read(context).size } }
 
     Box(modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) onChildFocused() }) {
-        // --- The sheet (`.gsheet`, 440 wide at 24 / 24 / 24): the full height.
+        // --- The sheet (`.gsheet`, 440 wide at 64 / 24 / 24): the full height. Its left edge
+        // aligns with the preview window's left edge (strip start = reserve + 64, sheet = reserve + 64).
         Column(
             Modifier
-                .padding(start = 24.mpx, top = 24.mpx, bottom = 24.mpx)
+                .padding(start = 64.mpx, top = 24.mpx, bottom = 24.mpx)
                 .width(440.mpx)
                 .fillMaxHeight()
                 .stageGlass(32.mpx, overContent = true)
@@ -211,7 +212,7 @@ fun MoreScreen(
         // --- The page: everything right of the sheet, below the top-right cluster.
         Box(
             Modifier
-                .padding(start = 520.mpx, top = 128.mpx, end = 64.mpx)
+                .padding(start = 560.mpx, top = 128.mpx, end = 64.mpx)
                 .fillMaxSize()
                 .onFocusChanged { pageFocused = it.hasFocus },
         ) {
