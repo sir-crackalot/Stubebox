@@ -1294,14 +1294,18 @@ private fun EpisodeView(
         val screenW = maxWidth
         fun fx(px: Int) = screenW * (px / 1920f)
         EpisodesBackdrop(info.backdropUrl ?: info.posterUrl, Modifier.align(Alignment.TopEnd))
-        // Now-playing window over the backdrop's right side (as in the grids): a fixed box,
-        // so a starting/stopping stream never moves anything; focus only via preview entry.
+        // Now-playing window in the clearlogo's place (as in the series grid header): the same
+        // 480-wide window at the standard top (120) as the other windows' strips, with its info
+        // to the right across the full width. The column leaves a 270 slot under it while playing
+        // (logo/meta/plot give way), so the buttons and the tabs/episodes below stay put; without
+        // playback the clearlogo shows there as before.
         val episodePreview = inlinePreview
         if (episodePreview != null) {
             Box(
-                Modifier.align(Alignment.TopEnd)
-                    .padding(top = 120.mpx, end = fx(64))
-                    .width(screenW - fx(1064) - fx(64))
+                Modifier.align(Alignment.TopStart)
+                    .padding(start = fx(84), top = 104.mpx)
+                    .offset(y = 16.mpx)
+                    .width(screenW - fx(84) - fx(64))
                     .height(270.mpx),
             ) { episodePreview() }
         }
@@ -1326,7 +1330,10 @@ private fun EpisodeView(
             // The show's title art where it has one, as on the browse hero; the name when it has none or it fails.
             var logoFailed by remember(info.logoUrl) { mutableStateOf(false) }
             val logo = info.logoUrl?.takeIf { it.isNotBlank() && !logoFailed }
-            if (logo != null) {
+            if (episodePreview != null) {
+                // Slot under the preview window in the clearlogo's place (drawn above).
+                Spacer(Modifier.fillMaxWidth().height(270.mpx))
+            } else if (logo != null) {
                 de.stubebox.tv.ui.stage.StageTitleArt(
                     url = logo,
                     contentDescription = series.name,
@@ -1337,6 +1344,7 @@ private fun EpisodeView(
             } else {
                 de.stubebox.tv.features.shell.components.VodHeroTitle(series.name, Modifier.heightIn(max = 170.mpx))
             }
+            if (episodePreview == null) {
             VodMeta(
                 parts = listOfNotNull(
                     info.year?.toString(),
@@ -1352,6 +1360,7 @@ private fun EpisodeView(
                     it, style = stageText(19.5f, 400).copy(lineHeight = (19.5f * 1.55f).mpxSp), color = StageColors.Body,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 860.mpx),
                 )
+            }
             }
             Row(
                 Modifier.padding(top = 26.mpx).focusGroup(),
