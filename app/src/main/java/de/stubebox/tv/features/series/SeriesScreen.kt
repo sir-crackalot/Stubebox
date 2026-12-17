@@ -81,6 +81,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -653,7 +654,7 @@ private fun SeriesGrid(
                 verticalAlignment = Alignment.Top,
             ) {
                 if (preview != null) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) { preview() }
+                    Box(Modifier.weight(1f).fillMaxHeight().offset(y = 16.mpx)) { preview() }
                 } else {
                     Box(Modifier.width(mediaW).fillMaxHeight(), contentAlignment = Alignment.BottomStart) {
                         val logo = titleInfo?.logoUrl

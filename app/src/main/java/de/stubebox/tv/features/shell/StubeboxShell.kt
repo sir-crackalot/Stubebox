@@ -1328,7 +1328,9 @@ fun StubeboxShell(
                 }
 
                 // Filme/Serien zeigen den laufenden Stream im Header-Mediaslot (Clearlogo-Position)
-                // statt im breiten Top-Strip: genau ein Mount, Fokus nur ueber den Vorschau-Einstieg.
+                // statt im breiten Top-Strip; Groesse/Position wie die Top-Strips der anderen Fenster
+                // (480 breit, Oberkante 120) - die Slots in Movies/Series ruecken per Offset nach.
+                // Genau ein Mount, Fokus nur ueber den Vorschau-Einstieg.
                 val showLivePreview = multiview == null && !inPip &&
                     playerMode == PlayerMode.PREVIEW &&
                     zapSource == MainSection.LIVE_TV && previewChannel != null &&
@@ -1342,7 +1344,6 @@ fun StubeboxShell(
                                 de.stubebox.tv.features.live.VodPreviewStrip(
                                     player = player,
                                     engine = mpvEngine,
-                                    videoWidth = 320.mpx,
                                     onExpand = expandPlayer,
                                     onClose = exitPlayer,
                                     entryFocusRequester = previewEntryFocus,
