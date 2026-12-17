@@ -3,6 +3,7 @@ package de.stubebox.tv.ui.stage
 import de.stubebox.tv.ui.theme.stageTone
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -49,6 +50,8 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.style.TextOverflow
@@ -723,6 +726,7 @@ fun StageGroupItem(
     value: String? = null,
     selected: Boolean = false,
     warn: Boolean = false,
+    imageRes: Int = 0,
 ) {
     val a = stageAccent
     StageSurface(
@@ -737,7 +741,12 @@ fun StageGroupItem(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val on = if (focused) a.onAccent else null
-            StageIcon(icon, on ?: if (selected) a.accent else StageColors.Muted, 23.mpx)
+            val iconTint = on ?: if (selected) a.accent else StageColors.Muted
+            if (imageRes != 0) {
+                Image(painterResource(imageRes), null, Modifier.size(23.mpx), contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(iconTint))
+            } else {
+                StageIcon(icon, iconTint, 23.mpx)
+            }
             Text(text, style = stageText(20, 700), color = on ?: if (selected) a.accent else StageColors.ItemText,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (value != null) {

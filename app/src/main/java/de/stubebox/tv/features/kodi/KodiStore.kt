@@ -38,6 +38,19 @@ data class KodiRepoAddon(
     val fanartUrl: String?,
 )
 
+private fun cleanMarkup(text: String): String {
+    val out = StringBuilder()
+    var inTag = false
+    for (ch in text) {
+        when {
+            ch == '[' -> inTag = true
+            ch == ']' -> inTag = false
+            else -> if (!inTag) out.append(ch)
+        }
+    }
+    return out.toString()
+}
+
 /** Where installed addons live and how their addon.xml is read. */
 object KodiStore {
 
@@ -87,7 +100,7 @@ object KodiStore {
                         val text = parser.nextText().orEmpty()
                         if (text.isNotBlank()) {
                             val file = File(folder, text)
-                            if (key == "icon") iconFile = file else if (key == "fanart") fanartFile = file
+                            if (key == "icon" && file.isFile) iconFile = file else if (key == "fanart" && file.isFile) fanartFile = file
                         }
                     }
                 } else if (event == XmlPullParser.END_TAG && parser.name == "addon") {
@@ -96,10 +109,16 @@ object KodiStore {
                 event = parser.next()
             }
         }
+        if (iconFile == null) {
+            iconFile = listOf(File(folder, "icon.png"), File(folder, "icon.jpg")).firstOrNull { it.isFile }
+        }
+        if (fanartFile == null) {
+            fanartFile = listOf(File(folder, "fanart.jpg"), File(folder, "fanart.png")).firstOrNull { it.isFile }
+        }
         if (id.isBlank()) return null
         return KodiInstalledAddon(
             id = id,
-            name = name.ifBlank { id },
+            name = cleanMarkup(name).ifBlank { id },
             version = version,
             library = if (isPlugin) library else "",
             iconFile = iconFile,
@@ -163,7 +182,7 @@ object KodiRepository {
                 }
             } else if (event == XmlPullParser.END_TAG && parser.name == "addon") {
                 if (inAddon && isPlugin && id.isNotBlank()) {
-                    result.add(KodiRepoAddon(id, name.ifBlank { id }, version, library, iconUrl, fanartUrl))
+                    result.add(KodiRepoAddon(id, cleanMarkup(name).ifBlank { id }, version, library, iconUrl, fanartUrl))
                 }
                 inAddon = false
             }
@@ -178,7 +197,7 @@ object KodiInstaller {
 
     fun install(context: Context, addon: KodiRepoAddon, baseUrl: String) {
         val url = URL(
-            baseUrl.trimEnd(SLASH) + SLASH + addon.id + "-" + addon.version + ".zip",
+            baseUrl.trimEnd(SLASH) + SLASH + addon.id + SLASH + addon.id + "-" + addon.version + ".zip",
         )
         val conn = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 20000

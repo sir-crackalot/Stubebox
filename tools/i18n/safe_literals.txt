@@ -1492,3 +1492,7 @@
 4	empty	app/src/main/java/de/stubebox/tv/features/kodi/KodiScreen.kt	\0
 1	file-path	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	incoming
 1	file-path	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	staging
+1	file-path	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	icon.png
+1	file-path	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	icon.jpg
+1	file-path	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	fanart.jpg
+1	file-path	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	fanart.png

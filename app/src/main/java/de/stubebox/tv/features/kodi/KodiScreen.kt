@@ -44,6 +44,7 @@ import de.stubebox.tv.ui.components.StubeboxIcon
 import de.stubebox.tv.ui.stage.StageFocus
 import de.stubebox.tv.ui.stage.StageSurface
 import de.stubebox.tv.ui.theme.StageColors
+import de.stubebox.tv.ui.theme.stageAccent
 import de.stubebox.tv.ui.theme.mpx
 import de.stubebox.tv.ui.theme.stageText
 import kotlinx.coroutines.Dispatchers
@@ -170,6 +171,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
                         idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(18.mpx)),
                     ) { focused ->
                         Row(Modifier.fillMaxWidth().height(60.mpx).padding(horizontal = 20.mpx), verticalAlignment = Alignment.CenterVertically) {
+                            StubeboxIcon(StubeboxIcon.WARNING, stageAccent.accent, Modifier.padding(end = 10.mpx).size(22.mpx))
                             Text(stringResource(R.string.kodi_clear_addons), style = stageText(19, 600), color = if (focused) StageColors.Text else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }

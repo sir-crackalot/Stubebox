@@ -198,7 +198,13 @@ fun MoreScreen(
             GroupLabel(stringResource(R.string.settings_app_group))
             item(MoreItem.ERROR_LOG, StubeboxIcon.WARNING, stringResource(R.string.settings_playback_error_log), logCount.toString(), false)
             item(MoreItem.ABOUT, StubeboxIcon.INFO, stringResource(R.string.settings_about), BuildConfig.VERSION_NAME, false)
-            item(MoreItem.KODI, StubeboxIcon.GRID, stringResource(R.string.kodi_title), kodiCount.toString(), false)
+            StageGroupItem(
+                text = stringResource(R.string.kodi_title), icon = StubeboxIcon.GRID,
+                onClick = { choose(MoreItem.KODI) },
+                modifier = Modifier.focusRequester(itemFocus.getValue(MoreItem.KODI)),
+                value = kodiCount.toString(), selected = selected == MoreItem.KODI,
+                imageRes = R.drawable.kodi_logo,
+            )
             // Maintainer-only; DEV_TOOLS is a compile-time constant, so R8 removes it from published APKs.
             if (BuildConfig.DEV_TOOLS) item(MoreItem.DEVELOPER, StubeboxIcon.GEAR, "Developer", "DEV", false)
             Spacer(Modifier.weight(1f))
