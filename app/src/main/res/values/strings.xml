@@ -20,4 +20,6 @@
     <string name="kodi_status_installing">Installing</string>
     <string name="kodi_status_done">Done</string>
     <string name="kodi_status_failed">Failed:</string>
+    <string name="kodi_install_from_zip">Install from zip</string>
+    <string name="kodi_zip_mime" translatable="false">application/zip</string>
 </resources>

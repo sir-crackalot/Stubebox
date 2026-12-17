@@ -17,4 +17,5 @@
     <string name="kodi_status_installing">Installiere</string>
     <string name="kodi_status_done">Fertig</string>
     <string name="kodi_status_failed">Fehler:</string>
+    <string name="kodi_install_from_zip">Aus ZIP installieren</string>
 </resources>

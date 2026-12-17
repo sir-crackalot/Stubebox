@@ -37,6 +37,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import de.stubebox.tv.R
 import de.stubebox.tv.ui.components.StubeboxIcon
 import de.stubebox.tv.ui.stage.StageFocus
@@ -68,6 +70,25 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
     val failedText = stringResource(R.string.kodi_status_failed)
     val installingText = stringResource(R.string.kodi_status_installing)
     val separator = stringResource(R.string.content_epg_bits_separator)
+    val zipMime = stringResource(R.string.kodi_zip_mime)
+
+    val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            busy = true
+            status = installingText
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) { KodiInstaller.installLocal(context, uri) }
+                    installed = withContext(Dispatchers.IO) { KodiStore.installed(context) }
+                    status = doneText
+                } catch (e: Exception) {
+                    status = failedText + separator + (e.message ?: "")
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         installed = withContext(Dispatchers.IO) { runCatching { KodiStore.installed(context) }.getOrDefault(emptyList()) }
@@ -151,6 +172,20 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
                         Row(Modifier.fillMaxWidth().height(60.mpx).padding(horizontal = 20.mpx), verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.kodi_clear_addons), style = stageText(19, 600), color = if (focused) StageColors.Text else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                    }
+                }
+            }
+            item {
+                StageSurface(
+                    onClick = { if (!busy) zipLauncher.launch(arrayOf(zipMime)) },
+                    radius = 18.mpx,
+                    modifier = Modifier.fillMaxWidth(),
+                    focusStyle = StageFocus.FX,
+                    idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(18.mpx)),
+                    enabled = !busy,
+                ) { focused ->
+                    Row(Modifier.fillMaxWidth().height(64.mpx).padding(horizontal = 20.mpx), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.kodi_install_from_zip), style = stageText(19, 600), color = if (focused) StageColors.Text else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

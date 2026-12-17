@@ -1,6 +1,7 @@
 package de.stubebox.tv.features.kodi
 
 import android.content.Context
+import android.net.Uri
 import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -53,7 +54,7 @@ object KodiStore {
         addonsDir(context).deleteRecursively()
     }
 
-    private fun parseInstalled(folder: File): KodiInstalledAddon? {
+    fun parseInstalled(folder: File): KodiInstalledAddon? {
         val xml = File(folder, "addon.xml")
         if (!xml.isFile) return null
         var id = ""
@@ -177,7 +178,7 @@ object KodiInstaller {
 
     fun install(context: Context, addon: KodiRepoAddon, baseUrl: String) {
         val url = URL(
-            baseUrl.trimEnd(SLASH) + SLASH + addon.id + SLASH + addon.version + SLASH + addon.id + "-" + addon.version + ".zip",
+            baseUrl.trimEnd(SLASH) + SLASH + addon.id + "-" + addon.version + ".zip",
         )
         val conn = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 20000
@@ -190,6 +191,28 @@ object KodiInstaller {
         } finally {
             conn.disconnect()
             tmp.delete()
+        }
+    }
+
+    fun installLocal(context: Context, uri: Uri): String {
+        val staging = File(KodiStore.rootDir(context), "staging")
+        staging.deleteRecursively()
+        val tmp = File(context.cacheDir, "incoming" + ".zip")
+        try {
+            val input = context.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException()
+            input.use { stream -> tmp.outputStream().use { output -> stream.copyTo(output) } }
+            unzip(tmp, staging)
+            val addon = KodiStore.parseInstalled(staging) ?: throw IllegalArgumentException()
+            val target = File(KodiStore.addonsDir(context), addon.id)
+            target.deleteRecursively()
+            if (!staging.renameTo(target)) {
+                staging.copyRecursively(target, overwrite = true)
+                staging.deleteRecursively()
+            }
+            return addon.id
+        } finally {
+            tmp.delete()
+            staging.deleteRecursively()
         }
     }
 
