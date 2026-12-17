@@ -122,9 +122,33 @@ fun MediaDetailsScreen(details: MediaDetailsUi, onExit: () -> Unit, modifier: Mo
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).gradientWash(vertical = false, 0f to page.copy(alpha = 0.85f), 0.6f to Color.Transparent))
             Column(
                 Modifier.fillMaxSize().focusRequester(focus).onKeyEvent(onKey).focusable().verticalScroll(scroll)
-                    .padding(start = 120.mpx, end = 120.mpx, top = 300.mpx, bottom = 80.mpx),
+                    .padding(start = 120.mpx, end = 120.mpx, top = 120.mpx, bottom = 80.mpx),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(36.mpx), verticalAlignment = Alignment.Bottom) {
+                // Media slot at the standard top (120), as in the Movies/Series windows: 270 high,
+                // the running picture 480 wide at its left with its info to the right, otherwise the
+                // clearlogo bottom-aligned in the same 480-wide place (text title as fallback).
+                Box(Modifier.fillMaxWidth().height(270.mpx).onFocusChanged { previewFocused = it.hasFocus }) {
+                    if (inlinePreview != null) {
+                        inlinePreview()
+                        BackHandler(enabled = previewFocused) { onExit() }
+                    } else {
+                        val logoUrl = details.logoUrl
+                        if (!logoUrl.isNullOrBlank() && !logoFailed) {
+                            Box(Modifier.width(480.mpx).fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+                                StageTitleArt(
+                                    url = logoUrl, contentDescription = details.title,
+                                    alignment = Alignment.BottomStart, onFailed = { logoFailed = true },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        } else {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+                                Text(details.title, style = stageText(64, 800, (-1.5).mpxSp), color = StageColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.padding(top = 36.mpx), horizontalArrangement = Arrangement.spacedBy(36.mpx), verticalAlignment = Alignment.Top) {
                     if (!details.posterUrl.isNullOrBlank()) {
                         AsyncImage(
                             model = details.posterUrl, contentDescription = null, contentScale = ContentScale.Crop,
@@ -134,26 +158,6 @@ fun MediaDetailsScreen(details: MediaDetailsUi, onExit: () -> Unit, modifier: Mo
                     Column(Modifier.weight(1f)) {
                         if (!details.subtitle.isNullOrBlank()) {
                             Text(details.subtitle, style = stageText(18, 800, 0.08.em), color = stageAccent.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (inlinePreview != null) {
-                            // Running picture in the title's place, as in the Movies/Series headers: the
-                            // strip shows 480 wide with its info to the right. Back while the strip's
-                            // video has focus closes this window (registered after the strip's handler).
-                            Box(Modifier.fillMaxWidth().height(270.mpx).onFocusChanged { previewFocused = it.hasFocus }) {
-                                inlinePreview()
-                                BackHandler(enabled = previewFocused) { onExit() }
-                            }
-                        } else {
-                            val logoUrl = details.logoUrl
-                            if (!logoUrl.isNullOrBlank() && !logoFailed) {
-                                StageTitleArt(
-                                    url = logoUrl, contentDescription = details.title,
-                                    alignment = Alignment.BottomStart, onFailed = { logoFailed = true },
-                                    modifier = Modifier.fillMaxWidth(0.6f).height(140.mpx).padding(top = 6.mpx),
-                                )
-                            } else {
-                                Text(details.title, style = stageText(64, 800, (-1.5).mpxSp), color = StageColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.mpx))
-                            }
                         }
                         if (details.metaLine.isNotBlank()) {
                             Text(details.metaLine, style = stageText(22, 600), color = StageColors.ItemText, modifier = Modifier.padding(top = 12.mpx))
