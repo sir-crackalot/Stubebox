@@ -57,6 +57,8 @@ import de.stubebox.tv.features.settings.DeveloperScreen
 import de.stubebox.tv.features.settings.LocalSyncScreen
 import de.stubebox.tv.features.settings.SettingsViewModel
 import de.stubebox.tv.features.settings.lock.SettingsPinViewModel
+import de.stubebox.tv.features.kodi.KodiPage
+import de.stubebox.tv.features.kodi.KodiStore
 import de.stubebox.tv.core.settings.guardsPage
 import de.stubebox.tv.features.shell.components.RailAvatar
 import de.stubebox.tv.player.PlaybackErrorLog
@@ -71,7 +73,7 @@ import de.stubebox.tv.ui.theme.stageAccent
 import de.stubebox.tv.ui.theme.stageText
 
 /** The sheet's items, top to bottom. [DEVELOPER] exists only in local builds (BuildConfig.DEV_TOOLS). */
-private enum class MoreItem { SETTINGS, FAVORITES, HISTORY, BACKUP, LOCAL_SYNC, ERROR_LOG, ABOUT, DEVELOPER }
+private enum class MoreItem { SETTINGS, FAVORITES, HISTORY, BACKUP, LOCAL_SYNC, ERROR_LOG, ABOUT, KODI, DEVELOPER }
 
 /** The pages that ask for the Settings PIN when it is on. */
 private val PIN_PAGES = setOf(MoreItem.BACKUP, MoreItem.LOCAL_SYNC, MoreItem.DEVELOPER)
@@ -155,6 +157,7 @@ fun MoreScreen(
     val context = LocalContext.current
     var logVersion by remember { mutableIntStateOf(0) }
     val logCount by produceState(0, logVersion) { value = withContext(Dispatchers.IO) { PlaybackErrorLog.read(context).size } }
+    val kodiCount by produceState(0, logVersion) { value = withContext(Dispatchers.IO) { KodiStore.installed(context).size } }
 
     Box(modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) onChildFocused() }) {
         // --- The sheet (`.gsheet`, 440 wide at 64 / 24 / 24): the full height. Its left edge
@@ -195,6 +198,7 @@ fun MoreScreen(
             GroupLabel(stringResource(R.string.settings_app_group))
             item(MoreItem.ERROR_LOG, StubeboxIcon.WARNING, stringResource(R.string.settings_playback_error_log), logCount.toString(), false)
             item(MoreItem.ABOUT, StubeboxIcon.INFO, stringResource(R.string.settings_about), BuildConfig.VERSION_NAME, false)
+            item(MoreItem.KODI, StubeboxIcon.GRID, stringResource(R.string.kodi_title), kodiCount.toString(), false)
             // Maintainer-only; DEV_TOOLS is a compile-time constant, so R8 removes it from published APKs.
             if (BuildConfig.DEV_TOOLS) item(MoreItem.DEVELOPER, StubeboxIcon.GEAR, "Developer", "DEV", false)
             Spacer(Modifier.weight(1f))
@@ -236,6 +240,7 @@ fun MoreScreen(
                 MoreItem.LOCAL_SYNC -> LocalSyncScreen(entry = pageTarget, modifier = Modifier.fillMaxSize())
                 MoreItem.ERROR_LOG -> ErrorLogPage(setEntry = setEntry, onCountChanged = { logVersion++ })
                 MoreItem.ABOUT -> AboutPage(vm = vm, entry = pageTarget, onOpenLanguage = { onOpenSettings(8, false) })
+                MoreItem.KODI -> KodiPage(entry = pageTarget, modifier = Modifier.fillMaxSize())
                 MoreItem.DEVELOPER -> Box(Modifier.focusRequester(pageTarget).focusGroup()) { DeveloperScreen(onBack = backToSheet) }
             }
         }

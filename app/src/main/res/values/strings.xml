@@ -3,4 +3,21 @@
     <string name="content_vod_position_count">%1$s / %2$s</string>
     <string name="content_preview_no_info">No information available</string>
     <string name="master_profile_name">Master</string>
+    <string name="kodi_title">Kodi</string>
+    <string name="kodi_enabled">Kodi-Light enabled</string>
+    <string name="kodi_settings_title">Kodi settings</string>
+    <string name="kodi_repo_url_label">Repository</string>
+    <string name="kodi_repo_url_default" translatable="false">https://mirrors.kodi.tv/addons/omega</string>
+    <string name="kodi_python_status">Python runtime: not installed yet (next step)</string>
+    <string name="kodi_installed_title">Installed addons</string>
+    <string name="kodi_installed_empty">No addons installed yet. Load the repository below and install one.</string>
+    <string name="kodi_repo_title">Official Kodi repository</string>
+    <string name="kodi_load_repo">Load repository</string>
+    <string name="kodi_install">Install</string>
+    <string name="kodi_installed_badge">Installed</string>
+    <string name="kodi_clear_addons">Remove all addons</string>
+    <string name="kodi_status_loading">Loading…</string>
+    <string name="kodi_status_installing">Installing</string>
+    <string name="kodi_status_done">Done</string>
+    <string name="kodi_status_failed">Failed:</string>
 </resources>

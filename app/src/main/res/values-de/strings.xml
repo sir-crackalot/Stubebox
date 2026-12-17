@@ -1,4 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="content_preview_no_info">Keine Informationen vorhanden</string>
+    <string name="kodi_title">Kodi</string>
+    <string name="kodi_enabled">Kodi-Light aktiviert</string>
+    <string name="kodi_settings_title">Kodi-Einstellungen</string>
+    <string name="kodi_repo_url_label">Repository</string>
+    <string name="kodi_python_status">Python-Laufzeit: noch nicht installiert (nächster Schritt)</string>
+    <string name="kodi_installed_title">Installierte Addons</string>
+    <string name="kodi_installed_empty">Noch keine Addons installiert. Lade unten das Repository und installiere eines.</string>
+    <string name="kodi_repo_title">Offizielles Kodi-Repository</string>
+    <string name="kodi_load_repo">Repository laden</string>
+    <string name="kodi_install">Installieren</string>
+    <string name="kodi_installed_badge">Installiert</string>
+    <string name="kodi_clear_addons">Alle Addons entfernen</string>
+    <string name="kodi_status_loading">Wird geladen…</string>
+    <string name="kodi_status_installing">Installiere</string>
+    <string name="kodi_status_done">Fertig</string>
+    <string name="kodi_status_failed">Fehler:</string>
 </resources>
