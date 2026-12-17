@@ -626,7 +626,8 @@ private fun SeriesGrid(
         // The header media sits over the categories column; a playing stream takes the row's width.
         val mediaW = if (locked) fx(380) else fx(588)
         val headerH = 270.mpx
-        val preview = inlinePreview
+        // While the details window is open it mounts the strip itself (exactly one mount).
+        val preview = if (detailsSeries != null) null else inlinePreview
         Column(
             Modifier.padding(start = margin, end = screenW - rightEdge, top = if (locked) 0.mpx else 56.mpx, bottom = 24.mpx)
                 .fillMaxSize(),
@@ -903,6 +904,7 @@ private fun SeriesGrid(
         val cache = selectedSeriesMeta?.takeIf { it.seriesId == s.id }?.cache
         de.stubebox.tv.features.shell.components.MediaDetailsScreen(
             details = buildSeriesDetails(s, cache, metadataMode.tmdbWins),
+            inlinePreview = inlinePreview,
             onExit = { detailsSeries = null },
         )
     }
@@ -1299,7 +1301,7 @@ private fun EpisodeView(
         // to the right across the full width. The column leaves a 270 slot under it while playing
         // (logo/meta/plot give way), so the buttons and the tabs/episodes below stay put; without
         // playback the clearlogo shows there as before.
-        val episodePreview = inlinePreview
+        val episodePreview = if (showSeriesDetails || detailsEpisode != null) null else inlinePreview
         if (episodePreview != null) {
             Box(
                 Modifier.align(Alignment.TopStart)
@@ -1731,6 +1733,7 @@ private fun EpisodeView(
     if (showSeriesDetails) {
         de.stubebox.tv.features.shell.components.MediaDetailsScreen(
             details = buildSeriesDetails(series, seriesMeta, metadataMode.tmdbWins),
+            inlinePreview = inlinePreview,
             onExit = { showSeriesDetails = false },
         )
     }
@@ -1775,6 +1778,7 @@ private fun EpisodeView(
         val cache = selectedEpisodeMeta?.takeIf { it.episodeId == ep.id }?.cache
         de.stubebox.tv.features.shell.components.MediaDetailsScreen(
             details = buildEpisodeDetails(ep, cache, metadataMode.tmdbWins),
+            inlinePreview = inlinePreview,
             onExit = { detailsEpisode = null },
         )
     }

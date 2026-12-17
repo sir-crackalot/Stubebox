@@ -553,7 +553,8 @@ fun MoviesScreen(
         // The header media sits over the categories column; a playing stream takes the row's width.
         val mediaW = if (locked) fx(380) else fx(588)
         val headerH = 270.mpx
-        val preview = inlinePreview
+        // While the details window is open it mounts the strip itself (exactly one mount).
+        val preview = if (detailsMovie != null) null else inlinePreview
         Column(
             Modifier.padding(start = margin, end = screenW - rightEdge, top = if (locked) 0.mpx else 56.mpx, bottom = 24.mpx)
                 .fillMaxSize(),
@@ -887,6 +888,7 @@ fun MoviesScreen(
         val cache = selectedMovieMeta?.takeIf { it.movieId == m.id }?.cache
         MediaDetailsScreen(
             details = buildMovieDetails(m, cache, metadataMode.tmdbWins),
+            inlinePreview = inlinePreview,
             onExit = { detailsMovie = null },
         )
     }

@@ -16,13 +16,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -30,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.key.Key
@@ -51,6 +57,7 @@ import de.stubebox.tv.ui.theme.stageText
 import de.stubebox.tv.ui.theme.mpxSp
 import de.stubebox.tv.ui.theme.mpx
 import de.stubebox.tv.ui.components.trapAllFocusExit
+import de.stubebox.tv.ui.stage.StageTitleArt
 import de.stubebox.tv.ui.theme.gradientWash
 
 /**
@@ -78,10 +85,12 @@ data class MediaDetailsUi(
  * selectable** — the page owns focus and turns Up/Down into a scroll, so the D-pad cannot leak behind.
  */
 @Composable
-fun MediaDetailsScreen(details: MediaDetailsUi, onExit: () -> Unit, modifier: Modifier = Modifier) {
+fun MediaDetailsScreen(details: MediaDetailsUi, onExit: () -> Unit, modifier: Modifier = Modifier, inlinePreview: (@Composable () -> Unit)? = null) {
     val scroll = rememberScrollState()
     val focus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
+    var logoFailed by remember(details.logoUrl) { mutableStateOf(false) }
+    var previewFocused by remember { mutableStateOf(false) }
     val step = 260f
     val onKey: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = onKey@{ e ->
         // Back is taken here: on the page's own focus node it would otherwise be spent as a focus exit,
@@ -126,7 +135,26 @@ fun MediaDetailsScreen(details: MediaDetailsUi, onExit: () -> Unit, modifier: Mo
                         if (!details.subtitle.isNullOrBlank()) {
                             Text(details.subtitle, style = stageText(18, 800, 0.08.em), color = stageAccent.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(details.title, style = stageText(64, 800, (-1.5).mpxSp), color = StageColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.mpx))
+                        if (inlinePreview != null) {
+                            // Running picture in the title's place, as in the Movies/Series headers: the
+                            // strip shows 480 wide with its info to the right. Back while the strip's
+                            // video has focus closes this window (registered after the strip's handler).
+                            Box(Modifier.fillMaxWidth().height(270.mpx).onFocusChanged { previewFocused = it.hasFocus }) {
+                                inlinePreview()
+                                BackHandler(enabled = previewFocused) { onExit() }
+                            }
+                        } else {
+                            val logoUrl = details.logoUrl
+                            if (!logoUrl.isNullOrBlank() && !logoFailed) {
+                                StageTitleArt(
+                                    url = logoUrl, contentDescription = details.title,
+                                    alignment = Alignment.BottomStart, onFailed = { logoFailed = true },
+                                    modifier = Modifier.fillMaxWidth(0.6f).height(140.mpx).padding(top = 6.mpx),
+                                )
+                            } else {
+                                Text(details.title, style = stageText(64, 800, (-1.5).mpxSp), color = StageColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.mpx))
+                            }
+                        }
                         if (details.metaLine.isNotBlank()) {
                             Text(details.metaLine, style = stageText(22, 600), color = StageColors.ItemText, modifier = Modifier.padding(top = 12.mpx))
                         }

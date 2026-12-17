@@ -164,6 +164,8 @@ fun HomeScreen(
     restoreTrendingFocus: Boolean = false,
     onRestored: () -> Unit = {},
     previewEnabled: Boolean = true,
+    inlinePreview: (@Composable () -> Unit)? = null,
+    suppressShellPreview: (Boolean) -> Unit = {},
     firstRowFocusRequester: FocusRequester? = null,
     /** The content's left edge: beside the resting capsule (150), or 64 inside a docked rail's reserve. */
     contentStart: Dp = 150.mpx,
@@ -715,8 +717,12 @@ fun HomeScreen(
             }
         }
     }
+    // While the details window is up it mounts the docked preview strip itself, so the
+    // shell suppresses its own strip (exactly one mount).
+    DisposableEffect(Unit) { onDispose { suppressShellPreview(false) } }
+    LaunchedEffect(detailsItem) { suppressShellPreview(detailsItem != null) }
     detailsItem?.let { item ->
-        MediaDetailsScreen(details = item.toDetailsUi(detailsMetadata, detailsTmdbWins), onExit = {
+        MediaDetailsScreen(details = item.toDetailsUi(detailsMetadata, detailsTmdbWins), inlinePreview = inlinePreview, onExit = {
             detailsItem = null
             detailsMetadata = null
             homeScope.launch {
@@ -1491,6 +1497,7 @@ private fun TrendingHomeItem.toDetailsUi(meta: MetadataCacheEntity?, tmdbWins: B
         title = providerTitle,
         subtitle = stringResource(if (this is TrendingHomeItem.Movie) R.string.home_trending_movie else R.string.home_trending_series),
         backdropUrl = MetadataImages.backdrop(meta?.backdropPath ?: snapshot.backdropPath, size = "w1280") ?: providerBackdrop,
+        logoUrl = MetadataImages.logo(meta?.logoPath),
         posterUrl = if (tmdbWins) {
             MetadataImages.poster(meta?.posterPath ?: snapshot.posterPath, size = "w500") ?: providerPoster
         } else {

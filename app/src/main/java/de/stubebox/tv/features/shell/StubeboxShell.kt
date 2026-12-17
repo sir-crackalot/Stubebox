@@ -1287,6 +1287,7 @@ fun StubeboxShell(
                     homeVm.stopPreview()
                     if (!inPip) playerMode = PlayerMode.FULLSCREEN
                 }
+                var homeDetailsOpen by remember { mutableStateOf(false) }
                 val sharedPreviewChannel = previewChannel
                 val inlineVodActive = selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES
                 val showSharedPreview = playerMode == PlayerMode.NONE &&
@@ -1307,9 +1308,11 @@ fun StubeboxShell(
                         ),
                     )
                 }
-                val showVodPreview = multiview == null && !inPip &&
+                val vodPreviewActive = multiview == null && !inPip &&
                     playerMode == PlayerMode.PREVIEW &&
                     (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null)
+                // Home's details window mounts the same strip: suppress the shell strip then (one mount).
+                val showVodPreview = vodPreviewActive && !homeDetailsOpen
                 if (showVodPreview && !inlineVodActive && selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG) {
                     de.stubebox.tv.features.live.VodPreviewStrip(
                         player = player,
@@ -1331,16 +1334,17 @@ fun StubeboxShell(
                 // statt im breiten Top-Strip; Groesse/Position wie die Top-Strips der anderen Fenster
                 // (480 breit, Oberkante 120) - die Slots in Movies/Series ruecken per Offset nach.
                 // Genau ein Mount, Fokus nur ueber den Vorschau-Einstieg.
-                val showLivePreview = multiview == null && !inPip &&
+                val livePreviewActive = multiview == null && !inPip &&
                     playerMode == PlayerMode.PREVIEW &&
                     zapSource == MainSection.LIVE_TV && previewChannel != null &&
                     movieVm.playingCategoryId() == null && seriesVm.playingCategoryId() == null
-                val inlineLiveDock = showLivePreview &&
+                val showLivePreview = livePreviewActive && !homeDetailsOpen
+                val inlineLiveDock = livePreviewActive &&
                     (selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES)
                 val inlineVodPreview: (@Composable () -> Unit)? =
-                    if (showVodPreview || inlineLiveDock || (showSharedPreview && sharedPreviewChannel != null)) {
+                    if (vodPreviewActive || inlineLiveDock || (showSharedPreview && sharedPreviewChannel != null)) {
                         {
-                            if (showVodPreview) {
+                            if (vodPreviewActive) {
                                 de.stubebox.tv.features.live.VodPreviewStrip(
                                     player = player,
                                     engine = mpvEngine,
@@ -1537,6 +1541,8 @@ fun StubeboxShell(
                                 restoreTrendingFocus = false
                             },
                             previewEnabled = playerMode == PlayerMode.NONE && !sharedStreamActive,
+                            inlinePreview = inlineVodPreview,
+                            suppressShellPreview = { homeDetailsOpen = it },
                             firstRowFocusRequester = homeFirstRowFocus,
                             // Beside the resting capsule; a docked rail already reserves its own width.
                             onEntryHook = { homeEntry = it },
