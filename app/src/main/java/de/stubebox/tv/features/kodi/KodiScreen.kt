@@ -402,6 +402,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
         }
     }
 }
+}
 
 
 private data class KodiDirFrame(val title: String, val addon: KodiInstalledAddon, val items: List<KodiDirItem>)
