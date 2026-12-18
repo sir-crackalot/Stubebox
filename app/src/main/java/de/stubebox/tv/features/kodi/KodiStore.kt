@@ -15,6 +15,9 @@ private const val SLASH = '/'
 private const val PLUGIN_POINT = "xbmc.python.pluginsource"
 private const val PREFS_NAME = "kodi_light"
 private const val PREFS_ENABLED = "enabled"
+private const val PREFS_REPOS = "repositories"
+private const val REPO_POINT = "xbmc.addon.repository"
+private const val NEWLINE = '\n'
 private const val ADDON_XML_LEN = 9
 
 /** An addon already unpacked under the app files directory. */
@@ -25,6 +28,7 @@ data class KodiInstalledAddon(
     val library: String,
     val iconFile: File?,
     val fanartFile: File?,
+    val repoBaseUrl: String? = null,
     val folder: File,
 )
 
@@ -36,6 +40,9 @@ data class KodiRepoAddon(
     val library: String,
     val iconUrl: String?,
     val fanartUrl: String?,
+    val isRepository: Boolean = false,
+    val repoBaseUrl: String? = null,
+    val sourceBaseUrl: String = "",
 )
 
 private fun cleanMarkup(text: String): String {
@@ -67,6 +74,11 @@ object KodiStore {
         addonsDir(context).deleteRecursively()
     }
 
+    private fun findArtwork(folder: File, prefix: String): File? =
+        folder.walkTopDown().maxDepth(3)
+            .filter { it.isFile && it.name.lowercase().startsWith(prefix) && !it.name.lowercase().endsWith(".xml") }
+            .minByOrNull { it.path.length }
+
     fun parseInstalled(folder: File): KodiInstalledAddon? {
         val xml = File(folder, "addon.xml")
         if (!xml.isFile) return null
@@ -77,6 +89,9 @@ object KodiStore {
         var isPlugin = false
         var iconFile: File? = null
         var fanartFile: File? = null
+        var isRepository = false
+        var repoInfo = ""
+        var repoDatadir = ""
         var inAddon = false
         val parser = XmlPullParserFactory.newInstance().newPullParser()
         xml.inputStream().use { input ->
@@ -94,14 +109,21 @@ object KodiStore {
                         if (parser.getAttributeValue(null, "point") == PLUGIN_POINT) {
                             isPlugin = true
                             library = parser.getAttributeValue(null, "library").orEmpty()
+                        } else if (parser.getAttributeValue(null, "point") == REPO_POINT) {
+                            isRepository = true
                         }
                     } else if (inAddon && tag == "asset") {
                         val key = parser.getAttributeValue(null, "key").orEmpty()
                         val text = parser.nextText().orEmpty()
                         if (text.isNotBlank()) {
-                            val file = File(folder, text)
-                            if (key == "icon" && file.isFile) iconFile = file else if (key == "fanart" && file.isFile) fanartFile = file
+                            val direct = File(folder, text)
+                            val file = if (direct.isFile) direct else folder.walkTopDown().maxDepth(3).firstOrNull { it.isFile && it.name == text.substringAfterLast(SLASH) }
+                            if (key == "icon") iconFile = file else if (key == "fanart") fanartFile = file
                         }
+                    } else if (inAddon && tag == "info") {
+                        repoInfo = parser.nextText().orEmpty()
+                    } else if (inAddon && tag == "datadir") {
+                        repoDatadir = parser.nextText().orEmpty()
                     }
                 } else if (event == XmlPullParser.END_TAG && parser.name == "addon") {
                     inAddon = false
@@ -109,12 +131,8 @@ object KodiStore {
                 event = parser.next()
             }
         }
-        if (iconFile == null) {
-            iconFile = listOf(File(folder, "icon.png"), File(folder, "icon.jpg")).firstOrNull { it.isFile }
-        }
-        if (fanartFile == null) {
-            fanartFile = listOf(File(folder, "fanart.jpg"), File(folder, "fanart.png")).firstOrNull { it.isFile }
-        }
+        if (iconFile == null) iconFile = findArtwork(folder, "icon")
+        if (fanartFile == null) fanartFile = findArtwork(folder, "fanart")
         if (id.isBlank()) return null
         return KodiInstalledAddon(
             id = id,
@@ -123,6 +141,7 @@ object KodiStore {
             library = if (isPlugin) library else "",
             iconFile = iconFile,
             fanartFile = fanartFile,
+            repoBaseUrl = if (isRepository) KodiRepository.normalizeBase(repoInfo.ifBlank { repoDatadir }).ifBlank { null } else null,
             folder = folder,
         )
     }
@@ -131,6 +150,15 @@ object KodiStore {
 /** Reads a Kodi repository index (addons.xml.gz) and keeps the pluginsource entries. */
 object KodiRepository {
 
+    fun normalizeBase(url: String): String {
+        var out = url.trim().trimEnd(SLASH)
+        val marker = "/addons.xml"
+        val markerIndex = out.indexOf(marker)
+        if (markerIndex >= 0) out = out.substring(0, markerIndex)
+        if (out.endsWith("/zip")) out = out.substring(0, out.length - 4)
+        return out.trimEnd(SLASH)
+    }
+
     fun fetchIndex(baseUrl: String): List<KodiRepoAddon> {
         val url = URL(baseUrl.trimEnd(SLASH) + SLASH + "addons.xml.gz")
         val conn = (url.openConnection() as HttpURLConnection).apply {
@@ -138,13 +166,13 @@ object KodiRepository {
             readTimeout = 60000
         }
         try {
-            GZIPInputStream(conn.inputStream).use { input -> return parseIndex(input) }
+            GZIPInputStream(conn.inputStream).use { input -> return parseIndex(input, baseUrl) }
         } finally {
             conn.disconnect()
         }
     }
 
-    private fun parseIndex(input: InputStream): List<KodiRepoAddon> {
+    private fun parseIndex(input: InputStream, sourceBase: String): List<KodiRepoAddon> {
         val result = mutableListOf<KodiRepoAddon>()
         var id = ""
         var name = ""
@@ -153,6 +181,9 @@ object KodiRepository {
         var isPlugin = false
         var iconUrl: String? = null
         var fanartUrl: String? = null
+        var isRepository = false
+        var repoInfo = ""
+        var repoDatadir = ""
         var inAddon = false
         val parser = XmlPullParserFactory.newInstance().newPullParser()
         parser.setInput(input, null)
@@ -166,6 +197,9 @@ object KodiRepository {
                     library = ""
                     iconUrl = null
                     fanartUrl = null
+                    isRepository = false
+                    repoInfo = ""
+                    repoDatadir = ""
                     id = parser.getAttributeValue(null, "id").orEmpty()
                     name = parser.getAttributeValue(null, "name").orEmpty()
                     version = parser.getAttributeValue(null, "version").orEmpty()
@@ -173,16 +207,31 @@ object KodiRepository {
                     if (parser.getAttributeValue(null, "point") == PLUGIN_POINT) {
                         isPlugin = true
                         library = parser.getAttributeValue(null, "library").orEmpty()
+                    } else if (parser.getAttributeValue(null, "point") == REPO_POINT) {
+                        isRepository = true
                     }
                 } else if (inAddon && tag == "asset") {
                     val key = parser.getAttributeValue(null, "key").orEmpty()
                     val text = parser.nextText().orEmpty()
                     if (key == "icon") iconUrl = text
                     if (key == "fanart") fanartUrl = text
+                } else if (inAddon && tag == "info") {
+                    repoInfo = parser.nextText().orEmpty()
+                } else if (inAddon && tag == "datadir") {
+                    repoDatadir = parser.nextText().orEmpty()
                 }
             } else if (event == XmlPullParser.END_TAG && parser.name == "addon") {
                 if (inAddon && isPlugin && id.isNotBlank()) {
-                    result.add(KodiRepoAddon(id, cleanMarkup(name).ifBlank { id }, version, library, iconUrl, fanartUrl))
+                    result.add(KodiRepoAddon(id, cleanMarkup(name).ifBlank { id }, version, library, iconUrl, fanartUrl, sourceBaseUrl = sourceBase))
+                } else if (inAddon && isRepository && id.isNotBlank()) {
+                    result.add(
+                        KodiRepoAddon(
+                            id, cleanMarkup(name).ifBlank { id }, version, library, iconUrl, fanartUrl,
+                            isRepository = true,
+                            repoBaseUrl = KodiRepository.normalizeBase(repoInfo.ifBlank { repoDatadir }).ifBlank { null },
+                            sourceBaseUrl = sourceBase,
+                        ),
+                    )
                 }
                 inAddon = false
             }
@@ -272,5 +321,14 @@ object KodiPrefs {
 
     fun setEnabled(context: Context, value: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(PREFS_ENABLED, value).apply()
+    }
+
+    fun repositories(context: Context): List<String> =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(PREFS_REPOS, null)
+            ?.split(NEWLINE)?.map { it.trim() }?.filter { it.isNotBlank() }?.distinct() ?: emptyList()
+
+    fun setRepositories(context: Context, urls: List<String>) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(PREFS_REPOS, urls.joinToString(NEWLINE.toString())).apply()
     }
 }

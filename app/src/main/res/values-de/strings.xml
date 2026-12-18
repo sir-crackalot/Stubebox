@@ -8,7 +8,7 @@
     <string name="kodi_python_status">Python-Laufzeit: noch nicht installiert (nächster Schritt)</string>
     <string name="kodi_installed_title">Installierte Addons</string>
     <string name="kodi_installed_empty">Noch keine Addons installiert. Lade unten das Repository und installiere eines.</string>
-    <string name="kodi_repo_title">Offizielles Kodi-Repository</string>
+    <string name="kodi_repo_title">Repositories</string>
     <string name="kodi_load_repo">Repository laden</string>
     <string name="kodi_install">Installieren</string>
     <string name="kodi_installed_badge">Installiert</string>
@@ -18,4 +18,7 @@
     <string name="kodi_status_done">Fertig</string>
     <string name="kodi_status_failed">Fehler:</string>
     <string name="kodi_install_from_zip">Aus ZIP installieren</string>
+    <string name="kodi_repo_add_hint">Repository-URL</string>
+    <string name="kodi_repo_add">Repository hinzufügen</string>
+    <string name="kodi_repo_remove_hint">Eigenes Repository lange drücken entfernt es</string>
 </resources>

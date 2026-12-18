@@ -743,7 +743,7 @@ fun StageGroupItem(
             val on = if (focused) a.onAccent else null
             val iconTint = on ?: if (selected) a.accent else StageColors.Muted
             if (imageRes != 0) {
-                Image(painterResource(imageRes), null, Modifier.size(23.mpx), contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(iconTint))
+                Image(painterResource(imageRes), null, Modifier.size(30.mpx), contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(iconTint))
             } else {
                 StageIcon(icon, iconTint, 23.mpx)
             }

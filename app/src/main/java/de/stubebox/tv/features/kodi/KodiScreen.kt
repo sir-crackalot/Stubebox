@@ -43,6 +43,7 @@ import de.stubebox.tv.R
 import de.stubebox.tv.ui.components.StubeboxIcon
 import de.stubebox.tv.ui.stage.StageFocus
 import de.stubebox.tv.ui.stage.StageSurface
+import de.stubebox.tv.ui.stage.StageSearchField
 import de.stubebox.tv.ui.theme.StageColors
 import de.stubebox.tv.ui.theme.stageAccent
 import de.stubebox.tv.ui.theme.mpx
@@ -66,12 +67,15 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val repoUrl = stringResource(R.string.kodi_repo_url_default)
+    var customRepos by remember { mutableStateOf(KodiPrefs.repositories(context)) }
+    var repoInput by remember { mutableStateOf(repoUrl) }
     val loadingText = stringResource(R.string.kodi_status_loading)
     val doneText = stringResource(R.string.kodi_status_done)
     val failedText = stringResource(R.string.kodi_status_failed)
     val installingText = stringResource(R.string.kodi_status_installing)
     val separator = stringResource(R.string.content_epg_bits_separator)
     val zipMime = stringResource(R.string.kodi_zip_mime)
+    val repoBases = (listOf(repoUrl) + customRepos + installed.mapNotNull { it.repoBaseUrl }).map { KodiRepository.normalizeBase(it) }.filter { it.isNotBlank() }.distinct()
 
     val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -124,16 +128,57 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
                 }
             }
             item { KodiSectionTitle(stringResource(R.string.kodi_settings_title)) }
-            item {
-                Box(
-                    Modifier.fillMaxWidth().background(StageColors.ControlFill, RoundedCornerShape(18.mpx)),
-                ) {
+            items(repoBases) { base ->
+                val removable = KodiRepository.normalizeBase(base) != KodiRepository.normalizeBase(repoUrl)
+                StageSurface(
+                    onClick = {},
+                    onLongClick = {
+                        if (removable) {
+                            customRepos = customRepos.filter { KodiRepository.normalizeBase(it) != KodiRepository.normalizeBase(base) }
+                            KodiPrefs.setRepositories(context, customRepos)
+                            status = doneText
+                        }
+                    },
+                    radius = 18.mpx,
+                    modifier = Modifier.fillMaxWidth(),
+                    focusStyle = StageFocus.FX,
+                    idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(18.mpx)),
+                    enabled = removable,
+                ) { focused ->
                     Row(Modifier.fillMaxWidth().height(64.mpx).padding(horizontal = 20.mpx), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.kodi_repo_url_label), style = stageText(19, 600), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.weight(1f))
-                        Text(repoUrl, style = stageText(17, 500), color = StageColors.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(base, style = stageText(17, 500), color = if (focused) StageColors.Text else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (removable) StubeboxIcon(StubeboxIcon.TRASH, StageColors.Dim, Modifier.size(20.mpx))
                     }
                 }
+            }
+            item {
+                StageSearchField(query = repoInput, onQueryChange = { repoInput = it }, placeholder = stringResource(R.string.kodi_repo_add_hint), modifier = Modifier.fillMaxWidth())
+            }
+            item {
+                StageSurface(
+                    onClick = {
+                        val normalized = KodiRepository.normalizeBase(repoInput)
+                        if (normalized.isNotBlank() && !repoBases.contains(normalized)) {
+                            customRepos = customRepos + normalized
+                            KodiPrefs.setRepositories(context, customRepos)
+                            status = doneText
+                        }
+                    },
+                    radius = 18.mpx,
+                    modifier = Modifier.fillMaxWidth(),
+                    focusStyle = StageFocus.FX,
+                    idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(18.mpx)),
+                ) { focused ->
+                    Row(Modifier.fillMaxWidth().height(64.mpx).padding(horizontal = 20.mpx), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.kodi_repo_add), style = stageText(19, 600), color = if (focused) StageColors.Text else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            item {
+                Text(
+                    stringResource(R.string.kodi_repo_remove_hint), style = stageText(16, 500), color = StageColors.Dim,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.mpx),
+                )
             }
             item {
                 Text(
@@ -200,7 +245,10 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
                             status = loadingText
                             scope.launch {
                                 try {
-                                    repo = withContext(Dispatchers.IO) { KodiRepository.fetchIndex(repoUrl) }
+                                    repo = withContext(Dispatchers.IO) {
+                                        repoBases.flatMap { base -> runCatching { KodiRepository.fetchIndex(base) }.getOrDefault(emptyList()) }
+                                            .distinctBy { it.id + it.sourceBaseUrl + it.version }
+                                    }
                                     status = doneText
                                 } catch (e: Exception) {
                                     status = failedText + separator + (e.message ?: "")
@@ -239,7 +287,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
                         status = installingText + separator + repoAddon.name
                         scope.launch {
                             try {
-                                withContext(Dispatchers.IO) { KodiInstaller.install(context, repoAddon, repoUrl) }
+                                withContext(Dispatchers.IO) { KodiInstaller.install(context, repoAddon, repoAddon.sourceBaseUrl.ifBlank { repoUrl }) }
                                 installed = withContext(Dispatchers.IO) { KodiStore.installed(context) }
                                 status = doneText
                             } catch (e: Exception) {
