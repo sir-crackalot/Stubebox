@@ -1453,6 +1453,7 @@ fun StubeboxShell(
                             onPlayMovie = { id, pos -> scope.launch { if (movieVm.playByIdAsync(id, pos) && !movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES) } },
                             onPlayEpisode = { seriesId, epId, pos -> scope.launch { if (seriesVm.playFromHomeAsync(seriesId, epId, pos) && !seriesVm.externalPlayerOn.value) openFullscreen(MainSection.SERIES) } },
                             onOpenSeries = { id -> seriesVm.openSeriesById(id); restoreFocus = true; onSelectSection(MainSection.SERIES) },
+                            onPlayKodiUrl = { target -> stopVodPreview(); player.play(target.url, title = target.title, userAgent = target.userAgent, httpHeaders = target.httpHeaders, manifestType = target.manifestType); openFullscreen(MainSection.MORE) },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             onEntryHook = { moreEntry = it },
                             restoreFocus = restoreFocus,

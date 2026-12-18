@@ -1,0 +1,201 @@
+package de.stubebox.tv.features.kodi
+
+import android.content.Context
+import com.chaquo.python.Python
+import de.stubebox.tv.core.network.StreamHeaders
+import java.io.File
+import java.net.URLDecoder
+import java.util.concurrent.atomic.AtomicInteger
+import org.json.JSONObject
+
+/** A playable target handed from the Kodi runner to the shell player. */
+data class KodiPlayTarget(
+    val url: String,
+    val title: String? = null,
+    val userAgent: String? = null,
+    val httpHeaders: String? = null,
+    val manifestType: String? = null,
+)
+
+/** One item of a plugin directory listing, as produced by the xbmc shim. */
+data class KodiDirItem(
+    val url: String,
+    val label: String,
+    val label2: String,
+    val isFolder: Boolean,
+    val thumb: String?,
+    val fanart: String?,
+    val plot: String?,
+)
+
+data class KodiRunOutcome(
+    val items: List<KodiDirItem> = emptyList(),
+    val playTarget: KodiPlayTarget? = null,
+    val errorLine: String? = null,
+    val endedEmpty: Boolean = false,
+)
+
+/**
+ * Runs Kodi plugins through the embedded CPython (Phase 1b). Each call
+ * executes the addon entry point with Kodi-style argv and returns the
+ * recorded directory listing or resolved stream as structured data.
+ */
+object KodiRunner {
+
+    private val handleCounter = AtomicInteger(1)
+
+    fun settingsOverrides(context: Context, addonId: String): Map<String, String> {
+        val raw = prefs(context, addonId).getString(KEY_VALUES, null) ?: return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val out = LinkedHashMap<String, String>()
+            for (key in obj.keys()) out[key] = obj.optString(key)
+            out
+        }.getOrDefault(emptyMap())
+    }
+
+    fun saveSettings(context: Context, addonId: String, values: Map<String, String>) {
+        val merged = LinkedHashMap(settingsOverrides(context, addonId))
+        merged.putAll(values)
+        val obj = JSONObject()
+        for ((key, value) in merged) obj.put(key, value)
+        prefs(context, addonId).edit().putString(KEY_VALUES, obj.toString()).apply()
+    }
+
+    private fun prefs(context: Context, addonId: String) =
+        context.getSharedPreferences(PREFS_PREFIX + addonId, Context.MODE_PRIVATE)
+
+    fun run(context: Context, addon: KodiInstalledAddon, pluginUrl: String, query: String): KodiRunOutcome {
+        KodiPython.ensureStarted(context)
+        val root = KodiStore.rootDir(context)
+        val tempDir = File(context.cacheDir, "kodi/temp").apply { mkdirs() }
+        val userdataDir = File(root, "userdata").apply { mkdirs() }
+        val config = JSONObject()
+        config.put("addons_dir", KodiStore.addonsDir(context).absolutePath)
+        config.put("temp_dir", tempDir.absolutePath)
+        config.put("userdata_dir", userdataDir.absolutePath)
+        config.put("home_dir", File(root, "home").absolutePath)
+        config.put("root_dir", root.absolutePath)
+        val settings = JSONObject()
+        for ((key, value) in settingsOverrides(context, addon.id)) settings.put(key, value)
+        config.put("settings", settings)
+        val module = Python.getInstance().getModule("kodi_runner")
+        module.callAttr("configure", config.toString())
+        val handle = handleCounter.getAndIncrement()
+        val raw = module.callAttr(
+            "run_plugin",
+            addon.folder.absolutePath,
+            addon.library.ifBlank { "default.py" },
+            pluginUrl,
+            handle,
+            query,
+        ).toString()
+        val rootObj = JSONObject(raw)
+        val changed = rootObj.optJSONObject("settingsChanged")
+        if (changed != null && changed.length() > 0) {
+            val values = LinkedHashMap<String, String>()
+            for (key in changed.keys()) values[key] = changed.optString(key)
+            saveSettings(context, addon.id, values)
+        }
+        val resolved = rootObj.optJSONObject("resolved")
+        if (resolved != null) {
+            val item = resolved.optJSONObject("item")
+            val target = playTargetFrom(item?.optString("path").orEmpty(), item, addon.name)
+            if (target != null) return KodiRunOutcome(playTarget = target)
+        }
+        val playRequest = rootObj.optJSONObject("playRequest")
+        if (playRequest != null) {
+            val item = playRequest.optJSONObject("item")
+            val url = playRequest.optString("url").ifBlank { item?.optString("path").orEmpty() }
+            val target = playTargetFrom(url, item, addon.name)
+            if (target != null) return KodiRunOutcome(playTarget = target)
+        }
+        val items = parseItems(rootObj)
+        if (items.isNotEmpty() || rootObj.optBoolean("ended")) {
+            return KodiRunOutcome(items = items, endedEmpty = items.isEmpty())
+        }
+        val error = rootObj.optString("error").ifBlank { null }
+        return KodiRunOutcome(errorLine = error?.let { lastNonBlankLine(it) }, endedEmpty = true)
+    }
+
+    fun directTarget(url: String, title: String?): KodiPlayTarget =
+        playTargetFrom(url, null, title) ?: KodiPlayTarget(url = url, title = title)
+
+    private fun parseItems(rootObj: JSONObject): List<KodiDirItem> {
+        val arr = rootObj.optJSONArray("items") ?: return emptyList()
+        val out = ArrayList<KodiDirItem>()
+        for (i in 0 until arr.length()) {
+            val entry = arr.optJSONObject(i) ?: continue
+            val item = entry.optJSONObject("item")
+            val art = item?.optJSONObject("art")
+            val info = item?.optJSONObject("info")
+            val url = entry.optString("url").ifBlank { item?.optString("path").orEmpty() }
+            if (url.isEmpty()) continue
+            out.add(
+                KodiDirItem(
+                    url = url,
+                    label = firstNonBlank(info?.optString("title"), item?.optString("label"), url),
+                    label2 = item?.optString("label2").orEmpty(),
+                    isFolder = entry.optBoolean("isFolder"),
+                    thumb = art?.optString("thumb")?.ifBlank { null },
+                    fanart = art?.optString("fanart")?.ifBlank { null },
+                    plot = info?.optString("plot")?.ifBlank { null },
+                ),
+            )
+        }
+        return out
+    }
+
+    private fun playTargetFrom(url: String, item: JSONObject?, fallbackTitle: String?): KodiPlayTarget? {
+        if (url.isBlank()) return null
+        var cleanUrl = url
+        val headers = LinkedHashMap<String, String>()
+        val pipe = url.indexOf('|')
+        if (pipe > 0) {
+            val suffix = url.substring(pipe + 1)
+            if (suffix.contains('=')) {
+                parseHeaderPairs(suffix, headers)
+                cleanUrl = url.substring(0, pipe)
+            }
+        }
+        val props = item?.optJSONObject("properties")
+        val streamHeaders = props?.optString("inputstream.adaptive.stream_headers")?.ifBlank { null }
+        if (streamHeaders != null) parseHeaderPairs(streamHeaders, headers)
+        val manifestType = props?.optString("inputstream.adaptive.manifest_type")?.ifBlank { null }
+            ?: props?.optString("inputstream.manifest_type")?.ifBlank { null }
+        val userAgent = props?.optString("User-Agent")?.ifBlank { null } ?: headers[KEY_USER_AGENT]
+        val title = item?.optJSONObject("info")?.optString("title")?.ifBlank { null }
+            ?: item?.optString("label")?.ifBlank { null }
+            ?: fallbackTitle
+        return KodiPlayTarget(
+            url = cleanUrl,
+            title = title,
+            userAgent = userAgent,
+            httpHeaders = StreamHeaders.encode(headers),
+            manifestType = manifestType,
+        )
+    }
+
+    private fun parseHeaderPairs(text: String, into: MutableMap<String, String>) {
+        for (part in text.split('&')) {
+            val eq = part.indexOf('=')
+            if (eq > 0) {
+                val key = URLDecoder.decode(part.substring(0, eq), "UTF-8")
+                val value = URLDecoder.decode(part.substring(eq + 1), "UTF-8")
+                into[key] = value
+            }
+        }
+    }
+
+    private fun lastNonBlankLine(text: String): String? =
+        text.lineSequence().lastOrNull { it.isNotBlank() }?.trim()
+
+    private fun firstNonBlank(vararg values: String?): String {
+        for (value in values) if (!value.isNullOrBlank()) return value
+        return ""
+    }
+
+    private const val KEY_VALUES = "values"
+    private const val KEY_USER_AGENT = "User-Agent"
+    private const val PREFS_PREFIX = "kodi_addon_"
+}

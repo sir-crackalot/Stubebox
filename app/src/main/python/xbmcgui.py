@@ -1,0 +1,244 @@
+"""Minimal xbmcgui module for Kodi-Light (Phase 1b)."""
+import _kodi_state as _state
+
+
+def _noop(*args, **kwargs):
+    return None
+
+
+class ListItem:
+    def __init__(self, *args, **kwargs):
+        label = ""
+        label2 = ""
+        path = ""
+        if len(args) > 0 and args[0] is not None:
+            label = str(args[0])
+        if len(args) > 1 and args[1] is not None:
+            label2 = str(args[1])
+        if len(args) > 2 and args[2] is not None:
+            path = str(args[2])
+        if kwargs.get("label") is not None:
+            label = str(kwargs["label"])
+        if kwargs.get("label2") is not None:
+            label2 = str(kwargs["label2"])
+        if kwargs.get("path") is not None:
+            path = str(kwargs["path"])
+        art = {}
+        if kwargs.get("iconImage"):
+            art["icon"] = str(kwargs["iconImage"])
+        if kwargs.get("thumbnailImage"):
+            art["thumb"] = str(kwargs["thumbnailImage"])
+        if isinstance(kwargs.get("art"), dict):
+            for key, value in kwargs["art"].items():
+                art[str(key)] = str(value)
+        self._data = {
+            "label": label,
+            "label2": label2,
+            "path": path,
+            "art": art,
+            "info": {},
+            "properties": {},
+            "streamInfo": {},
+            "mimeType": "",
+        }
+
+    def getLabel(self):
+        return self._data["label"]
+
+    def setLabel(self, label):
+        self._data["label"] = str(label)
+
+    def getLabel2(self):
+        return self._data["label2"]
+
+    def setLabel2(self, label):
+        self._data["label2"] = str(label)
+
+    def getPath(self):
+        return self._data["path"]
+
+    def setPath(self, path):
+        self._data["path"] = str(path)
+
+    def setArt(self, art):
+        if isinstance(art, dict):
+            for key, value in art.items():
+                self._data["art"][str(key)] = str(value)
+
+    def getArt(self):
+        return dict(self._data["art"])
+
+    def setInfo(self, info_type=None, info_labels=None, *args, **kwargs):
+        if isinstance(info_labels, dict):
+            for key, value in info_labels.items():
+                if value is not None:
+                    self._data["info"][str(key)] = str(value)
+        for key, value in kwargs.items():
+            if value is not None:
+                self._data["info"][str(key)] = str(value)
+
+    def getProperty(self, key):
+        return self._data["properties"].get(str(key), "")
+
+    def setProperty(self, key, value):
+        self._data["properties"][str(key)] = str(value)
+
+    def setMimeType(self, mime_type):
+        self._data["mimeType"] = str(mime_type)
+
+    def setContentLookup(self, lookup):
+        self._data["properties"]["contentLookup"] = "1" if lookup else "0"
+
+    def addStreamInfo(self, stream_type, values):
+        if isinstance(values, dict):
+            self._data["streamInfo"][str(stream_type)] = {
+                str(k): str(v) for k, v in values.items()
+            }
+
+    def setStreamInfo(self, stream_type, values):
+        self.addStreamInfo(stream_type, values)
+
+    def setSubtitles(self, subtitles):
+        try:
+            self._data["info"]["subtitles"] = [str(s) for s in subtitles]
+        except Exception:
+            pass
+
+    def select(self, selected=True):
+        self._data["properties"]["selected"] = "1" if selected else "0"
+
+    def __getattr__(self, name):
+        return _noop
+
+
+class Dialog:
+    def ok(self, *args, **kwargs):
+        _state.log_line("Dialog.ok: " + " ".join(str(a) for a in args))
+        return True
+
+    def yesno(self, *args, **kwargs):
+        return True
+
+    def notification(self, *args, **kwargs):
+        _state.log_line("Dialog.notification: " + " ".join(str(a) for a in args[:2]))
+
+    def select(self, *args, **kwargs):
+        return -1
+
+    def input(self, *args, **kwargs):
+        return ""
+
+    def multiselect(self, *args, **kwargs):
+        return []
+
+    def browse(self, *args, **kwargs):
+        return ""
+
+    def busy(self, *args, **kwargs):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class DialogProgress:
+    def create(self, *args, **kwargs):
+        return self
+
+    def update(self, *args, **kwargs):
+        pass
+
+    def close(self, *args, **kwargs):
+        pass
+
+    def isActive(self, *args, **kwargs):
+        return False
+
+    def enable(self, *args, **kwargs):
+        pass
+
+    def __getattr__(self, name):
+        return _noop
+
+
+class DialogProgressBG(DialogProgress):
+    pass
+
+
+class Window:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def __getattr__(self, name):
+        return _noop
+
+
+class WindowXML(Window):
+    pass
+
+
+class Control(Window):
+    pass
+
+
+class ControlLabel(Control):
+    pass
+
+
+class ControlEdit(Control):
+    pass
+
+
+class ControlImage(Control):
+    pass
+
+
+class ControlButton(Control):
+    pass
+
+
+class ControlList(Control):
+    pass
+
+
+class ControlGroup(Control):
+    pass
+
+
+class ControlSlider(Control):
+    pass
+
+
+class ControlTextBox(Control):
+    pass
+
+
+class ControlRadioButton(Control):
+    pass
+
+
+class ControlSpinControl(Control):
+    pass
+
+
+class ControlFadeLabel(Control):
+    pass
+
+
+class ControlProgress(Control):
+    pass
+
+
+class ControlCheckBox(Control):
+    pass
+
+
+def getCurrentWindowId():
+    return 10001
+
+
+def __getattr__(name):
+    return _noop

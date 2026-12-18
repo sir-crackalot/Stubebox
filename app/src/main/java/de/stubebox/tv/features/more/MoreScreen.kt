@@ -58,6 +58,7 @@ import de.stubebox.tv.features.settings.LocalSyncScreen
 import de.stubebox.tv.features.settings.SettingsViewModel
 import de.stubebox.tv.features.settings.lock.SettingsPinViewModel
 import de.stubebox.tv.features.kodi.KodiPage
+import de.stubebox.tv.features.kodi.KodiPlayTarget
 import de.stubebox.tv.features.kodi.KodiStore
 import de.stubebox.tv.core.settings.guardsPage
 import de.stubebox.tv.features.shell.components.RailAvatar
@@ -97,6 +98,7 @@ fun MoreScreen(
     onPlayChannel: (Long) -> Unit,
     onPlayMovie: (Long, Long) -> Unit,
     onPlayEpisode: (seriesId: Long, episodeId: Long, positionMs: Long) -> Unit,
+    onPlayKodiUrl: (KodiPlayTarget) -> Unit = {},
     onOpenSeries: (Long) -> Unit,
     onChildFocused: () -> Unit,
     modifier: Modifier = Modifier,
@@ -246,7 +248,7 @@ fun MoreScreen(
                 MoreItem.LOCAL_SYNC -> LocalSyncScreen(entry = pageTarget, modifier = Modifier.fillMaxSize())
                 MoreItem.ERROR_LOG -> ErrorLogPage(setEntry = setEntry, onCountChanged = { logVersion++ })
                 MoreItem.ABOUT -> AboutPage(vm = vm, entry = pageTarget, onOpenLanguage = { onOpenSettings(8, false) })
-                MoreItem.KODI -> KodiPage(entry = pageTarget, modifier = Modifier.fillMaxSize())
+                MoreItem.KODI -> KodiPage(entry = pageTarget, modifier = Modifier.fillMaxSize(), onPlayKodiUrl = onPlayKodiUrl)
                 MoreItem.DEVELOPER -> Box(Modifier.focusRequester(pageTarget).focusGroup()) { DeveloperScreen(onBack = backToSheet) }
             }
         }

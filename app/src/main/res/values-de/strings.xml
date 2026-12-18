@@ -7,6 +7,8 @@
     <string name="kodi_repo_url_label">Repository</string>
     <string name="kodi_python_status">Python-Laufzeit: noch nicht installiert (nächster Schritt)</string>
     <string name="kodi_python_ready">Python-Laufzeit: läuft</string>
+    <string name="kodi_cannot_run">Nur Plugins können gestartet werden</string>
+    <string name="kodi_dir_empty">Nichts hier</string>
     <string name="kodi_installed_title">Installierte Addons</string>
     <string name="kodi_installed_empty">Noch keine Addons installiert. Lade unten das Repository und installiere eines.</string>
     <string name="kodi_repo_title">Repositories</string>

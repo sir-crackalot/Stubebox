@@ -10,6 +10,8 @@
     <string name="kodi_repo_url_default" translatable="false">https://mirrors.kodi.tv/addons/omega</string>
     <string name="kodi_python_status">Python runtime: not installed yet (next step)</string>
     <string name="kodi_python_ready">Python runtime: running</string>
+    <string name="kodi_cannot_run">Only plugins can be started</string>
+    <string name="kodi_dir_empty">Nothing here</string>
     <string name="kodi_installed_title">Installed addons</string>
     <string name="kodi_installed_empty">No addons installed yet. Load the repository below and install one.</string>
     <string name="kodi_repo_title">Repositories</string>

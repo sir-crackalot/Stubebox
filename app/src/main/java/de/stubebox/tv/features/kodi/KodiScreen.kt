@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import de.stubebox.tv.R
@@ -58,7 +61,7 @@ import kotlinx.coroutines.withContext
  * addon into the app store; running addons follows with the Python runtime.
  */
 @Composable
-fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
+fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl: (KodiPlayTarget) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(KodiPrefs.enabled(context)) }
@@ -78,6 +81,11 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
     val pythonIdleText = stringResource(R.string.kodi_python_status)
     val pythonReadyText = stringResource(R.string.kodi_python_ready)
     var pythonStatus by remember { mutableStateOf(pythonIdleText) }
+    var dirStack by remember { mutableStateOf<List<KodiDirFrame>>(emptyList()) }
+    var dirLoading by remember { mutableStateOf(false) }
+    val dirEntry = remember { FocusRequester() }
+    val cannotRunText = stringResource(R.string.kodi_cannot_run)
+    val dirEmptyText = stringResource(R.string.kodi_dir_empty)
     val repoBases = (listOf(repoUrl) + customRepos + installed.mapNotNull { it.repoBaseUrl }).map { KodiRepository.normalizeBase(it) }.filter { it.isNotBlank() }.distinct()
 
     val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -108,8 +116,77 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
         }
     }
 
+    fun runPlugin(addon: KodiInstalledAddon, pluginUrl: String, query: String, frameTitle: String) {
+        if (dirLoading) return
+        dirLoading = true
+        status = loadingText
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching { KodiRunner.run(context, addon, pluginUrl, query) }.getOrElse { e ->
+                    KodiRunOutcome(errorLine = e.message ?: e.javaClass.simpleName, endedEmpty = true)
+                }
+            }
+            dirLoading = false
+            val target = outcome.playTarget
+            if (target != null) {
+                dirStack = emptyList()
+                onPlayKodiUrl(target)
+                status = doneText
+            } else if (outcome.errorLine == null) {
+                dirStack = dirStack + KodiDirFrame(title = frameTitle, addon = addon, items = outcome.items)
+                status = doneText
+            } else {
+                status = failedText + separator + outcome.errorLine
+            }
+        }
+    }
+
+    fun launchAddon(addon: KodiInstalledAddon) {
+        if (!addon.isPlugin) {
+            status = cannotRunText + separator + addon.name
+            return
+        }
+        runPlugin(addon, "plugin://" + addon.id + '/', String(), addon.name)
+    }
+
+    fun openItem(frame: KodiDirFrame, item: KodiDirItem) {
+        if (item.isFolder) {
+            runPlugin(frame.addon, item.url, queryOf(item.url), item.label)
+        } else if (item.url.startsWith("plugin://")) {
+            runPlugin(frame.addon, item.url, queryOf(item.url), item.label)
+        } else {
+            onPlayKodiUrl(KodiRunner.directTarget(item.url, item.label))
+        }
+    }
+
+    fun queryOf(url: String): String {
+        val at = url.indexOf('?')
+        return if (at >= 0) url.substring(at) else String()
+    }
+
+    BackHandler(enabled = dirStack.isNotEmpty()) {
+        dirStack = dirStack.dropLast(1)
+    }
+
+    LaunchedEffect(dirStack) {
+        if (dirStack.isNotEmpty()) {
+            runCatching { dirEntry.requestFocus() }
+        }
+    }
+
     Column(modifier.offset(y = (-64).mpx).widthIn(max = 1140.mpx).fillMaxSize().focusGroup()) {
         Text(stringResource(R.string.kodi_title), style = stageText(34, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val frame = dirStack.lastOrNull()
+        if (frame != null) {
+            KodiDirectoryList(
+                frame = frame,
+                entry = dirEntry,
+                loading = dirLoading,
+                emptyText = dirEmptyText,
+                loadingText = loadingText,
+                onOpen = { item -> openItem(frame, item) },
+            )
+        } else {
         LazyColumn(
             Modifier.padding(top = 22.mpx).weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(bottom = 40.mpx),
@@ -206,7 +283,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
             } else {
                 items(installed.chunked(3)) { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.mpx)) {
-                        row.forEach { addon -> KodiBannerCard(addon, Modifier.weight(1f)) }
+                        row.forEach { addon -> KodiBannerCard(addon, Modifier.weight(1f), onOpen = { launchAddon(addon) }) }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
@@ -326,15 +403,73 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
     }
 }
 
+
+private data class KodiDirFrame(val title: String, val addon: KodiInstalledAddon, val items: List<KodiDirItem>)
+
+@Composable
+private fun KodiDirectoryList(
+    frame: KodiDirFrame,
+    entry: FocusRequester,
+    loading: Boolean,
+    emptyText: String,
+    loadingText: String,
+    onOpen: (KodiDirItem) -> Unit,
+) {
+    Column(Modifier.padding(top = 22.mpx).fillMaxSize()) {
+        Text(frame.title, style = stageText(22, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 12.mpx))
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 40.mpx),
+            verticalArrangement = Arrangement.spacedBy(12.mpx),
+        ) {
+            if (loading) {
+                item {
+                    Text(loadingText, style = stageText(17, 500), color = StageColors.Muted, modifier = Modifier.padding(horizontal = 4.mpx))
+                }
+            }
+            if (frame.items.isEmpty() && !loading) {
+                item {
+                    Text(emptyText, style = stageText(17, 500), color = StageColors.Muted, modifier = Modifier.padding(horizontal = 4.mpx))
+                }
+            }
+            itemsIndexed(frame.items) { index, item ->
+                StageSurface(
+                    onClick = { onOpen(item) },
+                    radius = 18.mpx,
+                    modifier = Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(entry) else Modifier),
+                    focusStyle = StageFocus.FX,
+                    idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(18.mpx)),
+                ) { focused ->
+                    Row(Modifier.fillMaxWidth().height(64.mpx).padding(horizontal = 16.mpx), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(84.mpx).height(47.mpx).clip(RoundedCornerShape(8.mpx))) {
+                            if (!item.thumb.isNullOrBlank()) {
+                                AsyncImage(model = item.thumb, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            } else {
+                                Box(Modifier.fillMaxSize().background(StageColors.ControlFill))
+                            }
+                        }
+                        Column(Modifier.padding(start = 16.mpx).weight(1f)) {
+                            Text(item.label, style = stageText(19, 600), color = if (focused) StageColors.Text else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (item.label2.isNotBlank()) {
+                                Text(item.label2, style = stageText(15, 500), color = StageColors.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun KodiSectionTitle(text: String) {
     Text(text, style = stageText(22, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.mpx))
 }
 
 @Composable
-private fun KodiBannerCard(addon: KodiInstalledAddon, modifier: Modifier = Modifier) {
+private fun KodiBannerCard(addon: KodiInstalledAddon, modifier: Modifier = Modifier, onOpen: () -> Unit = {}) {
     StageSurface(
-        onClick = {},
+        onClick = onOpen,
         radius = 18.mpx,
         modifier = modifier,
         focusStyle = StageFocus.POSTER,

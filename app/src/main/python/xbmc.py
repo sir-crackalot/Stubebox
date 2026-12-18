@@ -1,0 +1,161 @@
+"""Minimal xbmc module for Kodi-Light (Phase 1b)."""
+import hashlib
+import time
+
+import _kodi_state as _state
+
+LOGDEBUG = 0
+LOGINFO = 1
+LOGNOTICE = 2
+LOGWARNING = 3
+LOGERROR = 4
+LOGFATAL = 5
+LOGNONE = 6
+
+PLAYER_CORE_AUTO = 0
+PLAYER_CORE_MPLAYER = 1
+PLAYER_CORE_DVDPLAYER = 2
+PLAYLIST_MUSIC = 0
+PLAYLIST_VIDEO = 1
+
+
+def log(message="", level=LOGINFO):
+    _state.log_line(message)
+
+
+def translatePath(path):
+    return _state.translate_special(path)
+
+
+def sleep(milliseconds):
+    try:
+        seconds = int(milliseconds) / 1000.0
+    except Exception:
+        seconds = 0.0
+    if seconds > 10.0:
+        seconds = 10.0
+    if seconds > 0:
+        time.sleep(seconds)
+
+
+def getInfoLabel(label):
+    values = {
+        "System.BuildVersion": "21.0.0",
+        "System.KodiVersion": "21.0.0",
+        "System.FriendlyName": "Stubebox",
+        "System.Platform": "Android",
+        "Container.PluginName": _state.CONFIG.get("current_addon_id", ""),
+    }
+    return values.get(str(label), "")
+
+
+def getCondVisibility(condition):
+    return False
+
+
+def executebuiltin(command):
+    _state.log_line("executebuiltin: " + str(command))
+
+
+def getGlobalSetting(key):
+    return ""
+
+
+def version():
+    return "21.0.0"
+
+
+def makeLegalFilename(filename, *args, **kwargs):
+    out = []
+    for ch in str(filename):
+        if ch.isalnum() or ch in "._- ":
+            out.append(ch)
+        else:
+            out.append("_")
+    return "".join(out)
+
+
+def getCacheThumbName(source, *args, **kwargs):
+    return hashlib.md5(str(source).encode("utf-8", "ignore")).hexdigest()
+
+
+def getUserAgent():
+    return ""
+
+
+class Player:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def play(self, url=None, listitem=None, windowed=False, *args, **kwargs):
+        data = None
+        if listitem is not None and hasattr(listitem, "_data"):
+            data = listitem._data
+        _state.STATE["play_request"] = {"url": url, "item": data}
+
+    def stop(self, *args, **kwargs):
+        pass
+
+    def pause(self, *args, **kwargs):
+        pass
+
+    def isPlaying(self, *args, **kwargs):
+        return False
+
+    def isPlayingVideo(self, *args, **kwargs):
+        return False
+
+    def isPlayingAudio(self, *args, **kwargs):
+        return False
+
+    def getPlayingFile(self, *args, **kwargs):
+        return ""
+
+    def getTime(self, *args, **kwargs):
+        return 0.0
+
+    def getDuration(self, *args, **kwargs):
+        return 0.0
+
+    def getTotalTime(self, *args, **kwargs):
+        return 0.0
+
+    def getVideoStreams(self, *args, **kwargs):
+        return []
+
+    def getAudioStreams(self, *args, **kwargs):
+        return []
+
+    def getSubtitleStreams(self, *args, **kwargs):
+        return []
+
+    def getStreamDetails(self, *args, **kwargs):
+        return {}
+
+    def __getattr__(self, name):
+        def _noop(*args, **kwargs):
+            return None
+        return _noop
+
+
+class Keyboard:
+    def __init__(self, *args, **kwargs):
+        self._text = str(args[0]) if args else ""
+
+    def doModal(self, *args, **kwargs):
+        pass
+
+    def isConfirmed(self, *args, **kwargs):
+        return False
+
+    def getText(self, *args, **kwargs):
+        return ""
+
+    def getHeader(self, *args, **kwargs):
+        return ""
+
+
+def __getattr__(name):
+    def _noop(*args, **kwargs):
+        return None
+    return _noop
