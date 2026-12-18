@@ -1500,3 +1500,4 @@
 2	protocol	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	info
 2	protocol	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	datadir
 1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiPython.kt	kodi_smoke
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiPython.kt	version
