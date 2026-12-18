@@ -164,11 +164,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
         }
     }
 
-    fun queryOf(url: String): String {
-        val at = url.indexOf('?')
-        return if (at >= 0) url.substring(at) else String()
-    }
-
+    // queryOf moved above openItem (1b.1.3)
     BackHandler(enabled = dirStack.isNotEmpty()) {
         dirStack = dirStack.dropLast(1)
     }
