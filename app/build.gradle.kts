@@ -27,6 +27,7 @@ plugins {
     alias(libs.plugins.ksp)
     // Consumes :baselineprofile's output and packages it as baseline.prof.
     alias(libs.plugins.baselineprofile)
+    alias(libs.plugins.chaquo.python)
 }
 
 android {
@@ -249,6 +250,20 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
         variant.androidResources.localeFilters.addAll("en-rXA", "ar-rXB")
+    }
+}
+
+// Chaquopy (Kodi-Light): embedded CPython for running Kodi addons. Python
+// 3.11 because armeabi-v7a native builds only exist up to 3.11 and the
+// standard flavor ships armeabi-v7a (2015/2017 Shield TV). CI runs
+// actions/setup-python 3.11 so the buildPython match holds.
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        pip {
+            install("requests")
+            install("beautifulsoup4")
+        }
     }
 }
 

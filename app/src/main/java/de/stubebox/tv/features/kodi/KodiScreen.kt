@@ -75,6 +75,9 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
     val installingText = stringResource(R.string.kodi_status_installing)
     val separator = stringResource(R.string.content_epg_bits_separator)
     val zipMime = stringResource(R.string.kodi_zip_mime)
+    val pythonIdleText = stringResource(R.string.kodi_python_status)
+    val pythonReadyText = stringResource(R.string.kodi_python_ready)
+    var pythonStatus by remember { mutableStateOf(pythonIdleText) }
     val repoBases = (listOf(repoUrl) + customRepos + installed.mapNotNull { it.repoBaseUrl }).map { KodiRepository.normalizeBase(it) }.filter { it.isNotBlank() }.distinct()
 
     val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -97,6 +100,12 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
 
     LaunchedEffect(Unit) {
         installed = withContext(Dispatchers.IO) { runCatching { KodiStore.installed(context) }.getOrDefault(emptyList()) }
+        pythonStatus = withContext(Dispatchers.IO) {
+            runCatching { KodiPython.version(context) }.fold(
+                onSuccess = { pythonReadyText + separator + it },
+                onFailure = { failedText + separator + (it.message ?: it.javaClass.simpleName) },
+            )
+        }
     }
 
     Column(modifier.offset(y = (-64).mpx).widthIn(max = 1140.mpx).fillMaxSize().focusGroup()) {
@@ -182,7 +191,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier) {
             }
             item {
                 Text(
-                    stringResource(R.string.kodi_python_status), style = stageText(16, 500), color = StageColors.Dim,
+                    pythonStatus, style = stageText(16, 500), color = StageColors.Dim,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.mpx),
                 )
             }

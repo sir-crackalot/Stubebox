@@ -12,4 +12,5 @@ plugins {
     // Baseline profiles — applied by :app and :baselineprofile.
     alias(libs.plugins.android.test) apply false
     alias(libs.plugins.baselineprofile) apply false
+    alias(libs.plugins.chaquo.python) apply false
 }

@@ -22,3 +22,6 @@
 #     EpgAutoRefresh, PlaylistAutoRefresh, ...) round-trip through Enum.name/valueOf.
 #     Renaming a constant would silently reset settings and break old backups. ---
 -keep enum de.stubebox.tv.** { *; }
+
+# --- Chaquopy: the Python runtime is entered from JNI; keep its Java side intact ---
+-keep class com.chaquo.python.** { *; }
