@@ -149,6 +149,11 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
         runPlugin(addon, "plugin://" + addon.id + '/', String(), addon.name)
     }
 
+    fun queryOf(url: String): String {
+        val at = url.indexOf('?')
+        return if (at >= 0) url.substring(at) else String()
+    }
+
     fun openItem(frame: KodiDirFrame, item: KodiDirItem) {
         if (item.isFolder) {
             runPlugin(frame.addon, item.url, queryOf(item.url), item.label)
