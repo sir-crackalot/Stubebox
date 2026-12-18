@@ -252,6 +252,7 @@ object KodiInstaller {
             connectTimeout = 20000
             readTimeout = 120000
         }
+        KodiStore.rootDir(context).mkdirs()
         val tmp = File(KodiStore.rootDir(context), addon.id + ".zip")
         try {
             conn.inputStream.use { input -> tmp.outputStream().use { output -> input.copyTo(output) } }
@@ -285,6 +286,7 @@ object KodiInstaller {
     }
 
     private fun unzip(zipFile: File, target: File) {
+        target.mkdirs()
         val zip = ZipFile(zipFile)
         try {
             val entries = zip.entries().toList()
