@@ -334,6 +334,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                                 try {
                                     repo = withContext(Dispatchers.IO) {
                                         repoBases.flatMap { base -> runCatching { KodiRepository.fetchIndex(base) }.getOrDefault(emptyList()) }
+                                            .filter { !it.isModule }
                                             .distinctBy { it.id + it.sourceBaseUrl + it.version }
                                     }
                                     status = doneText

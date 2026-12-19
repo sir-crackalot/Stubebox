@@ -222,7 +222,7 @@ object KodiRunner {
 
     private fun lastArrayText(array: JSONArray?): String? {
         if (array == null || array.length() == 0) return null
-        return array.optString(array.length() - 1).ifBlank { null }
+        return cleanMarkup(array.optString(array.length() - 1)).ifBlank { null }
     }
 
     private fun lastNonBlankLine(text: String): String? =

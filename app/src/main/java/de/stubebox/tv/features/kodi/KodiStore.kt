@@ -19,6 +19,7 @@ private const val PREFS_NAME = "kodi_light"
 private const val PREFS_ENABLED = "enabled"
 private const val PREFS_REPOS = "repositories"
 private const val REPO_POINT = "xbmc.addon.repository"
+private const val MODULE_POINT = "xbmc.python.module"
 private const val NEWLINE = '\n'
 private const val ADDON_XML_LEN = 9
 
@@ -46,9 +47,10 @@ data class KodiRepoAddon(
     val isRepository: Boolean = false,
     val repoBaseUrl: String? = null,
     val sourceBaseUrl: String = "",
+    val isModule: Boolean = false,
 )
 
-private fun cleanMarkup(text: String): String {
+fun cleanMarkup(text: String): String { // also used for runner notes (1b.7)
     val out = StringBuilder()
     var inTag = false
     for (ch in text) {
@@ -189,7 +191,7 @@ object KodiStore {
                 parser.setInput(input, null)
                 var event = parser.eventType
                 while (event != XmlPullParser.END_DOCUMENT && library.isEmpty()) {
-                    if (event == XmlPullParser.START_TAG && parser.name == "extension" && parser.getAttributeValue(null, "point") == "xbmc.python.module") {
+                    if (event == XmlPullParser.START_TAG && parser.name == "extension" && parser.getAttributeValue(null, "point") == MODULE_POINT) {
                         library = parser.getAttributeValue(null, "library").orEmpty()
                     }
                     event = parser.next()
@@ -290,6 +292,7 @@ object KodiRepository {
         var version = ""
         var library = ""
         var isPlugin = false
+        var isModule = false
         var iconUrl: String? = null
         var fanartUrl: String? = null
         var isRepository = false
@@ -305,6 +308,7 @@ object KodiRepository {
                 if (tag == "addon") {
                     inAddon = true
                     isPlugin = false
+                    isModule = false
                     library = ""
                     iconUrl = null
                     fanartUrl = null
@@ -315,10 +319,13 @@ object KodiRepository {
                     name = parser.getAttributeValue(null, "name").orEmpty()
                     version = parser.getAttributeValue(null, "version").orEmpty()
                 } else if (inAddon && tag == "extension") {
-                    if (parser.getAttributeValue(null, "point") == PLUGIN_POINT) {
+                    val point = parser.getAttributeValue(null, "point").orEmpty()
+                    if (point == PLUGIN_POINT || point == SCRIPT_POINT || point.startsWith(CONTEXT_PREFIX)) {
                         isPlugin = true
                         library = parser.getAttributeValue(null, "library").orEmpty()
-                    } else if (parser.getAttributeValue(null, "point") == REPO_POINT) {
+                    } else if (point == MODULE_POINT) {
+                        isModule = true
+                    } else if (point == REPO_POINT) {
                         isRepository = true
                     }
                 } else if (inAddon && tag == "asset") {
@@ -334,6 +341,14 @@ object KodiRepository {
             } else if (event == XmlPullParser.END_TAG && parser.name == "addon") {
                 if (inAddon && isPlugin && id.isNotBlank()) {
                     result.add(KodiRepoAddon(id, cleanMarkup(name).ifBlank { id }, version, library, iconUrl, fanartUrl, sourceBaseUrl = sourceBase))
+                } else if (inAddon && isModule && id.isNotBlank()) {
+                    result.add(
+                        KodiRepoAddon(
+                            id, cleanMarkup(name).ifBlank { id }, version, library, iconUrl, fanartUrl,
+                            isModule = true,
+                            sourceBaseUrl = sourceBase,
+                        ),
+                    )
                 } else if (inAddon && isRepository && id.isNotBlank()) {
                     result.add(
                         KodiRepoAddon(
