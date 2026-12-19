@@ -28,6 +28,7 @@ def reset():
         "settings_dirty": {},
         "abort": False,
         "current_handle": 0,
+        "window_properties": {},
     })
 
 

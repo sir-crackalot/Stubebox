@@ -1,6 +1,15 @@
 """Minimal xbmc module for Kodi-Light (Phase 1b)."""
+import gzip
 import hashlib
+import importlib
+import json
+import os
+import re
+import sys
 import time
+import zipfile
+import xml.etree.ElementTree as ET
+from urllib.request import Request, urlopen
 
 import _kodi_state as _state
 
@@ -21,6 +30,9 @@ PLAYER_CORE_MPLAYER = 1
 PLAYER_CORE_DVDPLAYER = 2
 PLAYLIST_MUSIC = 0
 PLAYLIST_VIDEO = 1
+
+ISO_639_1 = 0
+ISO_639_2 = 1
 
 
 def log(message="", level=LOGINFO):
@@ -53,20 +65,328 @@ def getInfoLabel(label):
     return values.get(str(label), "")
 
 
+def _addons_dir():
+    return _state.CONFIG.get("addons_dir", "")
+
+
+def _addon_xml_path(addon_id):
+    base = _addons_dir()
+    if not base or not addon_id:
+        return ""
+    return os.path.join(base, addon_id, "addon.xml")
+
+
+def _has_addon_folder(addon_id):
+    path = _addon_xml_path(addon_id)
+    return bool(path) and os.path.isfile(path)
+
+
+def _installed_addon_info(addon_id):
+    path = _addon_xml_path(addon_id)
+    info = {}
+    if path and os.path.isfile(path):
+        try:
+            root = ET.parse(path).getroot()
+            info.update(root.attrib)
+        except Exception:
+            pass
+    return info
+
+
 def getCondVisibility(condition):
+    try:
+        text = str(condition)
+    except Exception:
+        return False
+    match = re.search(r"System\.HasAddon\(([^)]+)\)", text, re.IGNORECASE)
+    if match:
+        return _has_addon_folder(match.group(1).strip().strip("'\""))
     return False
 
 
-def executebuiltin(command):
-    _state.log_line("executebuiltin: " + str(command))
+_REPO_INDEX_CACHE = {}
+
+
+def _repo_sources():
+    """Repository (datadir, index_url) pairs: from installed repository
+    addons (their addon.xml carries separate info/index and datadir
+    elements, like Kodi itself) plus the bases Kotlin passed in via
+    CONFIG["repo_bases"] (the official Kodi repo is always included
+    from the Kotlin side)."""
+    sources = []
+    base_dir = _addons_dir()
+    if base_dir and os.path.isdir(base_dir):
+        try:
+            for name in sorted(os.listdir(base_dir)):
+                xml_path = os.path.join(base_dir, name, "addon.xml")
+                if not os.path.isfile(xml_path):
+                    continue
+                try:
+                    root = ET.parse(xml_path).getroot()
+                except Exception:
+                    continue
+                for ext in root.findall("extension"):
+                    if ext.attrib.get("point") != "xbmc.addon.repository":
+                        continue
+                    for dir_el in ext.findall("dir"):
+                        datadir = (dir_el.findtext("datadir") or "").strip()
+                        info_url = (dir_el.findtext("info") or "").strip()
+                        if datadir:
+                            sources.append((datadir.rstrip("/") + "/", info_url))
+        except Exception:
+            pass
+    for base in _state.CONFIG.get("repo_bases", []) or []:
+        text = str(base).strip()
+        if text.endswith(".xml") or text.endswith(".xml.gz"):
+            continue
+        if text and (text.startswith("http://") or text.startswith("https://")):
+            sources.append((text.rstrip("/") + "/", ""))
+    seen = []
+    for item in sources:
+        if item not in seen:
+            seen.append(item)
+    return seen
+
+
+def _fetch_index_root(datadir, info_url=""):
+    key = datadir + "|" + info_url
+    if key in _REPO_INDEX_CACHE:
+        return _REPO_INDEX_CACHE[key]
+    candidates = []
+    if info_url:
+        candidates.append(info_url)
+    candidates.append(datadir + "addons.xml.gz")
+    candidates.append(datadir + "addons.xml")
+    root = None
+    tried = []
+    for url in candidates:
+        if url in tried:
+            continue
+        tried.append(url)
+        try:
+            request = Request(url, headers={"User-Agent": "Stubebox-KodiLight"})
+            with urlopen(request, timeout=20) as response:
+                raw = response.read()
+            if raw[:2] == b"\x1f\x8b":
+                raw = gzip.decompress(raw)
+            root = ET.fromstring(raw)
+            break
+        except Exception:
+            continue
+    _REPO_INDEX_CACHE[key] = root
+    return root
+
+
+def _download_to(url, destination):
+    request = Request(url, headers={"User-Agent": "Stubebox-KodiLight"})
+    with urlopen(request, timeout=30) as response:
+        data = response.read()
+    with open(destination, "wb") as handle:
+        handle.write(data)
+
+
+def _extract_addon_zip(path, expected_id):
+    addons_dir = _addons_dir()
+    if not addons_dir:
+        return ""
+    with zipfile.ZipFile(path) as archive:
+        addon_xml_name = None
+        for name in archive.namelist():
+            normalized = name.replace("\\", "/")
+            if normalized == "addon.xml" or normalized.endswith("/addon.xml"):
+                addon_xml_name = normalized
+                break
+        if not addon_xml_name:
+            return ""
+        content = archive.read(addon_xml_name).decode("utf-8", "replace")
+        try:
+            root = ET.fromstring(content)
+            addon_id = root.attrib.get("id", "")
+        except Exception:
+            addon_id = ""
+        if expected_id and addon_id and addon_id != expected_id:
+            return ""
+        addon_id = addon_id or expected_id
+        if not addon_id:
+            return ""
+        prefix = addon_xml_name[:-len("addon.xml")]
+        destination = os.path.join(addons_dir, addon_id)
+        os.makedirs(destination, exist_ok=True)
+        for info in archive.infolist():
+            name = info.filename.replace("\\", "/")
+            if prefix:
+                if not name.startswith(prefix):
+                    continue
+                relative = name[len(prefix):]
+            else:
+                relative = name
+            if not relative or relative.endswith("/"):
+                continue
+            parts = [p for p in relative.split("/") if p and p != "."]
+            if ".." in parts:
+                continue
+            target = os.path.join(destination, *parts)
+            parent = os.path.dirname(target)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            with archive.open(info) as source, open(target, "wb") as output:
+                while True:
+                    chunk = source.read(65536)
+                    if not chunk:
+                        break
+                    output.write(chunk)
+    return addon_id
+
+
+def _register_module_path(addon_id):
+    base = os.path.join(_addons_dir(), addon_id) if _addons_dir() else ""
+    try:
+        root = ET.parse(os.path.join(base, "addon.xml")).getroot()
+        for ext in root.findall("extension"):
+            if ext.attrib.get("point") == "xbmc.python.module":
+                library = ext.attrib.get("library", "")
+                if library:
+                    lib_dir = os.path.normpath(os.path.join(base, library))
+                    if lib_dir not in sys.path:
+                        sys.path.insert(0, lib_dir)
+    except Exception:
+        pass
+    try:
+        importlib.invalidate_caches()
+    except Exception:
+        pass
+
+
+def _install_addon_sync(addon_id, depth=0):
+    """Synchronous InstallAddon(): find the addon in a known repository
+    index, install its non-optional sub-dependencies first (like Kodi),
+    download the zip and extract it into the addons folder. Returns
+    True when the addon folder exists afterwards."""
+    if not addon_id or addon_id.startswith("xbmc."):
+        return _has_addon_folder(addon_id)
+    if _has_addon_folder(addon_id):
+        return True
+    if depth > 3:
+        return False
+    for datadir, info_url in _repo_sources():
+        root = _fetch_index_root(datadir, info_url)
+        if root is None:
+            continue
+        node = None
+        for candidate in root.findall("addon"):
+            if candidate.attrib.get("id") == addon_id:
+                node = candidate
+                break
+        if node is None:
+            continue
+        version = node.attrib.get("version", "")
+        for req in node.findall("./requires/import"):
+            dep_id = req.attrib.get("addon", "")
+            if not dep_id or dep_id == addon_id or dep_id.startswith("xbmc."):
+                continue
+            if req.attrib.get("optional", "").lower() == "true":
+                continue
+            if not _has_addon_folder(dep_id):
+                _install_addon_sync(dep_id, depth + 1)
+        if not version:
+            continue
+        temp_dir = _state.CONFIG.get("temp_dir", "") or _addons_dir()
+        if not temp_dir:
+            continue
+        zip_url = "%s%s/%s-%s.zip" % (datadir, addon_id, addon_id, version)
+        try:
+            os.makedirs(temp_dir, exist_ok=True)
+            temp_zip = os.path.join(temp_dir, addon_id + "-" + version + ".zip")
+            _download_to(zip_url, temp_zip)
+            installed_id = _extract_addon_zip(temp_zip, addon_id)
+            try:
+                os.remove(temp_zip)
+            except Exception:
+                pass
+            if installed_id:
+                _register_module_path(installed_id)
+                return True
+        except Exception:
+            continue
+    return _has_addon_folder(addon_id)
+
+
+def executeJSONRPC(request):
+    req_id = 1
+    method = ""
+    params = {}
+    try:
+        payload = request if isinstance(request, dict) else json.loads(str(request))
+    except Exception:
+        payload = {}
+    if isinstance(payload, dict):
+        req_id = payload.get("id", 1)
+        method = str(payload.get("method", ""))
+        params = payload.get("params") or {}
+    result = None
+    error = None
+    if method == "Addons.GetAddonDetails":
+        addon_id = str(params.get("addonid", ""))
+        info = _installed_addon_info(addon_id)
+        if info:
+            result = {"addon": {
+                "addonid": addon_id,
+                "id": addon_id,
+                "name": info.get("name", addon_id),
+                "version": info.get("version", ""),
+                "enabled": True,
+                "type": "",
+                "path": os.path.join(_addons_dir(), addon_id) if _addons_dir() else "",
+            }}
+        else:
+            error = {"code": -32000, "message": "Addon not found"}
+    elif method == "Addons.SetAddonEnabled":
+        result = "OK"
+    elif method == "Addons.GetAddons":
+        addons = []
+        base_dir = _addons_dir()
+        if base_dir and os.path.isdir(base_dir):
+            for name in sorted(os.listdir(base_dir)):
+                info = _installed_addon_info(name)
+                if info:
+                    addons.append({"addonid": name, "id": name, "version": info.get("version", ""), "enabled": True})
+        result = {"addons": addons, "limits": {"start": 0, "end": len(addons), "total": len(addons)}}
+    elif method == "Settings.GetSettingValue":
+        result = {"value": True}
+    elif method == "JSONRPC.Ping":
+        result = "pong"
+    elif method == "Application.GetProperties":
+        result = {"version": {"major": 21, "minor": 0, "tag": "Omega", "revision": "21.0.0"}}
+    else:
+        error = {"code": -32601, "message": "Method not found"}
+    response = {"jsonrpc": "2.0", "id": req_id}
+    if error is not None:
+        response["error"] = error
+    else:
+        response["result"] = result
+    return json.dumps(response)
+
+
+def executebuiltin(command, *args, **kwargs):
     text = str(command)
     if text.startswith("Notification(") and text.endswith(")"):
         parts = [p.strip() for p in text[len("Notification("):-1].split(",")]
-        heading = parts[0] if parts else ""
-        message = parts[1] if len(parts) > 1 else ""
+        heading = parts[0].strip("'\"") if parts else ""
+        message = parts[1].strip("'\"") if len(parts) > 1 else ""
         note = (heading + ": " + message) if message else heading
         if note:
             _state.STATE.setdefault("notifications", []).append(note)
+        return
+    match = re.match(r"InstallAddon\(([^)]+)\)", text)
+    if match:
+        addon_id = match.group(1).strip().strip("'\"")
+        _state.log_line("InstallAddon: " + addon_id)
+        try:
+            _install_addon_sync(addon_id)
+        except Exception as error:
+            _state.log_line("InstallAddon failed: " + str(error))
+        return
+    _state.log_line("executebuiltin: " + text)
 
 
 def getGlobalSetting(key):
@@ -76,6 +396,14 @@ def getGlobalSetting(key):
 def getRegion(region):
     values = {"date": "%d.%m.%Y", "time": "%H:%M", "meridiem": "AM/PM"}
     return values.get(str(region), "")
+
+
+def getLanguage(*args, **kwargs):
+    return "de"
+
+
+def getSkinDir(*args, **kwargs):
+    return "skin.estuary"
 
 
 def version():

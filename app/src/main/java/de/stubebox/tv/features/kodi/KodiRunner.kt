@@ -91,6 +91,9 @@ object KodiRunner {
         val modulePaths = JSONArray()
         for (path in KodiStore.modulePathsFor(context, addon)) modulePaths.put(path)
         config.put("module_paths", modulePaths)
+        val repoBasesJson = JSONArray()
+        for (base in repoBases) repoBasesJson.put(base)
+        config.put("repo_bases", repoBasesJson)
         val settings = JSONObject()
         for ((key, value) in settingsOverrides(context, addon.id)) settings.put(key, value)
         config.put("settings", settings)
@@ -118,7 +121,7 @@ object KodiRunner {
                     val lateObj = JSONObject(rawText)
                     lastArrayText(lateObj.optJSONArray("notifications")) ?: lastArrayText(lateObj.optJSONArray("logs"))
                 }
-                return KodiRunOutcome(errorLine = context.getString(R.string.kodi_timeout), endedEmpty = true, note = depNote ?: lateNote)
+                return KodiRunOutcome(errorLine = context.getString(R.string.kodi_timeout), endedEmpty = true, note = listOfNotNull(lateNote, depNote).distinct().joinToString(" · ").ifBlank { null })
             }
             val rootObj = JSONObject(raw)
         val changed = rootObj.optJSONObject("settingsChanged")
@@ -141,7 +144,7 @@ object KodiRunner {
             if (target != null) return KodiRunOutcome(playTarget = target)
         }
         val pluginNote = lastArrayText(rootObj.optJSONArray("notifications")) ?: lastArrayText(rootObj.optJSONArray("logs"))
-        val note = depNote ?: pluginNote
+        val note = listOfNotNull(pluginNote, depNote).distinct().joinToString(" · ").ifBlank { null }
         val items = parseItems(rootObj)
         if (items.isNotEmpty() || rootObj.optBoolean("ended")) {
             return KodiRunOutcome(items = items, endedEmpty = items.isEmpty(), note = note)

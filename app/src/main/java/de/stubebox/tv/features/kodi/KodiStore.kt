@@ -148,7 +148,7 @@ object KodiStore {
             isPlugin = isPlugin,
             iconFile = iconFile,
             fanartFile = fanartFile,
-            repoBaseUrl = if (isRepository) KodiRepository.normalizeBase(repoInfo.ifBlank { repoDatadir }).ifBlank { null } else null,
+            repoBaseUrl = if (isRepository) KodiRepository.normalizeBase(repoDatadir.ifBlank { repoInfo }).ifBlank { null } else null,
             folder = folder,
         )
     }
@@ -297,9 +297,18 @@ object KodiRepository {
     fun fetchIndex(baseUrl: String): List<KodiRepoAddon> {
         val base = baseUrl.trimEnd(SLASH)
         try {
-            return fetchCompressed(base + SLASH + "addons.xml.gz", baseUrl)
+            try {
+                return fetchCompressed(base + SLASH + "addons.xml.gz", baseUrl)
+            } catch (failure: Exception) {
+                return fetchPlain(base + SLASH + "addons.xml", baseUrl)
+            }
         } catch (failure: Exception) {
-            return fetchPlain(base + SLASH + "addons.xml", baseUrl)
+            // Some repositories keep their index one level above the zip
+            // datadir (e.g. a zips folder). Walk up like Kodi separate
+            // info and datadir handling, but keep zip downloads on baseUrl.
+            val parent = base.substringBeforeLast(SLASH)
+            if (parent == base || parent.isBlank() || !parent.contains(SLASH)) throw failure
+            return fetchIndex(parent).map { it.copy(sourceBaseUrl = baseUrl) }
         }
     }
 
@@ -396,7 +405,7 @@ object KodiRepository {
                         KodiRepoAddon(
                             id, cleanMarkup(name).ifBlank { id }, version, library, iconUrl, fanartUrl,
                             isRepository = true,
-                            repoBaseUrl = KodiRepository.normalizeBase(repoInfo.ifBlank { repoDatadir }).ifBlank { null },
+                            repoBaseUrl = KodiRepository.normalizeBase(repoDatadir.ifBlank { repoInfo }).ifBlank { null },
                             sourceBaseUrl = sourceBase,
                         ),
                     )

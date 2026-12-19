@@ -117,7 +117,9 @@ class Dialog:
         return True
 
     def yesno(self, *args, **kwargs):
-        return True
+        # Unattended directory runs must never auto-confirm: "No" is the
+        # safe default for update/repair/delete prompts.
+        return False
 
     def notification(self, *args, **kwargs):
         heading = str(args[0]) if args else str(kwargs.get("heading", ""))
@@ -175,7 +177,19 @@ class DialogProgressBG(DialogProgress):
 
 class Window:
     def __init__(self, *args, **kwargs):
-        pass
+        self._window_id = str(args[0]) if args else "10001"
+
+    def getProperty(self, key):
+        props = _state.STATE.setdefault("window_properties", {})
+        return props.get(self._window_id + ":" + str(key), "")
+
+    def setProperty(self, key, value):
+        props = _state.STATE.setdefault("window_properties", {})
+        props[self._window_id + ":" + str(key)] = str(value)
+
+    def clearProperty(self, key):
+        props = _state.STATE.setdefault("window_properties", {})
+        props.pop(self._window_id + ":" + str(key), None)
 
     def __getattr__(self, name):
         return _noop
