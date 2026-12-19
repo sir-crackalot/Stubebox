@@ -134,7 +134,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                 status = doneText
             } else if (outcome.errorLine == null) {
                 dirStack = dirStack + KodiDirFrame(title = frameTitle, addon = addon, items = outcome.items)
-                status = doneText
+                status = if (outcome.items.isEmpty()) outcome.note ?: doneText else doneText
             } else {
                 status = failedText + separator + outcome.errorLine
             }

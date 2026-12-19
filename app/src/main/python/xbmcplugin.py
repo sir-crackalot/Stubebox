@@ -37,7 +37,7 @@ def _item_data(listitem):
     return data
 
 
-def addDirectoryItem(handle, url, listitem=None, isFolder=False, totalItems=0):
+def addDirectoryItem(handle, url, listitem=None, isFolder=False, totalItems=0, **kwargs):
     _state.STATE.setdefault("items", []).append({
         "url": str(url),
         "isFolder": bool(isFolder),

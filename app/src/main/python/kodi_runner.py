@@ -85,6 +85,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
         "succeeded": bool(state.get("succeeded", True)),
         "error": error,
         "logs": state.get("logs", [])[-80:],
+        "notifications": state.get("notifications", []),
         "settingsChanged": state.get("settings_dirty", {}),
         "content": state.get("content", ""),
     })

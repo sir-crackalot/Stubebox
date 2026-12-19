@@ -120,7 +120,12 @@ class Dialog:
         return True
 
     def notification(self, *args, **kwargs):
-        _state.log_line("Dialog.notification: " + " ".join(str(a) for a in args[:2]))
+        heading = str(args[0]) if args else str(kwargs.get("heading", ""))
+        message = str(args[1]) if len(args) > 1 else str(kwargs.get("message", ""))
+        _state.log_line("Dialog.notification: " + heading + " " + message)
+        note = (heading + ": " + message) if message else heading
+        if note.strip():
+            _state.STATE.setdefault("notifications", []).append(note.strip())
 
     def select(self, *args, **kwargs):
         return -1

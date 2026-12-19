@@ -12,6 +12,9 @@ LOGERROR = 4
 LOGFATAL = 5
 LOGNONE = 6
 
+# Kodi exposes this as a plain bool attribute; plugins poll it in loops.
+abortRequested = False
+
 PLAYER_CORE_AUTO = 0
 PLAYER_CORE_MPLAYER = 1
 PLAYER_CORE_DVDPLAYER = 2
@@ -55,10 +58,23 @@ def getCondVisibility(condition):
 
 def executebuiltin(command):
     _state.log_line("executebuiltin: " + str(command))
+    text = str(command)
+    if text.startswith("Notification(") and text.endswith(")"):
+        parts = [p.strip() for p in text[len("Notification("):-1].split(",")]
+        heading = parts[0] if parts else ""
+        message = parts[1] if len(parts) > 1 else ""
+        note = (heading + ": " + message) if message else heading
+        if note:
+            _state.STATE.setdefault("notifications", []).append(note)
 
 
 def getGlobalSetting(key):
     return ""
+
+
+def getRegion(region):
+    values = {"date": "%d.%m.%Y", "time": "%H:%M", "meridiem": "AM/PM"}
+    return values.get(str(region), "")
 
 
 def version():

@@ -106,3 +106,47 @@ class File:
 
 def __getattr__(name):
     return _noop
+
+class VFS:
+    """Kodi Omega style instance API delegating to the module functions."""
+
+    def translatePath(self, path):
+        return translatePath(path)
+
+    def exists(self, path):
+        return exists(path)
+
+    def mkdir(self, path, recursive=False):
+        try:
+            if recursive:
+                mkdirs(path)
+            else:
+                mkdir(path)
+            return True
+        except Exception:
+            return False
+
+    def mkdirs(self, path):
+        return self.mkdir(path, recursive=True)
+
+    def rmdir(self, path, recursive=False):
+        try:
+            rmdir(path, recursive)
+            return True
+        except Exception:
+            return False
+
+    def delete(self, path):
+        return delete(path)
+
+    def rename(self, source, dest):
+        return rename(source, dest)
+
+    def copy(self, source, dest):
+        return copy(source, dest)
+
+    def listdir(self, path):
+        return listdir(path)
+
+    def stat(self, path):
+        return stat(path)

@@ -6,6 +6,7 @@ import de.stubebox.tv.core.network.StreamHeaders
 import java.io.File
 import java.net.URLDecoder
 import java.util.concurrent.atomic.AtomicInteger
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** A playable target handed from the Kodi runner to the shell player. */
@@ -33,6 +34,7 @@ data class KodiRunOutcome(
     val playTarget: KodiPlayTarget? = null,
     val errorLine: String? = null,
     val endedEmpty: Boolean = false,
+    val note: String? = null,
 )
 
 /**
@@ -110,12 +112,13 @@ object KodiRunner {
             val target = playTargetFrom(url, item, addon.name)
             if (target != null) return KodiRunOutcome(playTarget = target)
         }
+        val note = lastArrayText(rootObj.optJSONArray("notifications")) ?: lastArrayText(rootObj.optJSONArray("logs"))
         val items = parseItems(rootObj)
         if (items.isNotEmpty() || rootObj.optBoolean("ended")) {
-            return KodiRunOutcome(items = items, endedEmpty = items.isEmpty())
+            return KodiRunOutcome(items = items, endedEmpty = items.isEmpty(), note = note)
         }
         val error = rootObj.optString("error").ifBlank { null }
-        return KodiRunOutcome(errorLine = error?.let { lastNonBlankLine(it) }, endedEmpty = true)
+        return KodiRunOutcome(errorLine = error?.let { lastNonBlankLine(it) }, endedEmpty = true, note = note)
     }
 
     fun directTarget(url: String, title: String?): KodiPlayTarget =
@@ -185,6 +188,11 @@ object KodiRunner {
                 into[key] = value
             }
         }
+    }
+
+    private fun lastArrayText(array: JSONArray?): String? {
+        if (array == null || array.length() == 0) return null
+        return array.optString(array.length() - 1).ifBlank { null }
     }
 
     private fun lastNonBlankLine(text: String): String? =
