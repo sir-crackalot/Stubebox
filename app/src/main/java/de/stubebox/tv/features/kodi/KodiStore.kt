@@ -232,7 +232,7 @@ object KodiStore {
             if (index == null) {
                 index = bases.flatMap { base -> runCatching { KodiRepository.fetchIndex(base) }.getOrDefault(emptyList()) }
             }
-            return index.orEmpty()
+            return index ?: emptyList()
         }
         fun resolve(current: KodiInstalledAddon, depth: Int) {
             if (depth > 4) return
