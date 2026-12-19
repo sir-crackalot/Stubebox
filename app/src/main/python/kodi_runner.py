@@ -1,4 +1,5 @@
 """Bridge between Kotlin (KodiRunner) and the running Kodi plugin."""
+import importlib
 import io
 import json
 import os
@@ -20,12 +21,39 @@ def configure(config_json):
 
 
 def _purge_addon_modules(addon_path):
-    prefix = os.path.abspath(addon_path) + os.sep
+    # Remove modules of ALL installed addons (not just the current one):
+    # addon code stays in sys.modules across runs inside this process, and
+    # a stale top-level "resources" package from a previous addon
+    # would otherwise shadow this addon's own resources/lib imports.
+    # Namespace packages have __file__ = None, so also inspect __path__.
+    # NOTE: read __path__ via __dict__ and compare the underlying _path
+    # list without evaluating the _NamespacePath itself - evaluating it
+    # recalculates from sys.modules and raises KeyError once the parent
+    # package was already removed. Some sys.modules entries have no
+    # __dict__ at all, so guard the access.
+    addons_dir = _state.CONFIG.get("addons_dir", "")
+    root = os.path.abspath(addons_dir) if addons_dir else os.path.abspath(addon_path)
+    prefix = root + os.sep
     for name in list(sys.modules.keys()):
         mod = sys.modules.get(name)
-        mod_file = getattr(mod, "__file__", None)
+        if mod is None:
+            continue
+        try:
+            mod_dict = mod.__dict__
+        except Exception:
+            continue
+        mod_file = mod_dict.get("__file__")
         if mod_file and os.path.abspath(mod_file).startswith(prefix):
             del sys.modules[name]
+            continue
+        mod_path = mod_dict.get("__path__")
+        if mod_path is not None:
+            try:
+                paths = getattr(mod_path, "_path", mod_path)
+                if any(os.path.abspath(str(p)).startswith(prefix) for p in paths):
+                    del sys.modules[name]
+            except Exception:
+                pass
 
 
 def run_plugin(addon_path, entry_name, plugin_url, handle, query):
@@ -55,6 +83,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
         except Exception:
             pass
         try:
+            importlib.invalidate_caches()
             runpy.run_path(entry, run_name="__main__")
         except SystemExit:
             pass

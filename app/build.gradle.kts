@@ -263,6 +263,12 @@ chaquopy {
         pip {
             install("requests")
             install("beautifulsoup4")
+            install("six")
+            install("python-dateutil")
+            install("simplejson")
+            install("pytz")
+            install("iso8601")
+            install("future")
         }
     }
 }
