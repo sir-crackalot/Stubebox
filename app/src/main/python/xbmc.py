@@ -12,8 +12,9 @@ LOGERROR = 4
 LOGFATAL = 5
 LOGNONE = 6
 
-# Kodi exposes this as a plain bool attribute; plugins poll it in loops.
-abortRequested = False
+# Kodi exposes abortRequested as a plain bool attribute; plugins poll it
+# in loops. It is served by the module __getattr__ below from the shared
+# state, so the runner watchdog can flip it during a run.
 
 PLAYER_CORE_AUTO = 0
 PLAYER_CORE_MPLAYER = 1
@@ -108,16 +109,20 @@ class Monitor:
         pass
 
     def abortRequested(self):
-        return False
+        return bool(_state.STATE.get("abort", False))
 
     def waitForAbort(self, timeout=1):
         try:
             seconds = float(timeout)
         except Exception:
             seconds = 1.0
-        if seconds > 0:
-            time.sleep(min(seconds, 0.25))
-        return False
+        deadline = time.monotonic() + max(0.0, seconds)
+        while not _state.STATE.get("abort", False):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(0.1, remaining))
+        return bool(_state.STATE.get("abort", False))
 
     def onAbortRequested(self):
         pass
@@ -238,6 +243,8 @@ class Keyboard:
 
 
 def __getattr__(name):
+    if name == "abortRequested":
+        return bool(_state.STATE.get("abort", False))
     def _noop(*args, **kwargs):
         return None
     return _noop

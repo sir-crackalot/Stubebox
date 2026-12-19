@@ -2,9 +2,14 @@ package de.stubebox.tv.features.kodi
 
 import android.content.Context
 import com.chaquo.python.Python
+import de.stubebox.tv.R
 import de.stubebox.tv.core.network.StreamHeaders
 import java.io.File
 import java.net.URLDecoder
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONArray
 import org.json.JSONObject
@@ -45,6 +50,9 @@ data class KodiRunOutcome(
 object KodiRunner {
 
     private val handleCounter = AtomicInteger(1)
+
+    private const val RUN_TIMEOUT_SEC = 120L
+    private const val ABORT_GRACE_SEC = 15L
 
     fun settingsOverrides(context: Context, addonId: String): Map<String, String> {
         val raw = prefs(context, addonId).getString(KEY_VALUES, null) ?: return emptyMap()
@@ -88,15 +96,30 @@ object KodiRunner {
         val module = Python.getInstance().getModule("kodi_runner")
         module.callAttr("configure", config.toString())
         val handle = handleCounter.getAndIncrement()
-        val raw = module.callAttr(
-            "run_plugin",
-            addon.folder.absolutePath,
-            addon.library.ifBlank { "default.py" },
-            pluginUrl,
-            handle,
-            query,
-        ).toString()
-        val rootObj = JSONObject(raw)
+        val executor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable).apply { isDaemon = true } }
+        try {
+            val future = executor.submit(Callable {
+                module.callAttr(
+                    "run_plugin",
+                    addon.folder.absolutePath,
+                    addon.library.ifBlank { "default.py" },
+                    pluginUrl,
+                    handle,
+                    query,
+                ).toString()
+            })
+            val raw = try {
+                future.get(RUN_TIMEOUT_SEC, TimeUnit.SECONDS)
+            } catch (timedOut: TimeoutException) {
+                runCatching { module.callAttr("request_abort") }
+                val lateRaw = runCatching { future.get(ABORT_GRACE_SEC, TimeUnit.SECONDS) }.getOrNull()
+                val lateNote = lateRaw?.let { rawText ->
+                    val lateObj = JSONObject(rawText)
+                    lastArrayText(lateObj.optJSONArray("notifications")) ?: lastArrayText(lateObj.optJSONArray("logs"))
+                }
+                return KodiRunOutcome(errorLine = context.getString(R.string.kodi_timeout), endedEmpty = true, note = lateNote)
+            }
+            val rootObj = JSONObject(raw)
         val changed = rootObj.optJSONObject("settingsChanged")
         if (changed != null && changed.length() > 0) {
             val values = LinkedHashMap<String, String>()
@@ -122,7 +145,10 @@ object KodiRunner {
             return KodiRunOutcome(items = items, endedEmpty = items.isEmpty(), note = note)
         }
         val error = rootObj.optString("error").ifBlank { null }
-        return KodiRunOutcome(errorLine = error?.let { lastNonBlankLine(it) }, endedEmpty = true, note = note)
+            return KodiRunOutcome(errorLine = error?.let { lastNonBlankLine(it) }, endedEmpty = true, note = note)
+        } finally {
+            executor.shutdownNow()
+        }
     }
 
     fun directTarget(url: String, title: String?): KodiPlayTarget =

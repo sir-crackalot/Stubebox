@@ -13,6 +13,8 @@ import org.xmlpull.v1.XmlPullParserFactory
 
 private const val SLASH = '/'
 private const val PLUGIN_POINT = "xbmc.python.pluginsource"
+private const val SCRIPT_POINT = "xbmc.python.script"
+private const val CONTEXT_PREFIX = "xbmc.context."
 private const val PREFS_NAME = "kodi_light"
 private const val PREFS_ENABLED = "enabled"
 private const val PREFS_REPOS = "repositories"
@@ -107,10 +109,11 @@ object KodiStore {
                         name = parser.getAttributeValue(null, "name").orEmpty()
                         version = parser.getAttributeValue(null, "version").orEmpty()
                     } else if (inAddon && tag == "extension") {
-                        if (parser.getAttributeValue(null, "point") == PLUGIN_POINT) {
+                        val point = parser.getAttributeValue(null, "point").orEmpty()
+                        if (point == PLUGIN_POINT || point == SCRIPT_POINT || point.startsWith(CONTEXT_PREFIX)) {
                             isPlugin = true
                             library = parser.getAttributeValue(null, "library").orEmpty()
-                        } else if (parser.getAttributeValue(null, "point") == REPO_POINT) {
+                        } else if (point == REPO_POINT) {
                             isRepository = true
                         }
                     } else if (inAddon && tag == "asset") {

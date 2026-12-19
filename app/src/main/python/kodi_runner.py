@@ -4,6 +4,7 @@ import io
 import json
 import os
 import runpy
+import socket
 import sys
 import traceback
 
@@ -56,6 +57,12 @@ def _purge_addon_modules(addon_path):
                 pass
 
 
+def request_abort():
+    _state.STATE["abort"] = True
+    _state.log_line("abort requested by runner watchdog")
+    return "ok"
+
+
 def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     _state.reset()
     _state.STATE["current_handle"] = handle
@@ -79,6 +86,11 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     extra_paths = [p for p in _state.CONFIG.get("module_paths", []) if p and p not in sys.path]
     for p in extra_paths:
         sys.path.insert(0, p)
+    old_socket_timeout = socket.getdefaulttimeout()
+    try:
+        socket.setdefaulttimeout(60.0)
+    except Exception:
+        pass
     try:
         sys.stdout = buffer
         sys.stderr = buffer
@@ -94,6 +106,10 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
         except BaseException:
             error = traceback.format_exc()
     finally:
+        try:
+            socket.setdefaulttimeout(old_socket_timeout)
+        except Exception:
+            pass
         sys.stdout = old_stdout
         sys.stderr = old_stderr
         sys.argv = old_argv
