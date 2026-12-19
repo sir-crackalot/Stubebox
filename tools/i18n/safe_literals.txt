@@ -1563,3 +1563,5 @@
 3	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	·
 1	file-path	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	addons.xml
 1	json	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	repo_bases
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	optional
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	true

@@ -154,10 +154,16 @@ object KodiStore {
     }
 
     /** Dependency addon ids declared via requires/import elements in this addon's addon.xml. */
-    fun requiresOf(folder: File): List<String> {
+    fun requiresOf(folder: File): List<String> = requiresWithOptional(folder).map { it.first }
+
+    /** Dependency ids declared optional=true: install when available, never report missing. */
+    fun optionalRequiresOf(folder: File): Set<String> =
+        requiresWithOptional(folder).filter { it.second }.map { it.first }.toSet()
+
+    private fun requiresWithOptional(folder: File): List<Pair<String, Boolean>> {
         val xml = File(folder, "addon.xml")
         if (!xml.isFile) return emptyList()
-        val result = mutableListOf<String>()
+        val result = mutableListOf<Pair<String, Boolean>>()
         var inRequires = false
         val parser = XmlPullParserFactory.newInstance().newPullParser()
         xml.inputStream().use { input ->
@@ -170,7 +176,8 @@ object KodiStore {
                         inRequires = true
                     } else if (inRequires && tag == "import") {
                         val depId = parser.getAttributeValue(null, "addon").orEmpty()
-                        if (depId.isNotBlank()) result.add(depId)
+                        val optional = parser.getAttributeValue(null, "optional")
+                        if (depId.isNotBlank()) result.add(Pair(depId, optional.equals("true", ignoreCase = true)))
                     }
                 } else if (event == XmlPullParser.END_TAG && parser.name == "requires") {
                     inRequires = false
@@ -251,6 +258,7 @@ object KodiStore {
         fun resolve(current: KodiInstalledAddon, depth: Int) {
             if (depth > 4) return
             val deps = requiresOf(current.folder)
+            val optionalDeps = optionalRequiresOf(current.folder)
             if (depth == 0 && deps.isEmpty()) {
                 report.add("no declared dependencies: " + current.id)
             }
@@ -266,7 +274,7 @@ object KodiStore {
                 }
                 val entry = repoIndex().firstOrNull { it.id == depId }
                 if (entry == null) {
-                    report.add("missing: " + depId + ": not in repositories")
+                    if (depId !in optionalDeps) report.add("missing: " + depId + ": not in repositories")
                     continue
                 }
                 val base = entry.sourceBaseUrl.ifBlank { bases.firstOrNull().orEmpty() }
