@@ -70,11 +70,15 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     old_stderr = sys.stderr
     buffer = io.StringIO()
     error = None
-    sys.argv = [entry, plugin_url, str(handle), query or ""]
+    # Kodi convention: argv[0]=entry path, argv[1]=handle, argv[2]=plugin url, argv[3]=query string.
+    sys.argv = [entry, str(handle), plugin_url, query or ""]
     inserted = False
     if addon_abs not in sys.path:
         sys.path.insert(0, addon_abs)
         inserted = True
+    extra_paths = [p for p in _state.CONFIG.get("module_paths", []) if p and p not in sys.path]
+    for p in extra_paths:
+        sys.path.insert(0, p)
     try:
         sys.stdout = buffer
         sys.stderr = buffer
@@ -100,6 +104,11 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
         if inserted:
             try:
                 sys.path.remove(addon_abs)
+            except ValueError:
+                pass
+        for p in extra_paths:
+            try:
+                sys.path.remove(p)
             except ValueError:
                 pass
     for line in buffer.getvalue().splitlines():

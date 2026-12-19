@@ -122,7 +122,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
         status = loadingText
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
-                runCatching { KodiRunner.run(context, addon, pluginUrl, query) }.getOrElse { e ->
+                runCatching { KodiRunner.run(context, addon, pluginUrl, query, repoBases) }.getOrElse { e ->
                     KodiRunOutcome(errorLine = e.message ?: e.javaClass.simpleName, endedEmpty = true)
                 }
             }

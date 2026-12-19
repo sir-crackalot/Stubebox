@@ -99,6 +99,72 @@ def getUserAgent():
     return ""
 
 
+class Monitor:
+    """Kodi monitor API stub. Plugins subclass this or poll instances
+    via abortRequested()/waitForAbort(); both must be real callables
+    returning False (never aborting inside a directory run)."""
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def abortRequested(self):
+        return False
+
+    def waitForAbort(self, timeout=1):
+        try:
+            seconds = float(timeout)
+        except Exception:
+            seconds = 1.0
+        if seconds > 0:
+            time.sleep(min(seconds, 0.25))
+        return False
+
+    def onAbortRequested(self):
+        pass
+
+    def onSettingsChanged(self):
+        pass
+
+    def onNotification(self, *args, **kwargs):
+        pass
+
+    def __getattr__(self, name):
+        def _noop(*args, **kwargs):
+            return None
+        return _noop
+
+
+class PlayList:
+    """Minimal playlist stub (empty; directory runs do not queue)."""
+
+    def __init__(self, playlist_id=None, *args, **kwargs):
+        self._playlist_id = playlist_id
+        self._items = []
+
+    def getPlayList(self):
+        return list(self._items)
+
+    def size(self):
+        return len(self._items)
+
+    def __len__(self):
+        return len(self._items)
+
+    def clear(self):
+        self._items = []
+
+    def add(self, *args, **kwargs):
+        pass
+
+    def remove(self, *args, **kwargs):
+        pass
+
+    def __getattr__(self, name):
+        def _noop(*args, **kwargs):
+            return None
+        return _noop
+
+
 class Player:
     def __init__(self, *args, **kwargs):
         pass

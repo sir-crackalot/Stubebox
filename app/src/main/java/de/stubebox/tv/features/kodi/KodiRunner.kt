@@ -67,8 +67,9 @@ object KodiRunner {
     private fun prefs(context: Context, addonId: String) =
         context.getSharedPreferences(PREFS_PREFIX + addonId, Context.MODE_PRIVATE)
 
-    fun run(context: Context, addon: KodiInstalledAddon, pluginUrl: String, query: String): KodiRunOutcome {
+    fun run(context: Context, addon: KodiInstalledAddon, pluginUrl: String, query: String, repoBases: List<String> = emptyList()): KodiRunOutcome {
         KodiPython.ensureStarted(context)
+        runCatching { KodiStore.ensureDependencies(context, addon, repoBases) }
         val root = KodiStore.rootDir(context)
         val tempDir = File(context.cacheDir, "kodi/temp").apply { mkdirs() }
         val userdataDir = File(root, "userdata").apply { mkdirs() }
@@ -78,6 +79,9 @@ object KodiRunner {
         config.put("userdata_dir", userdataDir.absolutePath)
         config.put("home_dir", File(root, "home").absolutePath)
         config.put("root_dir", root.absolutePath)
+        val modulePaths = JSONArray()
+        for (path in KodiStore.modulePathsFor(context, addon)) modulePaths.put(path)
+        config.put("module_paths", modulePaths)
         val settings = JSONObject()
         for ((key, value) in settingsOverrides(context, addon.id)) settings.put(key, value)
         config.put("settings", settings)

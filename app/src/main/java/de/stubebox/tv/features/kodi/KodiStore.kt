@@ -147,6 +147,112 @@ object KodiStore {
             folder = folder,
         )
     }
+
+    /** Dependency addon ids declared via requires/import elements in this addon's addon.xml. */
+    fun requiresOf(folder: File): List<String> {
+        val xml = File(folder, "addon.xml")
+        if (!xml.isFile) return emptyList()
+        val result = mutableListOf<String>()
+        var inRequires = false
+        val parser = XmlPullParserFactory.newInstance().newPullParser()
+        xml.inputStream().use { input ->
+            parser.setInput(input, null)
+            var event = parser.eventType
+            while (event != XmlPullParser.END_DOCUMENT) {
+                if (event == XmlPullParser.START_TAG) {
+                    val tag = parser.name
+                    if (tag == "requires") {
+                        inRequires = true
+                    } else if (inRequires && tag == "import") {
+                        val depId = parser.getAttributeValue(null, "addon").orEmpty()
+                        if (depId.isNotBlank()) result.add(depId)
+                    }
+                } else if (event == XmlPullParser.END_TAG && parser.name == "requires") {
+                    inRequires = false
+                }
+                event = parser.next()
+            }
+        }
+        return result
+    }
+
+    /** Directory to put on the python path so this addon's module can be imported. */
+    fun moduleLibraryDir(addon: KodiInstalledAddon): String {
+        val xml = File(addon.folder, "addon.xml")
+        var library = ""
+        if (xml.isFile) {
+            val parser = XmlPullParserFactory.newInstance().newPullParser()
+            xml.inputStream().use { input ->
+                parser.setInput(input, null)
+                var event = parser.eventType
+                while (event != XmlPullParser.END_DOCUMENT && library.isEmpty()) {
+                    if (event == XmlPullParser.START_TAG && parser.name == "extension" && parser.getAttributeValue(null, "point") == "xbmc.python.module") {
+                        library = parser.getAttributeValue(null, "library").orEmpty()
+                    }
+                    event = parser.next()
+                }
+            }
+        }
+        if (library.isBlank()) return addon.folder.absolutePath
+        val libFile = File(addon.folder, library)
+        return when {
+            libFile.isDirectory -> libFile.absolutePath
+            libFile.isFile -> libFile.parentFile?.absolutePath ?: addon.folder.absolutePath
+            else -> addon.folder.absolutePath
+        }
+    }
+
+    /** Transitive module library dirs of everything this addon depends on (installed ones). */
+    fun modulePathsFor(context: Context, addon: KodiInstalledAddon): List<String> {
+        val byId = installed(context).associateBy { it.id }
+        val out = LinkedHashSet<String>()
+        val visited = mutableSetOf(addon.id)
+        fun visit(current: KodiInstalledAddon) {
+            for (depId in requiresOf(current.folder)) {
+                if (!visited.add(depId)) continue
+                val dep = byId[depId] ?: continue
+                out.add(moduleLibraryDir(dep))
+                visit(dep)
+            }
+        }
+        visit(addon)
+        return out.toList()
+    }
+
+    /**
+     * Installs missing dependency addons declared via requires elements
+     * from the given repository bases (Kodi behaviour), recursively,
+     * depth-limited. Core addons (xbmc.*) are skipped - the shim provides them.
+     */
+    fun ensureDependencies(context: Context, addon: KodiInstalledAddon, bases: List<String>) {
+        if (bases.isEmpty()) return
+        val visited = mutableSetOf(addon.id)
+        var index: List<KodiRepoAddon>? = null
+        fun repoIndex(): List<KodiRepoAddon> {
+            if (index == null) {
+                index = bases.flatMap { base -> runCatching { KodiRepository.fetchIndex(base) }.getOrDefault(emptyList()) }
+            }
+            return index.orEmpty()
+        }
+        fun resolve(current: KodiInstalledAddon, depth: Int) {
+            if (depth > 4) return
+            for (depId in requiresOf(current.folder)) {
+                if (depId.startsWith("xbmc.")) continue
+                if (!visited.add(depId)) continue
+                val installedDep = installed(context).firstOrNull { it.id == depId }
+                if (installedDep != null) {
+                    resolve(installedDep, depth + 1)
+                    continue
+                }
+                val entry = repoIndex().firstOrNull { it.id == depId } ?: continue
+                val base = entry.sourceBaseUrl.ifBlank { bases.firstOrNull().orEmpty() }
+                if (base.isBlank()) continue
+                runCatching { KodiInstaller.install(context, entry, base) }
+                installed(context).firstOrNull { it.id == depId }?.let { resolve(it, depth + 1) }
+            }
+        }
+        resolve(addon, 0)
+    }
 }
 
 /** Reads a Kodi repository index (addons.xml.gz) and keeps the pluginsource entries. */
