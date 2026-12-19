@@ -1552,3 +1552,12 @@
 1	protocol	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	xbmc.python.script
 1	protocol	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	xbmc.context.
 1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	request_abort
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	missing: 
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	: not in repositories
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	install failed: 
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	repository index failed: 
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	no declared dependencies: 
+2	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	 - 
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	inputstream.
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	visualization.
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	 · 

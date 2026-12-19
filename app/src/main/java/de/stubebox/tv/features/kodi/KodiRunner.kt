@@ -77,7 +77,8 @@ object KodiRunner {
 
     fun run(context: Context, addon: KodiInstalledAddon, pluginUrl: String, query: String, repoBases: List<String> = emptyList()): KodiRunOutcome {
         KodiPython.ensureStarted(context)
-        runCatching { KodiStore.ensureDependencies(context, addon, repoBases) }
+        val depReport = runCatching { KodiStore.ensureDependencies(context, addon, repoBases) }.getOrDefault(emptyList())
+        val depNote = depReport.joinToString(" · ").ifBlank { null }
         val root = KodiStore.rootDir(context)
         val tempDir = File(context.cacheDir, "kodi/temp").apply { mkdirs() }
         val userdataDir = File(root, "userdata").apply { mkdirs() }
@@ -117,7 +118,7 @@ object KodiRunner {
                     val lateObj = JSONObject(rawText)
                     lastArrayText(lateObj.optJSONArray("notifications")) ?: lastArrayText(lateObj.optJSONArray("logs"))
                 }
-                return KodiRunOutcome(errorLine = context.getString(R.string.kodi_timeout), endedEmpty = true, note = lateNote)
+                return KodiRunOutcome(errorLine = context.getString(R.string.kodi_timeout), endedEmpty = true, note = depNote ?: lateNote)
             }
             val rootObj = JSONObject(raw)
         val changed = rootObj.optJSONObject("settingsChanged")
@@ -139,7 +140,8 @@ object KodiRunner {
             val target = playTargetFrom(url, item, addon.name)
             if (target != null) return KodiRunOutcome(playTarget = target)
         }
-        val note = lastArrayText(rootObj.optJSONArray("notifications")) ?: lastArrayText(rootObj.optJSONArray("logs"))
+        val pluginNote = lastArrayText(rootObj.optJSONArray("notifications")) ?: lastArrayText(rootObj.optJSONArray("logs"))
+        val note = depNote ?: pluginNote
         val items = parseItems(rootObj)
         if (items.isNotEmpty() || rootObj.optBoolean("ended")) {
             return KodiRunOutcome(items = items, endedEmpty = items.isEmpty(), note = note)

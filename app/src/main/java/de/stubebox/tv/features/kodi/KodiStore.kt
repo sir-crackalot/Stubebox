@@ -227,36 +227,58 @@ object KodiStore {
     /**
      * Installs missing dependency addons declared via requires elements
      * from the given repository bases (Kodi behaviour), recursively,
-     * depth-limited. Core addons (xbmc.*) are skipped - the shim provides them.
+     * depth-limited. Core addons (xbmc.*) and binary addons
+     * (inputstream.*, visualization.*) are skipped - the shim and the
+     * player provide those. Returns a short report of every dependency
+     * that could not be satisfied, for the on-screen status line.
      */
-    fun ensureDependencies(context: Context, addon: KodiInstalledAddon, bases: List<String>) {
-        if (bases.isEmpty()) return
+    fun ensureDependencies(context: Context, addon: KodiInstalledAddon, bases: List<String>): List<String> {
+        val report = mutableListOf<String>()
+        if (bases.isEmpty()) return report
         val visited = mutableSetOf(addon.id)
         var index: List<KodiRepoAddon>? = null
         fun repoIndex(): List<KodiRepoAddon> {
             if (index == null) {
-                index = bases.flatMap { base -> runCatching { KodiRepository.fetchIndex(base) }.getOrDefault(emptyList()) }
+                index = bases.flatMap { base ->
+                    runCatching { KodiRepository.fetchIndex(base) }.getOrElse { failure ->
+                        report.add("repository index failed: " + base + " - " + (failure.message ?: failure.javaClass.simpleName))
+                        emptyList()
+                    }
+                }
             }
             return index ?: emptyList()
         }
         fun resolve(current: KodiInstalledAddon, depth: Int) {
             if (depth > 4) return
-            for (depId in requiresOf(current.folder)) {
+            val deps = requiresOf(current.folder)
+            if (depth == 0 && deps.isEmpty()) {
+                report.add("no declared dependencies: " + current.id)
+            }
+            for (depId in deps) {
                 if (depId.startsWith("xbmc.")) continue
+                if (depId.startsWith("inputstream.")) continue
+                if (depId.startsWith("visualization.")) continue
                 if (!visited.add(depId)) continue
                 val installedDep = installed(context).firstOrNull { it.id == depId }
                 if (installedDep != null) {
                     resolve(installedDep, depth + 1)
                     continue
                 }
-                val entry = repoIndex().firstOrNull { it.id == depId } ?: continue
+                val entry = repoIndex().firstOrNull { it.id == depId }
+                if (entry == null) {
+                    report.add("missing: " + depId + ": not in repositories")
+                    continue
+                }
                 val base = entry.sourceBaseUrl.ifBlank { bases.firstOrNull().orEmpty() }
                 if (base.isBlank()) continue
-                runCatching { KodiInstaller.install(context, entry, base) }
+                runCatching { KodiInstaller.install(context, entry, base) }.onFailure { failure ->
+                    report.add("install failed: " + depId + " - " + (failure.message ?: failure.javaClass.simpleName))
+                }
                 installed(context).firstOrNull { it.id == depId }?.let { resolve(it, depth + 1) }
             }
         }
         resolve(addon, 0)
+        return report
     }
 }
 
