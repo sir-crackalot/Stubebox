@@ -295,13 +295,33 @@ object KodiRepository {
     }
 
     fun fetchIndex(baseUrl: String): List<KodiRepoAddon> {
-        val url = URL(baseUrl.trimEnd(SLASH) + SLASH + "addons.xml.gz")
-        val conn = (url.openConnection() as HttpURLConnection).apply {
+        val base = baseUrl.trimEnd(SLASH)
+        try {
+            return fetchCompressed(base + SLASH + "addons.xml.gz", baseUrl)
+        } catch (failure: Exception) {
+            return fetchPlain(base + SLASH + "addons.xml", baseUrl)
+        }
+    }
+
+    private fun fetchCompressed(urlText: String, sourceBase: String): List<KodiRepoAddon> {
+        val conn = (URL(urlText).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20000
             readTimeout = 60000
         }
         try {
-            GZIPInputStream(conn.inputStream).use { input -> return parseIndex(input, baseUrl) }
+            GZIPInputStream(conn.inputStream).use { input -> return parseIndex(input, sourceBase) }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun fetchPlain(urlText: String, sourceBase: String): List<KodiRepoAddon> {
+        val conn = (URL(urlText).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20000
+            readTimeout = 60000
+        }
+        try {
+            return conn.inputStream.use { input -> parseIndex(input, sourceBase) }
         } finally {
             conn.disconnect()
         }

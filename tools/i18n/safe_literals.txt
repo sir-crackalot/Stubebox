@@ -1561,3 +1561,4 @@
 1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	inputstream.
 1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	visualization.
 1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	·
+1	file-path	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	addons.xml
