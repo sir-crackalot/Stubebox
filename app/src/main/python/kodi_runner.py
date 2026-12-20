@@ -103,8 +103,12 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     old_stderr = sys.stderr
     buffer = io.StringIO()
     error = None
-    # Kodi convention: argv[0]=entry path, argv[1]=handle, argv[2]=plugin url, argv[3]=query string.
-    sys.argv = [entry, str(handle), plugin_url, query or ""]
+    # Kodi convention: argv[0]=plugin base URL (no query), argv[1]=handle,
+    # argv[2]=plugin url, argv[3]=query string. Addons build item URLs as
+    # sys.argv[0] + "?action=..."; a filesystem path there turns every
+    # playable item into a bogus local file path for the player.
+    plugin_base = (plugin_url or "").split("?", 1)[0]
+    sys.argv = [plugin_base, str(handle), plugin_url, query or ""]
     # Drop leftover addon/module dirs from earlier runs (InstallAddon
     # registrations leak into sys.path otherwise); this run re-adds
     # exactly what it needs from CONFIG. Snapshot the cleaned path so
@@ -141,7 +145,9 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
             pass
         try:
             importlib.invalidate_caches()
-            runpy.run_path(entry, run_name="__main__")
+            with open(entry, "rb") as fh:
+                code = compile(fh.read(), entry, "exec")
+            exec(code, {"__name__": "__main__", "__file__": entry, "__cached__": None, "__loader__": None, "__package__": None})
         except SystemExit:
             pass
         except BaseException:
