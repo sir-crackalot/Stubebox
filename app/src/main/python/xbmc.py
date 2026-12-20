@@ -570,6 +570,35 @@ class Keyboard:
         return ""
 
 
+class _KodiDetail:
+    _fields = ()
+
+    def __init__(self, *args, **kwargs):
+        for field, value in zip(self._fields, args):
+            setattr(self, field, value)
+        for field, value in kwargs.items():
+            setattr(self, field, value)
+
+    def __getattr__(self, name):
+        return None
+
+
+class Actor(_KodiDetail):
+    _fields = ("name", "role", "order", "thumbnail")
+
+
+class VideoStreamDetail(_KodiDetail):
+    _fields = ("codec", "width", "height", "aspect", "hdrType", "stereoMode")
+
+
+class AudioStreamDetail(_KodiDetail):
+    _fields = ("codec", "name", "channels", "language", "bitrate", "sampleRate", "bitsPerSample")
+
+
+class SubtitleStreamDetail(_KodiDetail):
+    _fields = ("name", "language", "isforced", "isimpaired", "ishearingimpaired")
+
+
 def __getattr__(name):
     if name == "abortRequested":
         return bool(_state.STATE.get("abort", False))

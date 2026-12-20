@@ -6,6 +6,54 @@ def _noop(*args, **kwargs):
     return None
 
 
+class _InfoTagRecorder:
+    """Records InfoTag setter calls into the bound ListItem info dict.
+
+    script.module.infotagger drives Kodi 20+ ListItems through
+    getVideoInfoTag()/getMusicInfoTag()/getGameInfoTag() setters.
+    Without them, getattr() fell back to the ListItem __getattr__ noop,
+    the tag object became None, and every directory item exceptioned
+    out of the per-item handler (empty movie/series listings).
+    """
+
+    def __init__(self, listitem):
+        object.__setattr__(self, "_listitem", listitem)
+
+    def __getattr__(self, name):
+        def _record(*args, **kwargs):
+            item = object.__getattribute__(self, "_listitem")
+            info = item._data.setdefault("info", {})
+            if name == "setCast" and args:
+                try:
+                    info["cast"] = [str(getattr(a, "name", a)) for a in args[0]]
+                except Exception:
+                    pass
+                return None
+            if name.startswith("add") and name.endswith("Stream") and args:
+                detail = args[0]
+                kind = name[3:-6].lower()
+                vals = {}
+                if isinstance(detail, dict):
+                    vals.update({str(k): v for k, v in detail.items()})
+                else:
+                    for attr in ("codec", "width", "height", "aspect", "hdrType", "hdrtype", "stereoMode", "name", "language", "channels", "bitrate", "sampleRate", "bitsPerSample"):
+                        value = getattr(detail, attr, None)
+                        if value is not None:
+                            vals[attr] = value
+                item._data.setdefault("streamInfo", {})[kind] = vals
+                return None
+            if name.startswith("set") and len(name) > 3 and args:
+                key = name[3:].lower()
+                value = args[0]
+                if isinstance(value, (list, tuple)):
+                    info[key] = ", ".join(str(v) for v in value)
+                elif value is not None:
+                    info[key] = str(value)
+            return None
+
+        return _record
+
+
 class ListItem:
     def __init__(self, *args, **kwargs):
         label = ""
@@ -103,6 +151,15 @@ class ListItem:
             self._data["info"]["subtitles"] = [str(s) for s in subtitles]
         except Exception:
             pass
+
+    def getVideoInfoTag(self):
+        return _InfoTagRecorder(self)
+
+    def getMusicInfoTag(self):
+        return _InfoTagRecorder(self)
+
+    def getGameInfoTag(self):
+        return _InfoTagRecorder(self)
 
     def select(self, selected=True):
         self._data["properties"]["selected"] = "1" if selected else "0"
