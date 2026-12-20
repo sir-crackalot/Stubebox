@@ -55,6 +55,32 @@ def _purge_addon_modules(addon_path):
                     del sys.modules[name]
             except Exception:
                 pass
+    # A top-level "resources" package whose origin is NOT the current
+    # addon (previous run, a dependency library on sys.path, pip) would
+    # shadow this addon's own resources.lib imports, so drop it too.
+    addon_prefix = os.path.abspath(addon_path) + os.sep
+    for name in list(sys.modules.keys()):
+        if name != "resources" and not name.startswith("resources."):
+            continue
+        mod = sys.modules.get(name)
+        if mod is None:
+            continue
+        try:
+            mod_dict = mod.__dict__
+        except Exception:
+            continue
+        origins = []
+        if mod_dict.get("__file__"):
+            origins.append(str(mod_dict["__file__"]))
+        mod_path = mod_dict.get("__path__")
+        if mod_path is not None:
+            try:
+                origins.extend(str(p) for p in getattr(mod_path, "_path", mod_path))
+            except Exception:
+                pass
+        if origins and all(os.path.abspath(o).startswith(addon_prefix) for o in origins):
+            continue
+        del sys.modules[name]
 
 
 def request_abort():
@@ -79,13 +105,28 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     error = None
     # Kodi convention: argv[0]=entry path, argv[1]=handle, argv[2]=plugin url, argv[3]=query string.
     sys.argv = [entry, str(handle), plugin_url, query or ""]
-    inserted = False
-    if addon_abs not in sys.path:
-        sys.path.insert(0, addon_abs)
-        inserted = True
+    # Drop leftover addon/module dirs from earlier runs (InstallAddon
+    # registrations leak into sys.path otherwise); this run re-adds
+    # exactly what it needs from CONFIG. Snapshot the cleaned path so
+    # the finally block can restore it after the run.
+    addons_dir_cfg = _state.CONFIG.get("addons_dir", "")
+    if addons_dir_cfg:
+        drop_prefix = os.path.abspath(addons_dir_cfg) + os.sep
+        sys.path[:] = [p for p in sys.path if not os.path.abspath(p).startswith(drop_prefix)]
+    old_path = list(sys.path)
     extra_paths = [p for p in _state.CONFIG.get("module_paths", []) if p and p not in sys.path]
     for p in extra_paths:
         sys.path.insert(0, p)
+    # The addon's own root must come FIRST: dependency library dirs
+    # inserted above may contain their own top-level "resources"
+    # package, which would otherwise shadow this addon's resources.lib
+    # imports (ModuleNotFoundError: No module named 'resources.lib').
+    entry_dir = os.path.dirname(entry)
+    if entry_dir and entry_dir != addon_abs and entry_dir not in sys.path:
+        sys.path.insert(0, entry_dir)
+    if addon_abs in sys.path:
+        sys.path.remove(addon_abs)
+    sys.path.insert(0, addon_abs)
     old_socket_timeout = socket.getdefaulttimeout()
     try:
         socket.setdefaulttimeout(60.0)
@@ -117,16 +158,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
             os.chdir(old_cwd)
         except Exception:
             pass
-        if inserted:
-            try:
-                sys.path.remove(addon_abs)
-            except ValueError:
-                pass
-        for p in extra_paths:
-            try:
-                sys.path.remove(p)
-            except ValueError:
-                pass
+        sys.path[:] = old_path
     for line in buffer.getvalue().splitlines():
         if line.strip():
             _state.log_line(line)
