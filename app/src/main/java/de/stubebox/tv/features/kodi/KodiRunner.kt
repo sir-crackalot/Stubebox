@@ -231,7 +231,7 @@ object KodiRunner {
     }
 
     private fun lastNonBlankLine(text: String): String? =
-        text.lineSequence().filter { it.isNotBlank() }.takeLast(3).joinToString(" · ") { it.trim() }.ifBlank { null }
+        text.lineSequence().filter { it.isNotBlank() }.toList().takeLast(3).joinToString(" · ") { it.trim() }.ifBlank { null }
 
     private fun firstNonBlank(vararg values: String?): String {
         for (value in values) if (!value.isNullOrBlank()) return value
