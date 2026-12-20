@@ -518,7 +518,7 @@ class Player:
         return False
 
     def isPlayingVideo(self, *args, **kwargs):
-        return False
+        return bool(_state.STATE.get("resolved") or _state.STATE.get("play_request"))
 
     def isPlayingAudio(self, *args, **kwargs):
         return False
@@ -600,6 +600,8 @@ class SubtitleStreamDetail(_KodiDetail):
 
 
 def __getattr__(name):
+    if name.startswith("__") and name.endswith("__"):
+        raise AttributeError(name)
     if name == "abortRequested":
         return bool(_state.STATE.get("abort", False))
     def _noop(*args, **kwargs):

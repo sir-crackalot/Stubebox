@@ -3,12 +3,31 @@ import importlib
 import io
 import json
 import os
+import re
 import runpy
 import socket
 import sys
 import traceback
 
 import _kodi_state as _state
+
+
+def _ensure_video_db():
+    try:
+        userdata = _state.CONFIG.get("userdata_dir", "")
+        if not userdata:
+            return
+        db_dir = os.path.join(userdata, "Database")
+        os.makedirs(db_dir, exist_ok=True)
+        import sqlite3
+        con = sqlite3.connect(os.path.join(db_dir, "MyVideos121.db"))
+        try:
+            con.execute("CREATE TABLE IF NOT EXISTS files (idFile INTEGER PRIMARY KEY, strFilename TEXT)")
+            con.commit()
+        finally:
+            con.close()
+    except Exception:
+        pass
 
 
 def configure(config_json):
@@ -18,6 +37,7 @@ def configure(config_json):
             _state.CONFIG.update(cfg)
     except Exception:
         pass
+    _ensure_video_db()
     return "ok"
 
 
@@ -151,7 +171,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
         except SystemExit:
             pass
         except BaseException:
-            error = traceback.format_exc()
+            error = re.sub(r'File "[^"]*/', 'File "', traceback.format_exc())
     finally:
         try:
             socket.setdefaulttimeout(old_socket_timeout)

@@ -105,6 +105,8 @@ class File:
 
 
 def __getattr__(name):
+    if name.startswith("__") and name.endswith("__"):
+        raise AttributeError(name)
     return _noop
 
 class VFS:

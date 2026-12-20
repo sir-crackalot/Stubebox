@@ -77,8 +77,11 @@ def setResolvedUrl(handle, succeeded, listitem=None):
         "succeeded": bool(succeeded),
         "item": _item_data(listitem),
     }
+    _state.STATE["abort"] = True
     return True
 
 
 def __getattr__(name):
+    if name.startswith("__") and name.endswith("__"):
+        raise AttributeError(name)
     return _noop

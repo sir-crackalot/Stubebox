@@ -79,6 +79,8 @@ class ListItem:
         if isinstance(kwargs.get("art"), dict):
             for key, value in kwargs["art"].items():
                 art[str(key)] = str(value)
+        if not art.get("thumb"):
+            art["thumb"] = art.get("poster") or art.get("icon") or ""
         self._data = {
             "label": label,
             "label2": label2,
@@ -112,6 +114,8 @@ class ListItem:
         if isinstance(art, dict):
             for key, value in art.items():
                 self._data["art"][str(key)] = str(value)
+        if not self._data["art"].get("thumb"):
+            self._data["art"]["thumb"] = self._data["art"].get("poster") or self._data["art"].get("icon") or ""
 
     def getArt(self):
         return dict(self._data["art"])
@@ -317,4 +321,6 @@ def getCurrentWindowId():
 
 
 def __getattr__(name):
+    if name.startswith("__") and name.endswith("__"):
+        raise AttributeError(name)
     return _noop
