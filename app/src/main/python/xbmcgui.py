@@ -185,10 +185,15 @@ class Dialog:
     def notification(self, *args, **kwargs):
         heading = str(args[0]) if args else str(kwargs.get("heading", ""))
         message = str(args[1]) if len(args) > 1 else str(kwargs.get("message", ""))
+        prev_logs = list(_state.STATE.get("logs") or [])
         _state.log_line("Dialog.notification: " + heading + " " + message)
         note = (heading + ": " + message) if message else heading
         if note.strip():
             _state.STATE.setdefault("notifications", []).append(note.strip())
+        if prev_logs:
+            last_log = prev_logs[-1].strip()
+            if last_log and last_log != note.strip():
+                _state.STATE.setdefault("notifications", []).append(last_log)
 
     def select(self, *args, **kwargs):
         return -1
@@ -257,6 +262,10 @@ class Window:
 
 
 class WindowXML(Window):
+    pass
+
+
+class WindowXMLDialog(WindowXML):
     pass
 
 
