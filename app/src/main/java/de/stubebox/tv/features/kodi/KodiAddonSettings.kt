@@ -257,8 +257,8 @@ object KodiAddonSettings {
 
     private fun resolveLabel(raw: String, localize: Map<String, String>): String {
         val trimmed = raw.trim()
-        if (trimmed.startsWith("$LOCALIZE[") && trimmed.endsWith("]")) {
-            val number = trimmed.removePrefix("$LOCALIZE[").removeSuffix("]").trim()
+        if (trimmed.startsWith("\$LOCALIZE[") && trimmed.endsWith("]")) {
+            val number = trimmed.removePrefix("\$LOCALIZE[").removeSuffix("]").trim()
             return localize[number] ?: trimmed
         }
         if (trimmed.isNotEmpty() && trimmed.all { it.isDigit() }) {
