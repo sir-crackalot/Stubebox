@@ -35,8 +35,19 @@ ISO_639_1 = 0
 ISO_639_2 = 1
 
 
-def log(message="", level=LOGINFO):
-    _state.log_line(message)
+def log(msg="", level=LOGINFO, *args, **kwargs):
+    if not msg and kwargs.get("message"):
+        msg = kwargs["message"]
+    _state.log_line(msg)
+
+
+def getSupportedMedia(media_type="video"):
+    kind = str(media_type).lower()
+    if kind == "music":
+        return "aac|aif|aiff|ape|flac|m4a|mp3|ogg|wav|wma"
+    if kind == "picture":
+        return "bmp|gif|jpg|jpeg|png|tif|tiff|webp"
+    return "3gp|3g2|asf|avi|avs|dts|dxa|flv|h264|m2ts|m3u8|mkv|mov|mp4|mpeg|mpg|ogm|ogv|rm|rmvb|ts|vob|webm|wmv"
 
 
 def translatePath(path):

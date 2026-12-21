@@ -123,6 +123,11 @@ class Addon:
                     if os.path.isfile(full):
                         return full
             return ""
+        if self._id == "xbmc.addon":
+            if name == "version":
+                return "21.0.0"
+            if name == "name":
+                return "Kodi"
         if name == "version" and not self._info.get("version"):
             alt_path = _state.CONFIG.get("addon_path", "")
             if alt_path and alt_path != self._path:
