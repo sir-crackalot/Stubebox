@@ -25,4 +25,6 @@
     <string name="kodi_repo_add_hint">Repository-URL</string>
     <string name="kodi_repo_add">Repository hinzufügen</string>
     <string name="kodi_repo_remove_hint">Eigenes Repository lange drücken entfernt es</string>
+    <string name="kodi_addon_settings_empty">Keine Einstellungen für dieses Addon vorhanden</string>
+    <string name="kodi_addon_settings_hint">Addon-Banner lange drüken öffnet dessen Einstellungen</string>
 </resources>

@@ -44,6 +44,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import de.stubebox.tv.R
 import de.stubebox.tv.ui.components.StubeboxIcon
+import de.stubebox.tv.ui.components.TextInputDialog
+import kotlin.math.roundToInt
 import de.stubebox.tv.ui.stage.StageFocus
 import de.stubebox.tv.ui.stage.StageSurface
 import de.stubebox.tv.ui.stage.StageSearchField
@@ -84,6 +86,13 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     var dirStack by remember { mutableStateOf<List<KodiDirFrame>>(emptyList()) }
     var dirLoading by remember { mutableStateOf(false) }
     val dirEntry = remember { FocusRequester() }
+    var settingsAddon by remember { mutableStateOf<KodiInstalledAddon?>(null) }
+    var settingsEntries by remember { mutableStateOf<List<KodiSettingEntry>>(emptyList()) }
+    var settingsValues by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var editingSetting by remember { mutableStateOf<KodiSettingEntry?>(null) }
+    val settingsEmptyText = stringResource(R.string.kodi_addon_settings_empty)
+    val settingsOnText = stringResource(R.string.common_on)
+    val settingsOffText = stringResource(R.string.common_off)
     val cannotRunText = stringResource(R.string.kodi_cannot_run)
     val dirEmptyText = stringResource(R.string.kodi_dir_empty)
     val repoBases = (listOf(repoUrl) + customRepos + installed.mapNotNull { it.repoBaseUrl }).map { KodiRepository.normalizeBase(it) }.filter { it.isNotBlank() }.distinct()
@@ -116,6 +125,30 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
         }
     }
 
+    fun persistSetting(addon: KodiInstalledAddon, settingId: String, value: String) {
+        settingsValues = settingsValues + (settingId to value)
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { KodiAddonSettings.saveValue(context, addon, settingId, value) }
+            }
+        }
+    }
+
+    fun openSettingsPage(addon: KodiInstalledAddon) {
+        settingsAddon = addon
+        settingsEntries = emptyList()
+        settingsValues = emptyMap()
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching { KodiAddonSettings.load(context, addon) }
+                    .getOrDefault(Pair(emptyList<KodiSettingEntry>(), emptyMap<String, String>()))
+            }
+            if (settingsAddon?.id == addon.id) {
+                settingsEntries = loaded.first
+                settingsValues = loaded.second
+            }
+        }
+    }
     fun runPlugin(addon: KodiInstalledAddon, pluginUrl: String, query: String, frameTitle: String) {
         if (dirLoading) return
         dirLoading = true
@@ -131,6 +164,10 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
             if (target != null) {
                 dirStack = emptyList()
                 onPlayKodiUrl(target)
+                status = doneText
+            } else if (outcome.openSettingsId != null) {
+                val settingsTarget = installed.firstOrNull { it.id == outcome.openSettingsId } ?: addon
+                openSettingsPage(settingsTarget)
                 status = doneText
             } else if (outcome.errorLine == null) {
                 dirStack = dirStack + KodiDirFrame(title = frameTitle, addon = addon, items = outcome.items)
@@ -165,20 +202,50 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     }
 
     // queryOf moved above openItem (1b.1.3)
-    BackHandler(enabled = dirStack.isNotEmpty()) {
-        dirStack = dirStack.dropLast(1)
+    BackHandler(enabled = dirStack.isNotEmpty() || settingsAddon != null) {
+        if (settingsAddon != null) settingsAddon = null else dirStack = dirStack.dropLast(1)
     }
 
-    LaunchedEffect(dirStack) {
-        if (dirStack.isNotEmpty()) {
+    LaunchedEffect(dirStack, settingsAddon) {
+        if (dirStack.isNotEmpty() || settingsAddon != null) {
             runCatching { dirEntry.requestFocus() }
         }
     }
 
+    val editing = editingSetting
+    if (editing != null) {
+        TextInputDialog(
+            title = editing.label,
+            initial = settingsValues[editing.id].orEmpty(),
+            onConfirm = { value ->
+                val currentAddon = settingsAddon
+                if (currentAddon != null) persistSetting(currentAddon, editing.id, value)
+                editingSetting = null
+            },
+            onDismiss = { editingSetting = null },
+        )
+    }
     Column(modifier.offset(y = (-64).mpx).widthIn(max = 1140.mpx).fillMaxSize().focusGroup()) {
         Text(stringResource(R.string.kodi_title), style = stageText(34, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val frame = dirStack.lastOrNull()
-        if (frame != null) {
+        val settingsTarget = settingsAddon
+        if (settingsTarget != null) {
+            KodiAddonSettingsList(
+                addon = settingsTarget,
+                entries = settingsEntries,
+                values = settingsValues,
+                entry = dirEntry,
+                emptyText = settingsEmptyText,
+                onText = settingsOnText,
+                offText = settingsOffText,
+                onValue = { settingId, value -> persistSetting(settingsTarget, settingId, value) },
+                onAction = { setting ->
+                    settingsAddon = null
+                    runPlugin(settingsTarget, setting.actionUrl, queryOf(setting.actionUrl), setting.label)
+                },
+                onEditText = { setting -> editingSetting = setting },
+            )
+        } else if (frame != null) {
             KodiDirectoryList(
                 frame = frame,
                 entry = dirEntry,
@@ -274,6 +341,14 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                 )
             }
             item { KodiSectionTitle(stringResource(R.string.kodi_installed_title)) }
+            if (installed.isNotEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.kodi_addon_settings_hint), style = stageText(16, 500), color = StageColors.Dim,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.mpx),
+                    )
+                }
+            }
             if (installed.isEmpty()) {
                 item {
                     Text(
@@ -284,7 +359,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
             } else {
                 items(installed.chunked(3)) { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.mpx)) {
-                        row.forEach { addon -> KodiBannerCard(addon, Modifier.weight(1f), onOpen = { launchAddon(addon) }) }
+                        row.forEach { addon -> KodiBannerCard(addon, Modifier.weight(1f), onOpen = { launchAddon(addon) }, onSettings = { openSettingsPage(addon) }) }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
@@ -470,9 +545,10 @@ private fun KodiSectionTitle(text: String) {
 }
 
 @Composable
-private fun KodiBannerCard(addon: KodiInstalledAddon, modifier: Modifier = Modifier, onOpen: () -> Unit = {}) {
+private fun KodiBannerCard(addon: KodiInstalledAddon, modifier: Modifier = Modifier, onOpen: () -> Unit = {}, onSettings: () -> Unit = {}) {
     StageSurface(
         onClick = onOpen,
+        onLongClick = onSettings,
         radius = 18.mpx,
         modifier = modifier,
         focusStyle = StageFocus.POSTER,
@@ -497,6 +573,127 @@ private fun KodiBannerCard(addon: KodiInstalledAddon, modifier: Modifier = Modif
                 addon.version, style = stageText(14, 500), color = StageColors.Dim,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.mpx, end = 12.mpx, bottom = 10.mpx),
             )
+        }
+    }
+}
+
+private fun kodiSettingCurrent(entry: KodiSettingEntry, values: Map<String, String>): String =
+    values[entry.id] ?: entry.defaultValue
+
+private fun kodiSettingBool(text: String): Boolean =
+    text.trim().equals("true", true) || text.trim() == "1"
+
+private fun kodiSettingEnumLabel(entry: KodiSettingEntry, current: String): String {
+    val index = entry.enumValues.indexOf(current)
+    return if (index >= 0 && index < entry.enumLabels.size) entry.enumLabels[index] else current
+}
+
+private fun kodiSettingCycleEnum(entry: KodiSettingEntry, current: String, direction: Int): String {
+    if (entry.enumValues.isEmpty()) return current
+    val index = entry.enumValues.indexOf(current)
+    if (index < 0) return entry.enumValues.first()
+    val size = entry.enumValues.size
+    val next = (((index + direction) % size) + size) % size
+    return entry.enumValues[next]
+}
+
+private fun kodiSettingCycleNumber(entry: KodiSettingEntry, current: String, direction: Int): String {
+    val parsed = current.toDoubleOrNull() ?: entry.defaultValue.toDoubleOrNull() ?: entry.minimum
+    var next = parsed + direction * entry.step
+    if (next > entry.maximum) next = entry.minimum
+    if (next < entry.minimum) next = entry.maximum
+    return if (entry.integer) {
+        next.roundToInt().toString()
+    } else {
+        next.toString().trimEnd('0').trimEnd('.')
+    }
+}
+
+private fun kodiSettingDisplay(entry: KodiSettingEntry, values: Map<String, String>, onText: String, offText: String): String {
+    val current = kodiSettingCurrent(entry, values)
+    return when (entry.type) {
+        KodiAddonSettings.TYPE_BOOL -> if (kodiSettingBool(current)) onText else offText
+        KodiAddonSettings.TYPE_ENUM -> kodiSettingEnumLabel(entry, current)
+        else -> current
+    }
+}
+
+@Composable
+private fun KodiAddonSettingsList(
+    addon: KodiInstalledAddon,
+    entries: List<KodiSettingEntry>,
+    values: Map<String, String>,
+    entry: FocusRequester,
+    emptyText: String,
+    onText: String,
+    offText: String,
+    onValue: (String, String) -> Unit,
+    onAction: (KodiSettingEntry) -> Unit,
+    onEditText: (KodiSettingEntry) -> Unit,
+) {
+    val groups = entries.groupBy { it.category }
+    val firstCategory = entries.firstOrNull()?.category
+    Column(Modifier.padding(top = 22.mpx).fillMaxSize()) {
+        Text(addon.name, style = stageText(22, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 12.mpx))
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 40.mpx),
+            verticalArrangement = Arrangement.spacedBy(12.mpx),
+        ) {
+            if (entries.isEmpty()) {
+                item {
+                    Text(emptyText, style = stageText(17, 500), color = StageColors.Muted, modifier = Modifier.padding(horizontal = 4.mpx))
+                }
+            }
+            groups.forEach { (category, groupEntries) ->
+                if (category.isNotBlank()) {
+                    item { KodiSectionTitle(category) }
+                }
+                itemsIndexed(groupEntries) { index, setting ->
+                    val isFirst = index == 0 && category == firstCategory
+                    when (setting.type) {
+                        KodiAddonSettings.TYPE_LSEP -> {
+                            Text(setting.label, style = stageText(17, 700), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.mpx, vertical = 2.mpx))
+                        }
+                        KodiAddonSettings.TYPE_INFO -> {
+                            Text(setting.label, style = stageText(16, 500), color = StageColors.Dim, modifier = Modifier.padding(horizontal = 4.mpx, vertical = 2.mpx))
+                        }
+                        else -> {
+                            val current = kodiSettingCurrent(setting, values)
+                            StageSurface(
+                                onClick = {
+                                    when (setting.type) {
+                                        KodiAddonSettings.TYPE_BOOL -> onValue(setting.id, if (kodiSettingBool(current)) "false" else "true")
+                                        KodiAddonSettings.TYPE_ENUM -> onValue(setting.id, kodiSettingCycleEnum(setting, current, 1))
+                                        KodiAddonSettings.TYPE_SLIDER, KodiAddonSettings.TYPE_NUMBER -> onValue(setting.id, kodiSettingCycleNumber(setting, current, 1))
+                                        KodiAddonSettings.TYPE_STRING -> onEditText(setting)
+                                        KodiAddonSettings.TYPE_ACTION -> onAction(setting)
+                                        else -> Unit
+                                    }
+                                },
+                                onLongClick = {
+                                    when (setting.type) {
+                                        KodiAddonSettings.TYPE_ENUM -> onValue(setting.id, kodiSettingCycleEnum(setting, current, -1))
+                                        KodiAddonSettings.TYPE_SLIDER, KodiAddonSettings.TYPE_NUMBER -> onValue(setting.id, kodiSettingCycleNumber(setting, current, -1))
+                                        else -> Unit
+                                    }
+                                },
+                                radius = 18.mpx,
+                                modifier = Modifier.fillMaxWidth().then(if (isFirst) Modifier.focusRequester(entry) else Modifier),
+                                focusStyle = StageFocus.FX,
+                                idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(18.mpx)),
+                            ) { focused ->
+                                Row(Modifier.fillMaxWidth().height(64.mpx).padding(horizontal = 20.mpx), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(setting.label, style = stageText(17, 600), color = if (focused) StageColors.Text else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    if (setting.type != KodiAddonSettings.TYPE_ACTION) {
+                                        Text(kodiSettingDisplay(setting, values, onText, offText), style = stageText(16, 600), color = StageColors.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.mpx))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -40,6 +40,7 @@ data class KodiRunOutcome(
     val errorLine: String? = null,
     val endedEmpty: Boolean = false,
     val note: String? = null,
+    val openSettingsId: String? = null,
 )
 
 /**
@@ -124,6 +125,7 @@ object KodiRunner {
                 return KodiRunOutcome(errorLine = context.getString(R.string.kodi_timeout), endedEmpty = true, note = listOfNotNull(lateNote, depNote).distinct().joinToString(" · ").ifBlank { null })
             }
             val rootObj = JSONObject(raw)
+        val openSettingsId = openSettingsIdFrom(rootObj.optJSONArray("builtins"))
         val changed = rootObj.optJSONObject("settingsChanged")
         if (changed != null && changed.length() > 0) {
             val values = LinkedHashMap<String, String>()
@@ -147,10 +149,10 @@ object KodiRunner {
         val note = listOfNotNull(pluginNote, depNote).distinct().joinToString(" · ").ifBlank { null }
         val items = parseItems(rootObj)
         if (items.isNotEmpty() || rootObj.optBoolean("ended")) {
-            return KodiRunOutcome(items = items, endedEmpty = items.isEmpty(), note = note)
+            return KodiRunOutcome(items = items, endedEmpty = items.isEmpty(), note = note, openSettingsId = openSettingsId)
         }
         val error = rootObj.optString("error").ifBlank { null }
-            return KodiRunOutcome(errorLine = error?.let { lastNonBlankLine(it) }, endedEmpty = true, note = note)
+            return KodiRunOutcome(errorLine = error?.let { lastNonBlankLine(it) }, endedEmpty = true, note = note, openSettingsId = openSettingsId)
         } finally {
             executor.shutdownNow()
         }
@@ -238,6 +240,22 @@ object KodiRunner {
         return ""
     }
 
+    private fun openSettingsIdFrom(array: JSONArray?): String? {
+        if (array == null) return null
+        var found: String? = null
+        for (i in 0 until array.length()) {
+            val text = array.optString(i)
+            val at = text.indexOf(OPEN_SETTINGS_PREFIX)
+            if (at >= 0) {
+                val inner = text.substring(at + OPEN_SETTINGS_PREFIX.length).trim().trimEnd(')')
+                val cleaned = inner.trim('"', '\'')
+                if (cleaned.isNotBlank()) found = cleaned
+            }
+        }
+        return found
+    }
+
+    private const val OPEN_SETTINGS_PREFIX = "Addon.OpenSettings("
     private const val KEY_VALUES = "values"
     private const val KEY_USER_AGENT = "User-Agent"
     private const val PREFS_PREFIX = "kodi_addon_"

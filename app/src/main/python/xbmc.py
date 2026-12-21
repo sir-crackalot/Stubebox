@@ -380,6 +380,10 @@ def executeJSONRPC(request):
 
 def executebuiltin(command, *args, **kwargs):
     text = str(command)
+    builtins = _state.STATE.setdefault("builtins", [])
+    builtins.append(text)
+    if len(builtins) > 100:
+        del builtins[:-100]
     if text.startswith("Notification(") and text.endswith(")"):
         parts = [p.strip() for p in text[len("Notification("):-1].split(",")]
         heading = parts[0].strip("'\"") if parts else ""

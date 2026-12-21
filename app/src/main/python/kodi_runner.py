@@ -203,6 +203,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
         "error": error,
         "logs": state.get("logs", [])[-80:],
         "notifications": state.get("notifications", []),
+        "builtins": state.get("builtins", [])[-50:],
         "settingsChanged": state.get("settings_dirty", {}),
         "content": state.get("content", ""),
     })

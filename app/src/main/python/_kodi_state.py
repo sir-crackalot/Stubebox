@@ -25,6 +25,7 @@ def reset():
         "content": "",
         "logs": [],
         "notifications": [],
+        "builtins": [],
         "settings_dirty": {},
         "abort": False,
         "current_handle": 0,
