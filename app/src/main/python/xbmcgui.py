@@ -191,9 +191,16 @@ class Dialog:
         if note.strip():
             _state.STATE.setdefault("notifications", []).append(note.strip())
         if prev_logs:
-            last_log = prev_logs[-1].strip()
-            if last_log and last_log != note.strip():
-                _state.STATE.setdefault("notifications", []).append(last_log)
+            chosen = ""
+            for entry in reversed(prev_logs):
+                low = entry.lower()
+                if "fehler" in low or "error" in low or "exception" in low:
+                    chosen = entry.strip()
+                    break
+            if not chosen:
+                chosen = prev_logs[-1].strip()
+            if chosen and chosen != note.strip():
+                _state.STATE.setdefault("notifications", []).append(chosen)
 
     def select(self, *args, **kwargs):
         return -1
@@ -266,6 +273,10 @@ class WindowXML(Window):
 
 
 class WindowXMLDialog(WindowXML):
+    pass
+
+
+class WindowDialog(Window):
     pass
 
 
