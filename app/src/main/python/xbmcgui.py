@@ -221,7 +221,21 @@ class Dialog:
         return ""
 
     def multiselect(self, *args, **kwargs):
-        return []
+        options = []
+        if len(args) > 1:
+            options = args[1]
+        elif "options" in kwargs:
+            options = kwargs["options"]
+        elif "list" in kwargs:
+            options = kwargs["list"]
+        preselect = kwargs.get("preselect")
+        if preselect:
+            return list(preselect)
+        try:
+            count = len(options)
+        except Exception:
+            count = 0
+        return list(range(count))
 
     def browse(self, *args, **kwargs):
         return ""

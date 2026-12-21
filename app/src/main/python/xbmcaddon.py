@@ -48,6 +48,73 @@ def _setting_defaults(path):
     return result
 
 
+
+def _quoted_value(line):
+    first = line.find('"')
+    if first < 0:
+        return ""
+    last = line.rfind('"')
+    if last <= first:
+        return ""
+    return line[first + 1:last]
+
+
+def _po_unescape(text):
+    return text.replace("\\n", "\n").replace("\\t", "\t").replace('\\"', '"').replace("\\\\", "\\")
+
+
+def _parse_po_file(path):
+    result = {}
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            lines = handle.read().splitlines()
+    except Exception:
+        return result
+    current = None
+    in_msgstr = False
+    for raw in lines:
+        line = raw.strip()
+        if line.startswith("msgctxt"):
+            token = _quoted_value(line).lstrip("#").strip()
+            try:
+                current = int(token)
+            except Exception:
+                current = None
+            in_msgstr = False
+        elif line.startswith("msgstr"):
+            if current is not None:
+                result[current] = _po_unescape(_quoted_value(line))
+            in_msgstr = True
+        elif in_msgstr and current is not None and line.startswith('"'):
+            result[current] = result.get(current, "") + _po_unescape(_quoted_value(line))
+    return result
+
+
+def _localized_strings(addon_path):
+    if not addon_path:
+        return {}
+    lang_root = os.path.join(addon_path, "resources", "language")
+    try:
+        names = sorted(os.listdir(lang_root))
+    except Exception:
+        return {}
+    chosen = ""
+    for name in names:
+        if "de" in name:
+            chosen = name
+            break
+    if not chosen:
+        for name in names:
+            if "en" in name:
+                chosen = name
+                break
+    if not chosen and names:
+        chosen = names[0]
+    if not chosen:
+        return {}
+    return _parse_po_file(os.path.join(lang_root, chosen, "strings.po"))
+
+
 class _AddonSettings:
     def __init__(self, addon):
         self._addon = addon
@@ -101,6 +168,7 @@ class Addon:
             self._path = _state.CONFIG["addon_path"]
         self._info = _parse_addon_xml(self._path) if self._path else {}
         self._defaults = _setting_defaults(self._path) if self._path else {}
+        self._localized = None
 
     def getAddonInfo(self, key):
         name = str(key)
@@ -196,6 +264,15 @@ class Addon:
     def setStringList(self, setting_id, value):
         self.setSetting(setting_id, ",".join(str(v) for v in value))
         return True
+
+    def getLocalizedString(self, code):
+        try:
+            code_id = int(code)
+        except Exception:
+            return str(code)
+        if self._localized is None:
+            self._localized = _localized_strings(self._path)
+        return self._localized.get(code_id, "")
 
     def getSettings(self):
         return _AddonSettings(self)

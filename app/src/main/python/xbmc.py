@@ -413,6 +413,10 @@ def getRegion(region):
     return values.get(str(region), "")
 
 
+def getLocalizedString(code):
+    return ""
+
+
 def getLanguage(*args, **kwargs):
     return "de"
 
