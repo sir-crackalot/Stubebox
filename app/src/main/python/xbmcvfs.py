@@ -119,13 +119,21 @@ class File:
         return False
 
     def __getattr__(self, name):
-        return _noop
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
+        def _missing(*args, **kwargs):
+            _state.note_missing("xbmcvfs." + type(self).__name__ + "." + name)
+            return None
+        return _missing
 
 
 def __getattr__(name):
     if name.startswith("__") and name.endswith("__"):
         raise AttributeError(name)
-    return _noop
+    def _missing(*args, **kwargs):
+        _state.note_missing("xbmcvfs." + name)
+        return None
+    return _missing
 
 class VFS:
     """Kodi Omega style instance API delegating to the module functions."""

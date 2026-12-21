@@ -481,7 +481,10 @@ class Monitor:
         pass
 
     def __getattr__(self, name):
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
         def _noop(*args, **kwargs):
+            _state.note_missing("xbmc." + type(self).__name__ + "." + name)
             return None
         return _noop
 
@@ -512,7 +515,10 @@ class PlayList:
         pass
 
     def __getattr__(self, name):
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
         def _noop(*args, **kwargs):
+            _state.note_missing("xbmc." + type(self).__name__ + "." + name)
             return None
         return _noop
 
@@ -567,7 +573,10 @@ class Player:
         return {}
 
     def __getattr__(self, name):
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
         def _noop(*args, **kwargs):
+            _state.note_missing("xbmc." + type(self).__name__ + "." + name)
             return None
         return _noop
 
@@ -624,5 +633,6 @@ def __getattr__(name):
     if name == "abortRequested":
         return bool(_state.STATE.get("abort", False))
     def _noop(*args, **kwargs):
+        _state.note_missing("xbmc." + name)
         return None
     return _noop

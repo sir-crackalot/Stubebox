@@ -41,6 +41,15 @@ def log_line(message):
     if len(logs) > 300:
         del logs[:-300]
 
+def note_missing(label):
+    seen = STATE.setdefault("missing_api", set())
+    if label in seen:
+        return
+    seen.add(label)
+    text = "missing api: " + label
+    log_line(text)
+    STATE.setdefault("notifications", []).append(text)
+
 
 def translate_special(path):
     if not isinstance(path, str):

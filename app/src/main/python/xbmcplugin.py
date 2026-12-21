@@ -84,4 +84,7 @@ def setResolvedUrl(handle, succeeded, listitem=None):
 def __getattr__(name):
     if name.startswith("__") and name.endswith("__"):
         raise AttributeError(name)
-    return _noop
+    def _missing(*args, **kwargs):
+        _state.note_missing("xbmcplugin." + name)
+        return None
+    return _missing

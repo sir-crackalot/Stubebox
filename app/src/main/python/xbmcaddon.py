@@ -326,4 +326,9 @@ class Addon:
         pass
 
     def __getattr__(self, name):
-        return _noop
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
+        def _missing(*args, **kwargs):
+            _state.note_missing("xbmcaddon." + type(self).__name__ + "." + name)
+            return None
+        return _missing
