@@ -124,11 +124,16 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     buffer = io.StringIO()
     error = None
     # Kodi convention: argv[0]=plugin base URL (no query), argv[1]=handle,
-    # argv[2]=plugin url, argv[3]=query string. Addons build item URLs as
-    # sys.argv[0] + "?action=..."; a filesystem path there turns every
-    # playable item into a bogus local file path for the player.
+    # argv[2]=query string (leading '?', may be empty), argv[3]=full plugin
+    # URL. Addons build item URLs as sys.argv[0] + "?action=..."; a
+    # filesystem path there turns every playable item into a bogus local
+    # file path for the player. (1b.21: argv[2]/[3] were swapped - addons
+    # parsing sys.argv[2][1:] like Vavooto lost their action parameter.)
     plugin_base = (plugin_url or "").split("?", 1)[0]
-    sys.argv = [plugin_base, str(handle), plugin_url, query or ""]
+    query_text = query or ""
+    if query_text and not query_text.startswith("?"):
+        query_text = "?" + query_text
+    sys.argv = [plugin_base, str(handle), query_text, plugin_url]
     # Drop leftover addon/module dirs from earlier runs (InstallAddon
     # registrations leak into sys.path otherwise); this run re-adds
     # exactly what it needs from CONFIG. Snapshot the cleaned path so

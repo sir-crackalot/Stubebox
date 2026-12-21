@@ -174,7 +174,19 @@ class ListItem:
 
 class Dialog:
     def ok(self, *args, **kwargs):
+        prev_logs = list(_state.STATE.get("logs") or [])
         _state.log_line("Dialog.ok: " + " ".join(str(a) for a in args))
+        if prev_logs:
+            chosen = ""
+            for entry in reversed(prev_logs):
+                low = entry.lower()
+                if "fehler" in low or "error" in low or "exception" in low:
+                    chosen = entry.strip()
+                    break
+            if not chosen:
+                chosen = prev_logs[-1].strip()
+            if chosen:
+                _state.STATE.setdefault("notifications", []).append(chosen)
         return True
 
     def yesno(self, *args, **kwargs):
