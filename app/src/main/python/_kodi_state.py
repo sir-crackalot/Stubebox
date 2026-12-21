@@ -43,12 +43,18 @@ def log_line(message):
 
 
 def translate_special(path):
-    if not isinstance(path, str) or not path.startswith("special://"):
+    if not isinstance(path, str):
+        try:
+            path = os.fspath(path)
+        except Exception:
+            return path
+    if not path.startswith("special://"):
         return path
     rest = path[len("special://"):]
     mapping = [
         ("home/addons/", CONFIG.get("addons_dir", "")),
         ("xbmc/addons/", CONFIG.get("addons_dir", "")),
+        ("addons/", CONFIG.get("addons_dir", "")),
         ("profile/addons/", CONFIG.get("addons_dir", "")),
         ("masterprofile/addons/", CONFIG.get("addons_dir", "")),
         ("temp/", CONFIG.get("temp_dir", "")),

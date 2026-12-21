@@ -9,7 +9,20 @@ def _noop(*args, **kwargs):
     return None
 
 
+_ADDON_XML_CACHE = {}
+_SETTINGS_CACHE = {}
+_PO_CACHE = {}
+
+
 def _parse_addon_xml(path):
+    _xml_file = os.path.join(path, "addon.xml") if path else ""
+    try:
+        _stamp = os.path.getmtime(_xml_file)
+    except Exception:
+        _stamp = None
+    _hit = _ADDON_XML_CACHE.get((_xml_file, _stamp))
+    if _hit is not None:
+        return _hit
     info = {}
     try:
         root = ET.parse(os.path.join(path, "addon.xml")).getroot()
@@ -27,10 +40,19 @@ def _parse_addon_xml(path):
                     info["asset_" + key] = (asset.text or "").strip()
     except Exception:
         pass
+    _ADDON_XML_CACHE[(_xml_file, _stamp)] = info
     return info
 
 
 def _setting_defaults(path):
+    _settings_file = os.path.join(path, "resources", "settings.xml") if path else ""
+    try:
+        _sstamp = os.path.getmtime(_settings_file)
+    except Exception:
+        _sstamp = None
+    _shit = _SETTINGS_CACHE.get((_settings_file, _sstamp))
+    if _shit is not None:
+        return _shit
     result = {}
     try:
         root = ET.parse(os.path.join(path, "resources", "settings.xml")).getroot()
@@ -45,6 +67,7 @@ def _setting_defaults(path):
             result[sid] = value
     except Exception:
         pass
+    _SETTINGS_CACHE[(_settings_file, _sstamp)] = result
     return result
 
 
@@ -112,7 +135,17 @@ def _localized_strings(addon_path):
         chosen = names[0]
     if not chosen:
         return {}
-    return _parse_po_file(os.path.join(lang_root, chosen, "strings.po"))
+    po_path = os.path.join(lang_root, chosen, "strings.po")
+    try:
+        stamp = os.path.getmtime(po_path)
+    except Exception:
+        stamp = None
+    cache_key = (po_path, stamp)
+    if cache_key in _PO_CACHE:
+        return _PO_CACHE[cache_key]
+    parsed = _parse_po_file(po_path)
+    _PO_CACHE[cache_key] = parsed
+    return parsed
 
 
 class _AddonSettings:

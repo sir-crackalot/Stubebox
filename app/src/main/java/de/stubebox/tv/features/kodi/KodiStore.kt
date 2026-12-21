@@ -243,6 +243,7 @@ object KodiStore {
         val report = mutableListOf<String>()
         if (bases.isEmpty()) return report
         val visited = mutableSetOf(addon.id)
+        var installedMap = installed(context).associateBy { it.id }
         var index: List<KodiRepoAddon>? = null
         fun repoIndex(): List<KodiRepoAddon> {
             if (index == null) {
@@ -267,7 +268,7 @@ object KodiStore {
                 if (depId.startsWith("inputstream.")) continue
                 if (depId.startsWith("visualization.")) continue
                 if (!visited.add(depId)) continue
-                val installedDep = installed(context).firstOrNull { it.id == depId }
+                val installedDep = installedMap[depId]
                 if (installedDep != null) {
                     resolve(installedDep, depth + 1)
                     continue
@@ -279,10 +280,14 @@ object KodiStore {
                 }
                 val base = entry.sourceBaseUrl.ifBlank { bases.firstOrNull().orEmpty() }
                 if (base.isBlank()) continue
-                runCatching { KodiInstaller.install(context, entry, base) }.onFailure { failure ->
+                val installResult = runCatching { KodiInstaller.install(context, entry, base) }
+                installResult.onFailure { failure ->
                     report.add("install failed: " + depId + " - " + (failure.message ?: failure.javaClass.simpleName))
                 }
-                installed(context).firstOrNull { it.id == depId }?.let { resolve(it, depth + 1) }
+                if (installResult.isSuccess) {
+                    installedMap = installed(context).associateBy { it.id }
+                }
+                installedMap[depId]?.let { resolve(it, depth + 1) }
             }
         }
         resolve(addon, 0)
@@ -292,6 +297,10 @@ object KodiStore {
 
 /** Reads a Kodi repository index (addons.xml.gz) and keeps the pluginsource entries. */
 object KodiRepository {
+
+    private const val INDEX_TTL_MS = 600_000L
+
+    private val indexCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<KodiRepoAddon>>>()
 
     fun normalizeBase(url: String): String {
         var out = url.trim().trimEnd(SLASH)
@@ -303,6 +312,15 @@ object KodiRepository {
     }
 
     fun fetchIndex(baseUrl: String): List<KodiRepoAddon> {
+        val now = System.currentTimeMillis()
+        val hit = indexCache[baseUrl]
+        if (hit != null && now - hit.first < INDEX_TTL_MS) return hit.second
+        val fetched = fetchIndexUncached(baseUrl)
+        indexCache[baseUrl] = now to fetched
+        return fetched
+    }
+
+    private fun fetchIndexUncached(baseUrl: String): List<KodiRepoAddon> {
         val base = baseUrl.trimEnd(SLASH)
         try {
             try {

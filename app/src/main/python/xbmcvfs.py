@@ -13,6 +13,23 @@ def translatePath(path):
     return _state.translate_special(path)
 
 
+def validatePath(path):
+    if not isinstance(path, str):
+        return ""
+    parts = []
+    for part in path.replace("\\", "/").split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if parts:
+                parts.pop()
+            continue
+        parts.append(part)
+    prefix = "/" if path.startswith("/") else ""
+    joined = "/".join(parts)
+    return prefix + joined if joined else prefix
+
+
 def exists(path):
     return os.path.exists(_state.translate_special(path))
 
@@ -74,7 +91,8 @@ def stat(path):
 
 class File:
     def __init__(self, pathname, mode="r", cache=0, *args, **kwargs):
-        self._handle = open(_state.translate_special(pathname), mode)
+        target = pathname if isinstance(pathname, str) else os.fspath(pathname)
+        self._handle = open(_state.translate_special(target), mode)
 
     def read(self, size=-1):
         return self._handle.read(size)
