@@ -116,6 +116,10 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     entry = os.path.join(addon_abs, entry_name or "default.py")
     _state.CONFIG["current_addon_id"] = os.path.basename(addon_abs)
     _state.CONFIG["addon_path"] = addon_abs
+    try:
+        os.makedirs(os.path.join(_state.CONFIG.get("userdata_dir", ""), "addon_data", _state.CONFIG["current_addon_id"]), exist_ok=True)
+    except Exception:
+        pass
     _purge_addon_modules(addon_abs)
     old_argv = sys.argv
     old_cwd = os.getcwd()
@@ -202,7 +206,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
         "succeeded": bool(state.get("succeeded", True)),
         "error": error,
         "logs": state.get("logs", [])[-80:],
-        "notifications": state.get("notifications", []),
+        "notifications": ([n for n in state.get("notifications", []) if not str(n).startswith("missing api:")] + [n for n in state.get("notifications", []) if str(n).startswith("missing api:")])[-50:],
         "builtins": state.get("builtins", [])[-50:],
         "settingsChanged": state.get("settings_dirty", {}),
         "content": state.get("content", ""),

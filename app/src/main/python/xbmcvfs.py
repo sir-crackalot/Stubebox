@@ -35,7 +35,11 @@ def exists(path):
 
 
 def mkdir(path):
-    os.mkdir(_state.translate_special(path))
+    try:
+        os.makedirs(_state.translate_special(path), exist_ok=True)
+        return True
+    except Exception:
+        return False
 
 
 def mkdirs(path):
@@ -92,14 +96,32 @@ def stat(path):
 class File:
     def __init__(self, pathname, mode="r", cache=0, *args, **kwargs):
         target = pathname if isinstance(pathname, str) else os.fspath(pathname)
-        self._handle = open(_state.translate_special(target), mode)
+        target = _state.translate_special(target)
+        if any(c in mode for c in "wax+") and isinstance(target, str) and target:
+            parent = os.path.dirname(target)
+            if parent:
+                try:
+                    os.makedirs(parent, exist_ok=True)
+                except Exception:
+                    pass
+        self._mode = mode
+        try:
+            self._handle = open(target, mode)
+        except FileNotFoundError:
+            if isinstance(mode, str) and mode.startswith("r") and "+" not in mode:
+                self._handle = open(os.devnull, mode)
+            else:
+                raise
 
     def read(self, size=-1):
         return self._handle.read(size)
 
     def write(self, data):
-        if isinstance(data, str):
+        mode = getattr(self, "_mode", "r")
+        if isinstance(data, str) and "b" in mode:
             data = data.encode("utf-8")
+        elif isinstance(data, (bytes, bytearray)) and "b" not in mode:
+            data = bytes(data).decode("utf-8", "replace")
         return self._handle.write(data)
 
     def close(self):
