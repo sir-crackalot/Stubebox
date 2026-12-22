@@ -53,6 +53,8 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTube
 import kotlinx.coroutines.delay
 import de.stubebox.tv.BuildConfig
 import de.stubebox.tv.R
+import de.stubebox.tv.features.shell.ShellViewModel
+import org.koin.androidx.compose.koinViewModel
 import de.stubebox.tv.ui.stage.StageButton
 import de.stubebox.tv.ui.stage.StageKeyHints
 import de.stubebox.tv.ui.stage.StageProgress
@@ -89,6 +91,11 @@ fun TrailerPlayerScreen(videoKey: String, title: String? = null, onExit: () -> U
 @Composable
 private fun TrailerPlayerContent(videoKey: String, title: String?, onExit: () -> Unit) {
     val context = LocalContext.current
+    // A docked stream (Live TV or VOD) keeps playing across window switches by design, so it has
+    // to be stopped explicitly or it plays on behind the trailer. The shell stop is the same full
+    // stop the sleep timer and the profile gate use (progress saved first, then the player stops).
+    val shellVm = koinViewModel<ShellViewModel>()
+    LaunchedEffect(Unit) { shellVm.leavePlayback?.invoke() }
     // The stored value may hold several keys, best first (core TrailerKeys): a blocked one moves on to the next.
     val keys = remember(videoKey) { de.stubebox.tv.core.metadata.TrailerKeys.split(videoKey).ifEmpty { listOf(videoKey) } }
     var keyIndex by remember { mutableIntStateOf(0) }
