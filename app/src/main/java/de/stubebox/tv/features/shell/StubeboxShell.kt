@@ -787,14 +787,20 @@ fun StubeboxShell(
     LaunchedEffect(playerMode) {
         if (playerMode != PlayerMode.FULLSCREEN) return@LaunchedEffect
         var endSince = 0L
+        var lastPos = -1L
         while (true) {
             kotlinx.coroutines.delay(1_000)
             if (playerMode != PlayerMode.FULLSCREEN || multiview != null || inPip) return@LaunchedEffect
             val dur = mpvEngine.duration.value
+            val pos = mpvEngine.position.value
+            // mpv keeps its pause flag unset at natural EOF, so isPlaying stays true on the black
+            // end frame and must not gate this: a position that no longer advances at the end
+            // (sustained below) is the reliable finished signal for both engines.
             val atEnd = !player.isLiveContent && mpvEngine.error.value == null &&
                 !mpvEngine.buffering.value && dur > 0L &&
-                mpvEngine.position.value >= dur - minOf(8_000L, dur / 4) &&
-                !mpvEngine.nav.value.hasNext && !mpvEngine.isPlaying.value
+                pos >= dur - minOf(8_000L, dur / 4) &&
+                !mpvEngine.nav.value.hasNext && pos == lastPos
+            lastPos = pos
             if (atEnd) {
                 if (endSince == 0L) endSince = System.currentTimeMillis()
                 if (System.currentTimeMillis() - endSince >= 2_000L) {
