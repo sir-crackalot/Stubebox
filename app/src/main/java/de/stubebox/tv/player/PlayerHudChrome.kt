@@ -411,21 +411,11 @@ internal fun BottomBar(
         when {
             // Catch-up live channel → a scrubbable live timeline (last LIVE_WINDOW up to the live edge).
             onScrubLive != null -> {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        // The live edge is now; the offset says how far behind it the picture is.
-                        LiveTimelineBar(
-                            offsetSec = timeshiftOffsetSec ?: 0,
-                            programmes = liveProgrammes,
-                            liveEdgeMs = System.currentTimeMillis(),
-                            onScrub = onScrubLive,
-                            focusRequester = seekFocus,
-                            gaps = liveGaps,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    LiveStateBadge(timeshiftOffsetSec)
-                }
+                // No timeline bar on live any more: the Now/Next strip over the dock already
+                // shows the programme progress, and the bar read as a stray line at the LIVE
+                // badge's height. Scrubbing stays available via rewind/catch-up and Left/Right
+                // while the controls are hidden.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { LiveStateBadge(timeshiftOffsetSec) }
                 Spacer(Modifier.height(10.dp))
             }
             !isLive && duration > 0 -> {
