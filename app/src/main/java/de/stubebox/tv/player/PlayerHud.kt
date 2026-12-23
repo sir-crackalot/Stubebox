@@ -209,6 +209,8 @@ fun PlayerHud(
     // (the EPG data lives in LiveViewModel, not the player). Rendered on the right edge whenever the
     // controls are visible, like the top-bar channel card; informational only, never focusable.
     liveEpgCard: (@Composable () -> Unit)? = null,
+    // Film/episode poster over the bottom dock (VOD only); null/blank draws nothing.
+    vodPosterUrl: String? = null,
     // Now/next lines for the channel-change banner (the playing channel's guide). Null = name only.
     zapGuide: (@Composable () -> Unit)? = null,
     // The channel a CH+/- step moved to. The banner names it at once; the engine's metadata still
@@ -810,7 +812,14 @@ fun PlayerHud(
                             liveEpgCard?.invoke()
                             Spacer(Modifier.height(14.dp))
                         }
-                    } else null,
+                    } else {
+                        {
+                            vodPosterUrl?.let { url ->
+                                VodPoster(url)
+                                Spacer(Modifier.height(14.dp))
+                            }
+                        }
+                    },
                 )
             }
         }

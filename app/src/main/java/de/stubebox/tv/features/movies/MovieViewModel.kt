@@ -355,6 +355,11 @@ class MovieViewModel(
     private val _playingMovie = MutableStateFlow<MovieEntity?>(null)
     val playingMovie: StateFlow<MovieEntity?> = _playingMovie.asStateFlow()
 
+    // Poster for the player HUD strip over the dock: the provider poster at play time, with the
+    // TMDB poster filled in once the post-play details lookup lands (browse-tile precedence).
+    private val _playingPosterUrl = MutableStateFlow<String?>(null)
+    val playingPosterUrl: StateFlow<String?> = _playingPosterUrl.asStateFlow()
+
     /**
      * What we handed the player, pinned at [play] time — the only thing a resume position may be
      * written against.
@@ -754,11 +759,15 @@ class MovieViewModel(
                 } else null,
             )
             _playingMovie.value = movie
+            _playingPosterUrl.value = movie.posterUrl?.takeIf { it.isNotBlank() }
             playingRef = pid?.let { PlayingRef(movie, it, pinKey) }
             // The film's TMDB details, looked up after playback has started: its title art for the
             // player bar, and its tmdbId as a stronger match for the OpenSubtitles search.
             val details = runCatching { metadata.resolveMovie(movie) }.getOrNull()
             player.setTitleLogo(pinKey, de.stubebox.tv.core.metadata.MetadataImages.logo(details?.logoPath))
+            if (_playingPosterUrl.value.isNullOrBlank()) {
+                _playingPosterUrl.value = de.stubebox.tv.core.metadata.MetadataImages.poster(details?.posterPath)
+            }
             if (pid != null) {
                 subtitleController.setMovie(pid, movie, details?.tmdbId?.toLong())
             }

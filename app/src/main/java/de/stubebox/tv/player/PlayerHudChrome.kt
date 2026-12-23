@@ -11,6 +11,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -221,6 +223,19 @@ internal fun LiveChannelLogo(player: PlaybackEngine, modifier: Modifier = Modifi
     ChannelLogo(meta.logoUrl, title, size = 72, modifier = modifier, plain = true)
 }
 
+/** The playing film's or show's poster over the bottom dock (VOD): portrait and bare — the bottom
+ *  scrim stays behind it, no panel. Informational only, never focusable. */
+@Composable
+internal fun VodPoster(url: String, modifier: Modifier = Modifier) {
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.width(116.dp).height(174.dp).clip(RoundedCornerShape(10.dp))
+            .border(1.dp, hudInk.copy(alpha = 0.18f), RoundedCornerShape(10.dp)),
+    )
+}
+
 /** The player's channel OSD: channel logo beside its name and number. */
 @Composable
 internal fun ChannelOsdCard(
@@ -378,7 +393,7 @@ internal fun BottomBar(
     volume: Int, audioCount: Int, subCount: Int, zoomMode: ZoomMode, speedLabel: String,
     onScrubLive: ((Int) -> Unit)?, timeshiftOffset: () -> Int?, onGoToLive: (() -> Unit)?, onOpenJumpBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    // Live only: drawn directly over the dock (channel logo + Now/Next strip). Null elsewhere.
+    // Drawn directly over the dock (live: logo + Now/Next strip; VOD: poster). Null elsewhere.
     aboveBar: (@Composable () -> Unit)? = null,
     // The catch-up button opens the channel's archive page rather than the "Go back to…" list, and says so.
     jumpBackIsArchive: Boolean = false,
@@ -405,7 +420,7 @@ internal fun BottomBar(
     val sleepRunning by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { sleepLeft.value != null } }
     Column(modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp)) {
         aboveBar?.invoke()
-        Dock(modifier = Modifier.fillMaxWidth(), plain = isLive) {
+        Dock(modifier = Modifier.fillMaxWidth(), plain = true) {
         // Band A — the instrument. The times are the bar's own end caps now; the separate time row is
         // gone, and on live the right cap is the state badge instead of a clock.
         when {

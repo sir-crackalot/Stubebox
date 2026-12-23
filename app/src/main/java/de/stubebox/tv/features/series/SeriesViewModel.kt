@@ -353,6 +353,11 @@ class SeriesViewModel(
     private val _playingSeries = MutableStateFlow<SeriesEntity?>(null)
     val playingSeries: StateFlow<SeriesEntity?> = _playingSeries.asStateFlow()
 
+    // Poster for the player HUD strip over the dock: the show's provider poster at play time,
+    // with the TMDB poster filled in once the post-play details lookup lands.
+    private val _playingPosterUrl = MutableStateFlow<String?>(null)
+    val playingPosterUrl: StateFlow<String?> = _playingPosterUrl.asStateFlow()
+
     private val _selectedSeason = MutableStateFlow(1)
     val selectedSeason: StateFlow<Int> = _selectedSeason.asStateFlow()
 
@@ -1020,6 +1025,7 @@ class SeriesViewModel(
     fun playEpisodeQueue(show: SeriesEntity, queue: List<EpisodeEntity>, episode: EpisodeEntity, startPositionMs: Long = 0) {
         _openedSeries.value = show
         _playingSeries.value = show
+        _playingPosterUrl.value = show.posterUrl?.takeIf { it.isNotBlank() }
         _lastPlayedEpisodeId.value = episode.id
         viewModelScope.launch {
             val pid = currentProfileId()
@@ -1103,6 +1109,9 @@ class SeriesViewModel(
             // gives the OpenSubtitles search its strongest episode match.
             val showDetails = runCatching { metadata.resolveSeries(show) }.getOrNull()
             player.setTitleLogo(showKey, de.stubebox.tv.core.metadata.MetadataImages.logo(showDetails?.logoPath))
+            if (_playingPosterUrl.value.isNullOrBlank()) {
+                _playingPosterUrl.value = de.stubebox.tv.core.metadata.MetadataImages.poster(showDetails?.posterPath)
+            }
             if (pid != null) {
                 val parentTmdbId = showDetails?.tmdbId?.toLong()
                 subtitleController.setEpisode(pid, show, episode, parentTmdbId)

@@ -417,6 +417,8 @@ fun StubeboxShell(
     val playingMovie by movieVm.playingMovie.collectAsStateWithLifecycle()
     val movieFavoriteIds by movieVm.favoriteIds.collectAsStateWithLifecycle()
     val playingSeries by seriesVm.playingSeries.collectAsStateWithLifecycle()
+    val playingMoviePoster by movieVm.playingPosterUrl.collectAsStateWithLifecycle()
+    val playingSeriesPoster by seriesVm.playingPosterUrl.collectAsStateWithLifecycle()
     val seriesFavoriteIds by seriesVm.favoriteIds.collectAsStateWithLifecycle()
     // Favorite toggle for whatever is playing: the live channel, the movie, or the series (episodes
     // favorite their parent series). Picked by the section that armed the stream. Hoisted here because
@@ -2093,6 +2095,11 @@ fun StubeboxShell(
                             }
                         }
                     } else null,
+                    vodPosterUrl = when (zapSource) {
+                        MainSection.MOVIES -> playingMoviePoster
+                        MainSection.SERIES -> playingSeriesPoster
+                        else -> playingMoviePoster ?: playingSeriesPoster
+                    }?.takeIf { it.isNotBlank() },
                     matchLine = matchSession?.takeIf { sportsConfig.scoreInInfoBar }?.let { s ->
                         { de.stubebox.tv.features.sports.MatchScoreLine(sportsPlayback, s.match, sportsConfig.spoilerFree) }
                     },
