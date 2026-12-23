@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -710,13 +711,27 @@ fun PlayerHud(
                     0.5f to hudShade(0.68f),
                     1.0f to Color.Transparent,
                 ))
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(260.dp)
-                .gradientWash(
-                    vertical = true,
-                    0.0f to Color.Transparent,
-                    0.45f to hudShade(0.68f),
-                    1.0f to hudShade(0.78f),
-                ))
+            // Live gets the tall, soft shadow: from the bottom edge up to about mid-screen, so the
+            // background-less dock and the Now/Next strip over it stay readable on any picture.
+            // Other modes keep the shorter scrim they had.
+            if (isLive) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.5f)
+                    .gradientWash(
+                        vertical = true,
+                        0.0f to Color.Transparent,
+                        0.45f to hudShade(0.36f),
+                        0.75f to hudShade(0.70f),
+                        1.0f to hudShade(0.82f),
+                    ))
+            } else {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(260.dp)
+                    .gradientWash(
+                        vertical = true,
+                        0.0f to Color.Transparent,
+                        0.45f to hudShade(0.68f),
+                        1.0f to hudShade(0.78f),
+                    ))
+            }
 
             // The active engine (MPV/EXO) leads the mini chips so users can always tell which player is on.
             // One unified strip: back · logo · chips-over-channel-name · Now/Next guide. The channel name
@@ -726,7 +741,10 @@ fun PlayerHud(
                 player, isLive, listOfNotNull(engineChip) + streamChips.ifEmpty { listOfNotNull(videoRes) }, duration, onBack,
                 modifier = Modifier.align(Alignment.TopStart),
                 below = matchLine,
-                trailing = if (error == null) liveEpgCard else null,
+                // Live: no guide card and no logo at the top any more — both moved to the strip
+                // over the bottom dock (see aboveBar at the BottomBar call below).
+                trailing = null,
+                showChannelLogo = false,
                 // Hidden behind an error overlay along with the rest of the chrome: a clock ticking
                 // over a failure message just draws the eye to the wrong thing.
                 centre = if (error == null) {
@@ -785,6 +803,14 @@ fun PlayerHud(
                     onOpenDialog = { dialog = it }, onPip = onPip, onAudioMode = onAudioMode,
                     onMultiview = onMultiview, onRecordThis = onRecordThis, recordingThis = recordingThis, onBack = onBack,
                     modifier = Modifier.align(Alignment.BottomStart),
+                    aboveBar = if (isLive) {
+                        {
+                            LiveChannelLogo(player)
+                            Spacer(Modifier.height(10.dp))
+                            liveEpgCard?.invoke()
+                            Spacer(Modifier.height(14.dp))
+                        }
+                    } else null,
                 )
             }
         }

@@ -75,6 +75,9 @@ internal fun TopBar(
     centre: (@Composable () -> Unit)? = null,
     // Live: one more line under the channel name (a Sports match's score).
     below: (@Composable () -> Unit)? = null,
+    // False on live in the full HUD: the logo now sits large over the Now/Next strip at the
+    // bottom (see LiveChannelLogo) instead of beside the channel name at the top.
+    showChannelLogo: Boolean = true,
 ) {
     // Reactive meta so the title row updates instantly on a channel zap (the plain vars aren't observed).
     val meta by player.currentMeta.collectAsStateWithLifecycle()
@@ -106,7 +109,7 @@ internal fun TopBar(
         Spacer(Modifier.width(14.dp))
         // Live: the channel logo sits with the channel NAME (identity), not with the programme — so the
         // whole "which channel am I on" group reads as one unit however wide the TV is.
-        if (isLive) {
+        if (isLive && showChannelLogo) {
             ChannelLogo(meta.logoUrl, displayTitle, size = 46)
             Spacer(Modifier.width(14.dp))
         }
@@ -197,14 +200,25 @@ private fun UltraHdBadge(label: String) {
 
 /** The channel logo tile, falling back to the first letters of the channel name. */
 @Composable
-private fun ChannelLogo(logoUrl: String?, title: String?, size: Int, modifier: Modifier = Modifier) {
+private fun ChannelLogo(logoUrl: String?, title: String?, size: Int, modifier: Modifier = Modifier, plain: Boolean = false) {
     Box(
-        modifier.size(size.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF004F46)),
+        if (plain) modifier.size(size.dp)
+        else modifier.size(size.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF004F46)),
         contentAlignment = Alignment.Center,
     ) {
         if (!logoUrl.isNullOrBlank()) AsyncImage(model = logoUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
-        else Text((title ?: "?").take(3).uppercase(), style = de.stubebox.tv.ui.theme.stageText(22, 700), color = Color(0xFF6FF8E4), fontWeight = FontWeight.Bold)
+        else Text((title ?: "?").take(3).uppercase(), style = de.stubebox.tv.ui.theme.stageText(if (plain) 30 else 22, 700), color = if (plain) hudInk else Color(0xFF6FF8E4), fontWeight = FontWeight.Bold)
     }
+}
+
+/** The live channel logo over the Now/Next strip: larger than the top-bar tile and bare — no tile
+ *  behind it; the tall bottom gradient is what keeps it readable over any picture. */
+@Composable
+internal fun LiveChannelLogo(player: PlaybackEngine, modifier: Modifier = Modifier) {
+    val meta by player.currentMeta.collectAsStateWithLifecycle()
+    val title = meta.title.orEmpty()
+    if (meta.logoUrl.isNullOrBlank() && title.isBlank()) return
+    ChannelLogo(meta.logoUrl, title, size = 72, modifier = modifier, plain = true)
 }
 
 /** The player's channel OSD: channel logo beside its name and number. */
@@ -364,6 +378,8 @@ internal fun BottomBar(
     volume: Int, audioCount: Int, subCount: Int, zoomMode: ZoomMode, speedLabel: String,
     onScrubLive: ((Int) -> Unit)?, timeshiftOffset: () -> Int?, onGoToLive: (() -> Unit)?, onOpenJumpBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    // Live only: drawn directly over the dock (channel logo + Now/Next strip). Null elsewhere.
+    aboveBar: (@Composable () -> Unit)? = null,
     // The catch-up button opens the channel's archive page rather than the "Go back to…" list, and says so.
     jumpBackIsArchive: Boolean = false,
     liveProgrammes: List<LiveProgramme> = emptyList(),
@@ -387,7 +403,9 @@ internal fun BottomBar(
     // Only whether one runs: the countdown itself ticks every second, and this bar must not.
     val sleepLeft = org.koin.compose.koinInject<SleepTimer>().remainingMs.collectAsStateWithLifecycle()
     val sleepRunning by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { sleepLeft.value != null } }
-    Dock(modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp)) {
+        aboveBar?.invoke()
+        Dock(modifier = Modifier.fillMaxWidth(), plain = isLive) {
         // Band A — the instrument. The times are the bar's own end caps now; the separate time row is
         // gone, and on live the right cap is the state badge instead of a clock.
         when {
@@ -577,6 +595,7 @@ internal fun BottomBar(
                     }
                 }
             }
+        }
         }
     }
 }
