@@ -45,6 +45,7 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
+        cancelPendingDetach()
         player.attachSurface(holder.surface)
         if (pendingFps > 0f) applyVideoFrameRate(pendingFps) // re-assert after a surface recreate
     }
@@ -54,7 +55,34 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        player.detachSurface()
+        // Window changes move the preview between slots: the old view is destroyed and its
+        // replacement created in the same frame. Detaching right away tears down mpv's video
+        // output (and blocks the main thread waiting for it) for a surface that is replaced
+        // at once — the audible hitch on every window change. Defer it instead; the
+        // replacement's surfaceCreated cancels the pending detach and mpv just swaps surfaces,
+        // with audio never stopping. A surface that truly goes away still detaches, 500 ms on.
+        scheduleDetach(player)
+    }
+
+    companion object {
+        private val DETACH_HANDLER = android.os.Handler(android.os.Looper.getMainLooper())
+        private const val DETACH_DELAY_MS = 500L
+        private var pendingDetach: Runnable? = null
+
+        private fun scheduleDetach(player: StubeboxPlayer) {
+            pendingDetach?.let { DETACH_HANDLER.removeCallbacks(it) }
+            val detach = Runnable {
+                pendingDetach = null
+                player.detachSurface()
+            }
+            pendingDetach = detach
+            DETACH_HANDLER.postDelayed(detach, DETACH_DELAY_MS)
+        }
+
+        private fun cancelPendingDetach() {
+            pendingDetach?.let { DETACH_HANDLER.removeCallbacks(it) }
+            pendingDetach = null
+        }
     }
 }
 

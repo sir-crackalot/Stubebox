@@ -1321,7 +1321,11 @@ fun StubeboxShell(
                     (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null)
                 // Home's details window mounts the same strip: suppress the shell strip then (one mount).
                 val showVodPreview = vodPreviewActive && !homeDetailsOpen
-                if (showVodPreview && !inlineVodActive && selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG) {
+                // One movable VOD preview strip: Compose moves the same nodes (the surface view
+                // included) between the top strip and the Movies/Series/details slots instead of
+                // disposing one mount and creating the next, which tore mpv's surface down and
+                // back up on every window change.
+                val vodPreviewStrip = androidx.compose.runtime.movableContentOf { stripModifier: Modifier ->
                     de.stubebox.tv.features.live.VodPreviewStrip(
                         player = player,
                         engine = mpvEngine,
@@ -1329,7 +1333,12 @@ fun StubeboxShell(
                         onClose = exitPlayer,
                         entryFocusRequester = previewEntryFocus,
                         onBack = { runCatching { shellContentFocus.requestFocus() } },
-                        modifier = Modifier.fillMaxWidth().padding(
+                        modifier = stripModifier,
+                    )
+                }
+                if (showVodPreview && !inlineVodActive && selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG) {
+                    vodPreviewStrip(
+                        Modifier.fillMaxWidth().padding(
                             start = (if (navStyle == de.stubebox.tv.core.settings.SettingsRepository.NavStyle.DOCKED) de.stubebox.tv.features.shell.components.railDockedReserve(navSize) else 0.dp) + 64.mpx,
                             end = 64.mpx,
                             top = 120.mpx,
@@ -1353,15 +1362,7 @@ fun StubeboxShell(
                     if (vodPreviewActive || inlineLiveDock || (showSharedPreview && sharedPreviewChannel != null)) {
                         {
                             if (vodPreviewActive) {
-                                de.stubebox.tv.features.live.VodPreviewStrip(
-                                    player = player,
-                                    engine = mpvEngine,
-                                    onExpand = expandPlayer,
-                                    onClose = exitPlayer,
-                                    entryFocusRequester = previewEntryFocus,
-                                    onBack = { runCatching { shellContentFocus.requestFocus() } },
-                                    modifier = Modifier.fillMaxSize().onFocusChanged { previewHasFocus = it.hasFocus },
-                                )
+                                vodPreviewStrip(Modifier.fillMaxSize().onFocusChanged { previewHasFocus = it.hasFocus })
                             } else if (inlineLiveDock) {
                                 de.stubebox.tv.features.live.LivePreviewStrip(
                                     channel = previewChannel,
