@@ -1049,7 +1049,7 @@ class SettingsViewModel(
     }
 
     val guideFollowsLiveCategory: StateFlow<Boolean> =
-        settings.guideFollowsLiveCategory.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        settings.guideFollowsLiveCategory.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     fun setGuideFollowsLiveCategory(enabled: Boolean) {
         viewModelScope.launch { settings.setGuideFollowsLiveCategory(enabled) }
@@ -1074,13 +1074,13 @@ class SettingsViewModel(
     }
 
     val rememberLastLive: StateFlow<Boolean> =
-        settings.rememberLastLive.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        settings.rememberLastLive.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     fun setRememberLastLive(enabled: Boolean) { viewModelScope.launch { settings.setRememberLastLive(enabled) } }
     val rememberLastMovies: StateFlow<Boolean> =
-        settings.rememberLastMovies.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        settings.rememberLastMovies.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     fun setRememberLastMovies(enabled: Boolean) { viewModelScope.launch { settings.setRememberLastMovies(enabled) } }
     val rememberLastSeries: StateFlow<Boolean> =
-        settings.rememberLastSeries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        settings.rememberLastSeries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     fun setRememberLastSeries(enabled: Boolean) { viewModelScope.launch { settings.setRememberLastSeries(enabled) } }
 
     /** Per-source playlist auto-refresh selection (Off / Startup / staleness threshold). */

@@ -80,7 +80,7 @@ fun GuideWidthSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) 
             title = reset,
             desc = stringResource(R.string.settings_guide_width_summary, GuideWidthLimits.defaults.channels, GuideWidthLimits.defaults.epg),
             value = null,
-            onClick = { vm.setGuideWidths(false, GuideWidthLimits.defaults) },
+            onClick = { vm.setGuideWidths(true, GuideWidthLimits.defaults) },
             help = SettingHelp(reset, rules, hints = settingHints(null, pinnable = false)),
         )
         // In the page's panel.

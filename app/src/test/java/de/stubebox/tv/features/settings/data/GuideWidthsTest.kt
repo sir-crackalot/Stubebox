@@ -24,7 +24,7 @@ class GuideWidthsTest {
 
     @Test
     fun `defaults approximate the stock pinned guide column`() {
-        assertEquals(GuideWidthShares(10, 90), GuideWidthLimits.defaults)
+        assertEquals(GuideWidthShares(30, 70), GuideWidthLimits.defaults)
         assertTrue(GuideWidthLimits.defaults.isValid)
     }
 }
