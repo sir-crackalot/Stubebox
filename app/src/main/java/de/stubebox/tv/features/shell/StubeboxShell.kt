@@ -1324,17 +1324,24 @@ fun StubeboxShell(
                 // One movable VOD preview strip: Compose moves the same nodes (the surface view
                 // included) between the top strip and the Movies/Series/details slots instead of
                 // disposing one mount and creating the next, which tore mpv's surface down and
-                // back up on every window change.
-                val vodPreviewStrip = androidx.compose.runtime.movableContentOf { stripModifier: Modifier ->
-                    de.stubebox.tv.features.live.VodPreviewStrip(
-                        player = player,
-                        engine = mpvEngine,
-                        onExpand = expandPlayer,
-                        onClose = exitPlayer,
-                        entryFocusRequester = previewEntryFocus,
-                        onBack = { runCatching { shellContentFocus.requestFocus() } },
-                        modifier = stripModifier,
-                    )
+                // back up on every window change. movableContentOf is @RememberInComposition:
+                // the MovableContent instance must be remembered or every recomposition would
+                // create a new one and nothing would move. Expand/close go through
+                // rememberUpdatedState so the remembered content never calls stale lambdas.
+                val currentExpandPlayer by androidx.compose.runtime.rememberUpdatedState(expandPlayer)
+                val currentExitPlayer by androidx.compose.runtime.rememberUpdatedState(exitPlayer)
+                val vodPreviewStrip = remember {
+                    androidx.compose.runtime.movableContentOf { stripModifier: Modifier ->
+                        de.stubebox.tv.features.live.VodPreviewStrip(
+                            player = player,
+                            engine = mpvEngine,
+                            onExpand = currentExpandPlayer,
+                            onClose = currentExitPlayer,
+                            entryFocusRequester = previewEntryFocus,
+                            onBack = { runCatching { shellContentFocus.requestFocus() } },
+                            modifier = stripModifier,
+                        )
+                    }
                 }
                 if (showVodPreview && !inlineVodActive && selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG) {
                     vodPreviewStrip(
