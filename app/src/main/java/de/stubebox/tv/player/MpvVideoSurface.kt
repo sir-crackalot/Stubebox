@@ -31,6 +31,10 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
 
     private var pendingFps = 0f
 
+    /** This view's surface, remembered so its destroy can tell whether a newer surface has
+     *  already taken over (see the companion's detach guard). */
+    private var ownSurface: Surface? = null
+
     init {
         holder.addCallback(this)
     }
@@ -46,6 +50,8 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         cancelPendingDetach()
+        ownSurface = holder.surface
+        attachedSurface = holder.surface
         player.attachSurface(holder.surface)
         if (pendingFps > 0f) applyVideoFrameRate(pendingFps) // re-assert after a surface recreate
     }
@@ -61,7 +67,7 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
         // at once — the audible hitch on every window change. Defer it instead; the
         // replacement's surfaceCreated cancels the pending detach and mpv just swaps surfaces,
         // with audio never stopping. A surface that truly goes away still detaches, 500 ms on.
-        scheduleDetach(player)
+        scheduleDetach(player, ownSurface)
     }
 
     companion object {
@@ -69,11 +75,21 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
         private const val DETACH_DELAY_MS = 500L
         private var pendingDetach: Runnable? = null
 
-        private fun scheduleDetach(player: StubeboxPlayer) {
+        /** The surface mpv currently renders to, if any. A delayed detach only runs while its
+         *  destroyed surface is still this one: when leaving full screen, the preview surface can
+         *  be created and attached BEFORE the full-screen surface is destroyed, so the pending
+         *  detach must not tear down the new surface 500 ms later (that left preview audio playing
+         *  with no picture ever again - movable views are moved, never re-created). */
+        private var attachedSurface: Surface? = null
+
+        private fun scheduleDetach(player: StubeboxPlayer, destroyedSurface: Surface?) {
             pendingDetach?.let { DETACH_HANDLER.removeCallbacks(it) }
             val detach = Runnable {
                 pendingDetach = null
-                player.detachSurface()
+                if (attachedSurface === destroyedSurface) {
+                    attachedSurface = null
+                    player.detachSurface()
+                }
             }
             pendingDetach = detach
             DETACH_HANDLER.postDelayed(detach, DETACH_DELAY_MS)

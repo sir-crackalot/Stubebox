@@ -271,7 +271,7 @@ class LiveViewModel(
 
     /** "OK previews first" for Live TV: focus no longer plays the preview, OK does. */
     val livePreviewOnOk: StateFlow<Boolean> = settings.livePreviewOnOk
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     /** List ordering for this section (Playlist order vs A–Z), persisted in DataStore. */
     val sortMode: StateFlow<SettingsRepository.SortMode> = settings.sortLive

@@ -274,7 +274,7 @@ class SettingsViewModel(
     val guidePreviewOnOk: StateFlow<Boolean> = settings.guidePreviewOnOk
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val livePreviewOnOk: StateFlow<Boolean> = settings.livePreviewOnOk
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     fun setGuidePreviewOnOk(enabled: Boolean) {
         viewModelScope.launch { settings.setGuidePreviewOnOk(enabled) }

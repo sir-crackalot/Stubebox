@@ -709,7 +709,6 @@ fun EpgScreen(
                                     onEnterCell = {
                                         cursorTime = System.currentTimeMillis()
                                         inCellMode = true
-                                        if (okPreviews(channel)) liveVm.onChannelFocused(channel)
                                     },
                                     recordingStarts = recordingsByChannel[channel.id].orEmpty(),
                                     reminderStarts = remindersByChannel[channel.id].orEmpty(),
