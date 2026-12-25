@@ -35,6 +35,18 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
      *  already taken over (see the companion's detach guard). */
     private var ownSurface: Surface? = null
 
+    /** Size handling for surfaceChanged: the first size report of a surface incarnation belongs
+     *  to the surfaceCreated attach; later size changes (window move, zoom) re-assert it. */
+    private var sizeSeenForSurface = false
+    private var lastChangedW = 0
+    private var lastChangedH = 0
+    private val reattachHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val reattachRunnable = Runnable {
+        if (isAttachedToWindow && runCatching { holder.surface.isValid }.getOrDefault(false)) {
+            player.attachSurface(holder.surface)
+        }
+    }
+
     init {
         holder.addCallback(this)
     }
@@ -50,6 +62,10 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         cancelPendingDetach()
+        reattachHandler.removeCallbacks(reattachRunnable)
+        sizeSeenForSurface = false
+        lastChangedW = 0
+        lastChangedH = 0
         ownSurface = holder.surface
         attachedSurface = holder.surface
         player.attachSurface(holder.surface)
@@ -58,6 +74,19 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         player.setSurfaceSize(width, height)
+        val firstForSurface = !sizeSeenForSurface
+        sizeSeenForSurface = true
+        if (width > 0 && height > 0 && !firstForSurface && (width != lastChangedW || height != lastChangedH)) {
+            // The size changed after this surface was already attached (window move into a
+            // differently sized slot, or zoom): mpv's video output can stay bound to the old
+            // surface/size — picture gone, sound fine — until the next load. Re-assert the
+            // attachment so the vo reinitialises on this surface at this size, debounced so a
+            // burst of size reports (zoom stepping) reinitialises once.
+            reattachHandler.removeCallbacks(reattachRunnable)
+            reattachHandler.postDelayed(reattachRunnable, 300L)
+        }
+        lastChangedW = width
+        lastChangedH = height
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
@@ -67,7 +96,8 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
         // at once — the audible hitch on every window change. Defer it instead; the
         // replacement's surfaceCreated cancels the pending detach and mpv just swaps surfaces,
         // with audio never stopping. A surface that truly goes away still detaches, 500 ms on.
-        scheduleDetach(player, ownSurface)
+        reattachHandler.removeCallbacks(reattachRunnable)
+        scheduleDetach(player, ownSurface, this)
     }
 
     companion object {
@@ -82,13 +112,23 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
          *  with no picture ever again - movable views are moved, never re-created). */
         private var attachedSurface: Surface? = null
 
-        private fun scheduleDetach(player: StubeboxPlayer, destroyedSurface: Surface?) {
+        private fun scheduleDetach(player: StubeboxPlayer, destroyedSurface: Surface?, view: MpvSurfaceView) {
             pendingDetach?.let { DETACH_HANDLER.removeCallbacks(it) }
             val detach = Runnable {
                 pendingDetach = null
-                if (attachedSurface === destroyedSurface) {
-                    attachedSurface = null
-                    player.detachSurface()
+                if (destroyedSurface != null && attachedSurface === destroyedSurface) {
+                    // A reparented view (window move) can report destroyed for a surface that is
+                    // already alive again in its new home — same Surface object, re-created after
+                    // the destroy was reported. Detaching then kills a picture that just came
+                    // back (sound only, black until the next load). Only detach when the view
+                    // truly has no live surface any more.
+                    val liveAgain = view.isAttachedToWindow && runCatching {
+                        view.holder.surface === destroyedSurface && destroyedSurface.isValid
+                    }.getOrDefault(false)
+                    if (!liveAgain) {
+                        attachedSurface = null
+                        player.detachSurface()
+                    }
                 }
             }
             pendingDetach = detach
