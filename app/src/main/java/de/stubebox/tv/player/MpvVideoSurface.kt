@@ -62,10 +62,6 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         cancelPendingDetach()
-        reattachHandler.removeCallbacks(reattachRunnable)
-        sizeSeenForSurface = false
-        lastChangedW = 0
-        lastChangedH = 0
         ownSurface = holder.surface
         attachedSurface = holder.surface
         player.attachSurface(holder.surface)
@@ -74,19 +70,6 @@ private class MpvSurfaceView(context: Context, private val player: StubeboxPlaye
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         player.setSurfaceSize(width, height)
-        val firstForSurface = !sizeSeenForSurface
-        sizeSeenForSurface = true
-        if (width > 0 && height > 0 && !firstForSurface && (width != lastChangedW || height != lastChangedH)) {
-            // The size changed after this surface was already attached (window move into a
-            // differently sized slot, or zoom): mpv's video output can stay bound to the old
-            // surface/size — picture gone, sound fine — until the next load. Re-assert the
-            // attachment so the vo reinitialises on this surface at this size, debounced so a
-            // burst of size reports (zoom stepping) reinitialises once.
-            reattachHandler.removeCallbacks(reattachRunnable)
-            reattachHandler.postDelayed(reattachRunnable, 300L)
-        }
-        lastChangedW = width
-        lastChangedH = height
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
