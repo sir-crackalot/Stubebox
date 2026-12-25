@@ -99,7 +99,7 @@ import de.stubebox.tv.core.live.ProviderTags
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun LiveScreen(
-    onFullscreen: () -> Unit,
+    onFullscreen: (forceFullscreen: Boolean) -> Unit,
     onChildFocused: () -> Unit,
     modifier: Modifier = Modifier,
     previewEnabled: Boolean = true,
@@ -864,8 +864,11 @@ fun LiveScreen(
                                         when (okAction(previewOnOk, effectivePreview && previewShown, paneChannel?.id, channel.id)) {
                                             OkAction.PREVIEW -> vm.playPreview(channel)
                                             OkAction.WATCH -> {
+                                                // OK on the channel already playing in the pane/dock expands to full
+                                                // screen even while docked; a different channel zaps inside the dock.
+                                                val expand = paneChannel?.id == channel.id
                                                 vm.watchFullscreen(channel, channels.itemSnapshotList.items.filterNotNull())
-                                                if (!externalPlayerOn) onFullscreen()
+                                                if (!externalPlayerOn) onFullscreen(expand)
                                             }
                                         }
                                     },
@@ -950,8 +953,8 @@ fun LiveScreen(
             channel = ch,
             focusStartMs = null,
             startDay = programmeDay,
-            onWatch = { vm.watchFullscreen(ch, emptyList()); if (!externalPlayerOn) onFullscreen() },
-            onPlayFromStart = { p -> vm.playCatchupProgramme(ch, p); if (!externalPlayerOn) onFullscreen() },
+            onWatch = { vm.watchFullscreen(ch, emptyList()); if (!externalPlayerOn) onFullscreen(true) },
+            onPlayFromStart = { p -> vm.playCatchupProgramme(ch, p); if (!externalPlayerOn) onFullscreen(true) },
             onDismiss = { programmeDetails = null; scope.launch { restoreToContextRow() } },
         )
     }
@@ -965,7 +968,7 @@ fun LiveScreen(
             onJump = { offset ->
                 catchupChannel = null
                 vm.playCatchupAt(ch, offset)
-                if (!externalPlayerOn) onFullscreen()
+                if (!externalPlayerOn) onFullscreen(true)
             },
             onDismiss = { catchupChannel = null },
         )
@@ -981,8 +984,8 @@ fun LiveScreen(
             canCatchup = true, // only reachable from the catch-up picker, which already gated on this
             isFavorite = favoriteIds.contains(ch.id),
             onToggleFavorite = { vm.toggleFavorite(ch) },
-            onWatch = { catchupDetail = null; vm.watchFullscreen(ch, emptyList()); if (!externalPlayerOn) onFullscreen() },
-            onPlayCatchup = { catchupDetail = null; vm.playCatchupProgramme(ch, prog); onFullscreen() },
+            onWatch = { catchupDetail = null; vm.watchFullscreen(ch, emptyList()); if (!externalPlayerOn) onFullscreen(true) },
+            onPlayCatchup = { catchupDetail = null; vm.playCatchupProgramme(ch, prog); onFullscreen(true) },
             // External: the archive went to another app, so don't mount the fullscreen player over it.
             onPlayCatchupExternal = { catchupDetail = null; vm.playCatchupExternal(ch, prog) },
             catchupPlayer = catchupPlayer,

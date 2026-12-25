@@ -593,7 +593,7 @@ fun StubeboxShell(
     // Opening content from a browse screen goes fullscreen — unless the app is leaving into a
     // picture-in-picture window, in which case the newly-selected stream swaps in place (#6).
     // Callers stop any previewing VOD item BEFORE starting the new stream (see stopVodPreview).
-    fun openFullscreen(source: MainSection = selectedSection) {
+    fun openFullscreen(source: MainSection = selectedSection, forceFullscreen: Boolean = false) {
         // Live→live while docked stays docked (zap in the strip); every other new stream takes
         // fullscreen. playingCategoryId() must NOT gate this: VOD play() starts asynchronously,
         // so it still reads the pre-play state here (null when live is docked) and a fresh film
@@ -615,7 +615,7 @@ fun StubeboxShell(
         // A new stream is opening — make sure any Audio Mode video-off state is cleared, else mpv keeps
         // `vid=no` and the new item would play with no picture.
         player.exitAudioOnly(); runCatching { liveVm.previewEngine.exitAudioOnly() }
-        if (!liveZapInDock) playerMode = PlayerMode.FULLSCREEN
+        if (!liveZapInDock || forceFullscreen) playerMode = PlayerMode.FULLSCREEN
     }
     // Restore video output on both engines (no-op unless we were in Audio Mode). mpv `vid=auto` /
     // ExoPlayer surface is re-attached by the surface remount right after.
@@ -1633,7 +1633,7 @@ fun StubeboxShell(
                         )
 
                         selectedSection == MainSection.LIVE_TV -> LiveScreen(
-                            onFullscreen = { openFullscreen() },
+                            onFullscreen = { expand -> openFullscreen(forceFullscreen = expand) },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             previewEnabled = playerMode == PlayerMode.NONE,
                             restoreFocus = restoreFocus,
