@@ -3,6 +3,7 @@ package de.stubebox.tv.features.live
 import de.stubebox.tv.ui.theme.stageTone
 import de.stubebox.tv.ui.theme.stageShadow
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -822,6 +823,8 @@ internal fun VodPreviewStrip(
     ) {
         Box(
             Modifier.width(videoWidth).aspectRatio(16f / 9f).clip(RoundedCornerShape(28.mpx)).background(Color.Black)
+                // Fokus-Rahmen in der gewaehlten Akzentfarbe (OK auf dem Video = Vollbild)
+                .then(if (focused) Modifier.border(3.mpx, stageAccent.accent, RoundedCornerShape(28.mpx)) else Modifier)
                 .then(if (entryFocusRequester != null) Modifier.focusRequester(entryFocusRequester) else Modifier)
                 .focusable()
                 .onPreviewKeyEvent { e ->
@@ -939,6 +942,8 @@ internal fun LivePreviewStrip(
     ) {
         Box(
             Modifier.width(480.mpx).aspectRatio(16f / 9f).clip(RoundedCornerShape(28.mpx)).background(Color.Black)
+                // Fokus-Rahmen in der gewaehlten Akzentfarbe (OK auf dem Video = Vollbild)
+                .then(if (focused) Modifier.border(3.mpx, stageAccent.accent, RoundedCornerShape(28.mpx)) else Modifier)
                 .then(if (entryFocusRequester != null) Modifier.focusRequester(entryFocusRequester) else Modifier)
                 .focusable()
                 .onPreviewKeyEvent { e ->
