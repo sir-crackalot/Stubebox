@@ -137,17 +137,17 @@ internal fun GuideVideo(
             .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
-        if (channel != null) {
-            ChannelLogoTile(logoUrl = channel.displayLogoUrl, modifier = Modifier.size(200.mpx), fill = Color.Transparent) {
-                StubeboxIcon(StubeboxIcon.LIVE_TV, tint = StageColors.Dim, modifier = Modifier.size(48.mpx))
-            }
-        }
         if (vodActive && mpvPlayer != null) {
             de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
         } else {
-            // Surface steht schon bei showVideo (nicht erst bei playing): siehe LiveStagePane.
-            if (showVideo && liveOnExo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
+            // Mitmounten wie in der LiveStagePane: Surface steht ab Komposition, nicht erst bei showVideo.
+            if (liveOnExo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
             if (showVideo && !liveOnExo && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
+        }
+        if (channel != null && !playing) {
+            ChannelLogoTile(logoUrl = channel.displayLogoUrl, modifier = Modifier.size(200.mpx), fill = Color.Transparent) {
+                StubeboxIcon(StubeboxIcon.LIVE_TV, tint = StageColors.Dim, modifier = Modifier.size(48.mpx))
+            }
         }
         if (showVideo && previewState == de.stubebox.tv.player.LivePreviewEngine.State.LOADING) StubeboxSpinner(sizeDp = 24)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.58f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))

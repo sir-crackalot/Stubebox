@@ -274,20 +274,23 @@ internal fun LiveStagePane(
                 .background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
-            if (channel != null) {
+            if (vodActive && mpvPlayer != null) {
+                de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
+            } else {
+                // Mitmounten: die Exo-Surface steht, sobald die Pane komponiert ist - nicht erst bei
+                // showVideo. Sonst startet der erste Tune ohne Surface (der Decoder laeuft dann
+                // auf einer Platzhalter-Oberflaeche: Ton da, Bild schwarz, bis ein spaeterer
+                // Klick/Vollbild die Surface nachliefert). Gleiche eine Mount-Stelle wie bisher,
+                // nur frueher; die movable-/Vollbild-Umschaltung bleibt unangetastet.
+                if (liveOnExo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
+                if (showVideo && !liveOnExo && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
+            }
+            if (channel != null && !playing && !vodActive) {
                 ChannelLogoTile(
                     logoUrl = channel.displayLogoUrl,
                     modifier = Modifier.size(288.mpx),
                     fill = Color.Transparent,
                 ) { StubeboxIcon(StubeboxIcon.LIVE_TV, tint = StageColors.Dim, modifier = Modifier.size(56.mpx)) }
-            }
-            if (vodActive && mpvPlayer != null) {
-                de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
-            } else {
-                // Surface steht schon bei showVideo (nicht erst bei playing): Der erste Tune startet sonst
-                // ohne Surface (State war IDLE) und manche Decoder zeigen nach dem späten Attach kein Bild.
-                if (showVideo && liveOnExo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
-                if (showVideo && !liveOnExo && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
             }
             if (loading) StubeboxSpinner(sizeDp = 28)
             // `.shade`: black 72% at the bottom, clear by 42% up — a video-sized gradient, one pass.
