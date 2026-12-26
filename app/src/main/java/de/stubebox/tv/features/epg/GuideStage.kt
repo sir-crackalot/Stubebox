@@ -123,6 +123,8 @@ internal fun GuideVideo(
     val vodActive = vodShowVideo && mpvEngine != null && mpvPlayer != null
     val playing = (showVideo && previewState != de.stubebox.tv.player.LivePreviewEngine.State.ERROR &&
         previewState != de.stubebox.tv.player.LivePreviewEngine.State.IDLE) || vodActive
+    // Wie in der LiveStagePane: liveOnExo ist in der Vorschau immer false, die Surface folgt dem Engine-Zustand.
+    val exoPreview = liveOnExo || (previewState != de.stubebox.tv.player.LivePreviewEngine.State.IDLE && previewState != de.stubebox.tv.player.LivePreviewEngine.State.ERROR)
     val vodMeta = if (vodActive) mpvEngine?.currentMeta?.collectAsStateWithLifecycle()?.value else null
     val vodPosition = if (vodActive) mpvEngine?.position?.collectAsStateWithLifecycle()?.value ?: 0L else 0L
     val vodDuration = if (vodActive) mpvEngine?.duration?.collectAsStateWithLifecycle()?.value ?: 0L else 0L
@@ -141,8 +143,8 @@ internal fun GuideVideo(
             de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
         } else {
             // Mitmounten wie in der LiveStagePane: Surface steht ab Komposition, nicht erst bei showVideo.
-            if (liveOnExo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
-            if (showVideo && !liveOnExo && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
+            if (exoPreview) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
+            if (showVideo && !exoPreview && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
         }
         if (channel != null && !playing) {
             ChannelLogoTile(logoUrl = channel.displayLogoUrl, modifier = Modifier.size(200.mpx), fill = Color.Transparent) {

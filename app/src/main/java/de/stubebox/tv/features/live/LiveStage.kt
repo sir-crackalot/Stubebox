@@ -256,6 +256,10 @@ internal fun LiveStagePane(
     val vodActive = vodShowVideo && mpvEngine != null && mpvPlayer != null
     val playing = (showVideo && previewState != de.stubebox.tv.player.LivePreviewEngine.State.ERROR &&
         previewState != de.stubebox.tv.player.LivePreviewEngine.State.IDLE) || vodActive
+    // liveOnExo heisst nur: der VOLLBILD-Tune laeuft auf Exo (in der Vorschau immer false).
+    // Die Vorschau selbst laeuft immer auf Exo - die Surface folgt also dem Engine-Zustand,
+    // sonst mountet die Pane die idle mpv-Surface und Exo spielt ohne Surface (schwarz).
+    val exoPreview = liveOnExo || (previewState != de.stubebox.tv.player.LivePreviewEngine.State.IDLE && previewState != de.stubebox.tv.player.LivePreviewEngine.State.ERROR)
     val loading = showVideo && previewState == de.stubebox.tv.player.LivePreviewEngine.State.LOADING
     val vodMeta = if (vodActive) mpvEngine?.currentMeta?.collectAsStateWithLifecycle()?.value else null
     val vodPosition = if (vodActive) mpvEngine?.position?.collectAsStateWithLifecycle()?.value ?: 0L else 0L
@@ -282,8 +286,8 @@ internal fun LiveStagePane(
                 // auf einer Platzhalter-Oberflaeche: Ton da, Bild schwarz, bis ein spaeterer
                 // Klick/Vollbild die Surface nachliefert). Gleiche eine Mount-Stelle wie bisher,
                 // nur frueher; die movable-/Vollbild-Umschaltung bleibt unangetastet.
-                if (liveOnExo) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
-                if (showVideo && !liveOnExo && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
+                if (exoPreview) de.stubebox.tv.player.ExoPreviewSurface(engine = previewEngine, modifier = Modifier.fillMaxSize())
+                if (showVideo && !exoPreview && mpvPlayer != null) de.stubebox.tv.player.MpvVideoSurface(player = mpvPlayer, modifier = Modifier.fillMaxSize())
             }
             if (channel != null && !playing && !vodActive) {
                 ChannelLogoTile(
