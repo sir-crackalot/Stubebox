@@ -322,6 +322,7 @@ fun StubeboxShell(
     val kodiNavState = remember { de.stubebox.tv.features.kodi.KodiNavState() }
     var moreChosenItem by remember { mutableStateOf<de.stubebox.tv.features.more.MoreItem?>(null) }
     val kodiEntry = remember { FocusRequester() }
+    var kodiDocked by remember { mutableStateOf(false) }
     // The multi-day guide for the rewind timeline is read only while it can be shown (the same test
     // the HUD applies below); otherwise its query would re-run on every channel-list focus step.
     val wantTimeline = playerMode == PlayerMode.FULLSCREEN && zapSource == MainSection.LIVE_TV && !catchupActive && canRewindLive
@@ -606,6 +607,7 @@ fun StubeboxShell(
             movieVm.playingCategoryId() == null && seriesVm.playingCategoryId() == null
         restoreFocus = false
         zapSource = source
+        if (source != MainSection.KODI) kodiDocked = false
         homeVm.stopPreview()
         // Only Live TV promotes a channel to the ExoPlayer engine. Movies/Series/Search/EPG/Downloads all
         // play on mpv — clear any stale live-on-ExoPlayer flag so the shell renders mpv, not the old channel.
@@ -639,6 +641,7 @@ fun StubeboxShell(
         // Flush the resume position BEFORE the stream is torn down — stop() drops the loaded item's
         // identity, after which neither view model can tell the position was theirs. Both calls are
         // no-ops unless the player is on that section's item.
+        kodiDocked = false
         movieVm.saveProgressNow()
         seriesVm.saveEpisodeProgressNow()
         resumeVideo() // restore mpv `vid=auto` before stop so the next played item isn't left video-less
@@ -744,6 +747,7 @@ fun StubeboxShell(
     val backFromFullscreen = {
         if (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null) previewPlayer()
         else if (zapSource == MainSection.LIVE_TV && previewChannel != null) previewLive()
+        else if (zapSource == MainSection.KODI && kodiDocked) previewPlayer()
         else exitPlayer()
     }
     // The HUD's Stop button: playback ends completely, unlike Back above, which docks the stream
@@ -777,6 +781,15 @@ fun StubeboxShell(
     // keys act on while the window is shown.
     val activeEngine = if (liveOnExo) liveVm.previewEngine else mpvEngine
     val activePlaying by activeEngine.isPlaying.collectAsStateWithLifecycle()
+    LaunchedEffect(kodiDocked, activePlaying) {
+        if (kodiDocked && !activePlaying) {
+            kotlinx.coroutines.delay(15000)
+            if (kodiDocked && !activePlaying && playerMode == PlayerMode.PREVIEW && zapSource == MainSection.KODI) {
+                kodiDocked = false
+                playerMode = PlayerMode.NONE
+            }
+        }
+    }
     // Leaving the app while video plays can keep it going in a picture-in-picture window, which shows
     // the video alone. Coming back from the window always lands on full screen.
     val (inPip, pipSource) = de.stubebox.tv.features.pip.rememberShellPictureInPicture(
@@ -1321,7 +1334,7 @@ fun StubeboxShell(
                 }
                 val vodPreviewActive = multiview == null && !inPip &&
                     playerMode == PlayerMode.PREVIEW &&
-                    (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null)
+                    (movieVm.playingCategoryId() != null || seriesVm.playingCategoryId() != null || kodiDocked)
                 // Home's details window mounts the same strip: suppress the shell strip then (one mount).
                 val showVodPreview = vodPreviewActive && !homeDetailsOpen
                 // One movable VOD preview strip: Compose moves the same nodes (the surface view
@@ -1675,7 +1688,8 @@ fun StubeboxShell(
                         selectedSection == MainSection.KODI -> de.stubebox.tv.features.kodi.KodiPage(
                             entry = kodiEntry,
                             modifier = Modifier.fillMaxSize(),
-                            onPlayKodiUrl = { target -> stopVodPreview(); player.play(target.url, title = target.title, userAgent = target.userAgent, httpHeaders = target.httpHeaders, manifestType = target.manifestType); openFullscreen(MainSection.KODI) },
+                            onPlayKodiUrl = { target -> stopVodPreview(); player.play(target.url, title = target.title, userAgent = target.userAgent, httpHeaders = target.httpHeaders, manifestType = target.manifestType); zapSource = MainSection.KODI; kodiDocked = true; previewPlayer() },
+                            showLettering = !kodiDocked && playerMode == PlayerMode.NONE,
                             navState = kodiNavState,
                             bannersOnly = true,
                         )

@@ -72,7 +72,7 @@ class KodiNavState {
 }
 
 @Composable
-fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl: (KodiPlayTarget) -> Unit = {}, navState: KodiNavState? = null, bannersOnly: Boolean = false) {
+fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl: (KodiPlayTarget) -> Unit = {}, navState: KodiNavState? = null, bannersOnly: Boolean = false, showLettering: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(KodiPrefs.enabled(context)) }
@@ -112,7 +112,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     val dirEmptyText = stringResource(R.string.kodi_dir_empty)
     val repoBases = (listOf(repoUrl) + customRepos + installed.mapNotNull { it.repoBaseUrl }).map { KodiRepository.normalizeBase(it) }.filter { it.isNotBlank() }.distinct()
 
-    val shownInstalled = installed.filter { addon -> !bannersOnly || addon.isPlugin }
+    val shownInstalled = installed.filter { addon -> !bannersOnly || addon.isAvPlugin }
     val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             busy = true
@@ -524,6 +524,19 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
         }
     }
 }
+    if (showLettering) {
+        Box(Modifier.offset(x = 64.mpx, y = 120.mpx).width(480.mpx).aspectRatio(16f / 9f).clip(RoundedCornerShape(28.mpx)).background(StageColors.GlassOff), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.kodi_title), style = stageText(54, 800), color = StageColors.Text, maxLines = 1)
+        }
+    }
+    if (dirLoading) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Row(Modifier.clip(RoundedCornerShape(18.mpx)).background(StageColors.GlassOff).padding(horizontal = 24.mpx, vertical = 18.mpx), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.mpx)) {
+                androidx.tv.material3.CircularProgressIndicator(modifier = Modifier.size(30.mpx), color = stageAccent.accent)
+                Text(loadingText, style = stageText(19, 600), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
 }
 
 

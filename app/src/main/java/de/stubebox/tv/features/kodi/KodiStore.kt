@@ -30,6 +30,7 @@ data class KodiInstalledAddon(
     val version: String,
     val library: String,
     val isPlugin: Boolean,
+    val isAvPlugin: Boolean = false,
     val iconFile: File?,
     val fanartFile: File?,
     val repoBaseUrl: String? = null,
@@ -92,6 +93,9 @@ object KodiStore {
         var version = ""
         var library = ""
         var isPlugin = false
+        var isPluginSource = false
+        var inPluginSource = false
+        var provides = ""
         var iconFile: File? = null
         var fanartFile: File? = null
         var isRepository = false
@@ -112,12 +116,16 @@ object KodiStore {
                         version = parser.getAttributeValue(null, "version").orEmpty()
                     } else if (inAddon && tag == "extension") {
                         val point = parser.getAttributeValue(null, "point").orEmpty()
+                        inPluginSource = point == PLUGIN_POINT
+                        if (point == PLUGIN_POINT) isPluginSource = true
                         if (point == PLUGIN_POINT || point == SCRIPT_POINT || point.startsWith(CONTEXT_PREFIX)) {
                             isPlugin = true
                             library = parser.getAttributeValue(null, "library").orEmpty()
                         } else if (point == REPO_POINT) {
                             isRepository = true
                         }
+                    } else if (inAddon && inPluginSource && tag == "provides") {
+                        provides = parser.nextText().orEmpty().trim()
                     } else if (inAddon && tag == "asset") {
                         val key = parser.getAttributeValue(null, "key").orEmpty()
                         val text = parser.nextText().orEmpty()
@@ -133,6 +141,7 @@ object KodiStore {
                     }
                 } else if (event == XmlPullParser.END_TAG && parser.name == "addon") {
                     inAddon = false
+                    inPluginSource = false
                 }
                 event = parser.next()
             }
@@ -146,6 +155,7 @@ object KodiStore {
             version = version,
             library = if (isPlugin) library else "",
             isPlugin = isPlugin,
+            isAvPlugin = isPluginSource && !id.startsWith("inputstream.") && (provides.isBlank() || provides.contains("video") || provides.contains("audio")),
             iconFile = iconFile,
             fanartFile = fanartFile,
             repoBaseUrl = if (isRepository) KodiRepository.normalizeBase(repoDatadir.ifBlank { repoInfo }).ifBlank { null } else null,

@@ -1665,3 +1665,8 @@
 1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	take_pending_text
 1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	give_text_answer
 1	json	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	default
+1	protocol	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	provides
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	video
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	audio
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	inputstream.
+1	empty	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	
