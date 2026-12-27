@@ -321,6 +321,7 @@ fun StubeboxShell(
     var zapSource by shellVm.zapSource
     val kodiNavState = remember { de.stubebox.tv.features.kodi.KodiNavState() }
     var moreChosenItem by remember { mutableStateOf<de.stubebox.tv.features.more.MoreItem?>(null) }
+    val kodiEntry = remember { FocusRequester() }
     // The multi-day guide for the rewind timeline is read only while it can be shown (the same test
     // the HUD applies below); otherwise its query would re-run on every channel-list focus step.
     val wantTimeline = playerMode == PlayerMode.FULLSCREEN && zapSource == MainSection.LIVE_TV && !catchupActive && canRewindLive
@@ -1031,7 +1032,7 @@ fun StubeboxShell(
     // The preview runs on the ExoPlayer live engine, not mpv: stopping only mpv here (as when the preview
     // was mpv) left it decoding and holding a provider connection after a shortcut or deep link out.
     LaunchedEffect(selectedSection, playerMode) {
-        if ((selectedSection == MainSection.HOME || selectedSection == MainSection.MORE || selectedSection == MainSection.SETTINGS) && playerMode == PlayerMode.NONE) liveVm.stopPreview()
+        if ((selectedSection == MainSection.HOME || selectedSection == MainSection.MORE || selectedSection == MainSection.KODI || selectedSection == MainSection.SETTINGS) && playerMode == PlayerMode.NONE) liveVm.stopPreview()
         if (selectedSection != MainSection.HOME || playerMode != PlayerMode.NONE) homeVm.stopPreview()
     }
 
@@ -1671,6 +1672,14 @@ fun StubeboxShell(
                             modifier = Modifier.fillMaxSize(),
                         )
 
+                        selectedSection == MainSection.KODI -> de.stubebox.tv.features.kodi.KodiPage(
+                            entry = kodiEntry,
+                            modifier = Modifier.fillMaxSize(),
+                            onPlayKodiUrl = { target -> stopVodPreview(); player.play(target.url, title = target.title, userAgent = target.userAgent, httpHeaders = target.httpHeaders, manifestType = target.manifestType); openFullscreen(MainSection.KODI) },
+                            navState = kodiNavState,
+                            bannersOnly = true,
+                        )
+
                         selectedSection == MainSection.DOWNLOADS -> DownloadsScreen(
                             onFullscreen = { openFullscreen() },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
@@ -1756,6 +1765,7 @@ fun StubeboxShell(
                     MainSection.DOWNLOADS -> downloadsEntry
                     MainSection.SEARCH -> searchEntry
                     MainSection.MORE -> moreEntry
+                    MainSection.KODI -> ({ runCatching { kodiEntry.requestFocus() }.isSuccess })
                     MainSection.SPORTS -> sportsEntry
                     else -> null
                 },

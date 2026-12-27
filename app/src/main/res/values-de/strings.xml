@@ -12,6 +12,7 @@
     <string name="kodi_dir_empty">Nichts hier</string>
     <string name="kodi_installed_title">Installierte Addons</string>
     <string name="kodi_installed_empty">Noch keine Addons installiert. Lade unten das Repository und installiere eines.</string>
+    <string name="kodi_section_empty">Noch keine ausführbaren Addons installiert. Installiere Addons unter Mehr, dann Kodi.</string>
     <string name="kodi_repo_title">Repositories</string>
     <string name="kodi_load_repo">Repository laden</string>
     <string name="kodi_install">Installieren</string>

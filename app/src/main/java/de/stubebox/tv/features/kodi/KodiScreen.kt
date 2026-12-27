@@ -72,7 +72,7 @@ class KodiNavState {
 }
 
 @Composable
-fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl: (KodiPlayTarget) -> Unit = {}, navState: KodiNavState? = null) {
+fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl: (KodiPlayTarget) -> Unit = {}, navState: KodiNavState? = null, bannersOnly: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(KodiPrefs.enabled(context)) }
@@ -112,6 +112,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     val dirEmptyText = stringResource(R.string.kodi_dir_empty)
     val repoBases = (listOf(repoUrl) + customRepos + installed.mapNotNull { it.repoBaseUrl }).map { KodiRepository.normalizeBase(it) }.filter { it.isNotBlank() }.distinct()
 
+    val shownInstalled = installed.filter { addon -> !bannersOnly || addon.isPlugin }
     val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             busy = true
@@ -262,6 +263,9 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     }
     Column(modifier.offset(y = (-64).mpx).widthIn(max = 1140.mpx).fillMaxSize().focusGroup()) {
         Text(stringResource(R.string.kodi_title), style = stageText(34, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (bannersOnly && status.isNotBlank()) {
+            Text(status, style = stageText(16, 500), color = StageColors.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.mpx))
+        }
         val frame = dirStack.lastOrNull()
         val settingsTarget = settingsAddon
         if (settingsTarget != null) {
@@ -295,6 +299,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
             contentPadding = PaddingValues(bottom = 40.mpx),
             verticalArrangement = Arrangement.spacedBy(16.mpx),
         ) {
+            if (!bannersOnly) {
             item {
                 StageSurface(
                     onClick = {
@@ -375,8 +380,9 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.mpx),
                 )
             }
+            }
             item { KodiSectionTitle(stringResource(R.string.kodi_installed_title)) }
-            if (installed.isNotEmpty()) {
+            if (shownInstalled.isNotEmpty()) {
                 item {
                     Text(
                         stringResource(R.string.kodi_addon_settings_hint), style = stageText(16, 500), color = StageColors.Dim,
@@ -384,20 +390,21 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                     )
                 }
             }
-            if (installed.isEmpty()) {
+            if (shownInstalled.isEmpty()) {
                 item {
                     Text(
-                        stringResource(R.string.kodi_installed_empty), style = stageText(17, 500), color = StageColors.Muted,
+                        stringResource(if (bannersOnly) R.string.kodi_section_empty else R.string.kodi_installed_empty), style = stageText(17, 500), color = StageColors.Muted,
                         modifier = Modifier.padding(horizontal = 4.mpx),
                     )
                 }
             } else {
-                items(installed.chunked(3)) { row ->
+                items(shownInstalled.chunked(3)) { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.mpx)) {
-                        row.forEach { addon -> KodiBannerCard(addon, Modifier.weight(1f), onOpen = { launchAddon(addon) }, onSettings = { openSettingsPage(addon) }) }
+                        row.forEach { addon -> KodiBannerCard(addon, Modifier.weight(1f), onOpen = { launchAddon(addon) }, onSettings = { openSettingsPage(addon) }, entry = if (bannersOnly && shownInstalled.firstOrNull()?.id == addon.id) entry else null) }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+            if (!bannersOnly) {
                 item {
                     StageSurface(
                         onClick = {
@@ -419,6 +426,8 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                     }
                 }
             }
+            }
+            if (!bannersOnly) {
             item {
                 StageSurface(
                     onClick = { if (!busy) zipLauncher.launch(arrayOf(zipMime)) },
@@ -511,6 +520,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                     }
                 }
             }
+            }
         }
     }
 }
@@ -580,12 +590,12 @@ private fun KodiSectionTitle(text: String) {
 }
 
 @Composable
-private fun KodiBannerCard(addon: KodiInstalledAddon, modifier: Modifier = Modifier, onOpen: () -> Unit = {}, onSettings: () -> Unit = {}) {
+private fun KodiBannerCard(addon: KodiInstalledAddon, modifier: Modifier = Modifier, onOpen: () -> Unit = {}, onSettings: () -> Unit = {}, entry: FocusRequester? = null) {
     StageSurface(
         onClick = onOpen,
         onLongClick = onSettings,
         radius = 18.mpx,
-        modifier = modifier,
+        modifier = if (entry != null) modifier.focusRequester(entry) else modifier,
         focusStyle = StageFocus.POSTER,
         idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(18.mpx)),
     ) { focused ->
