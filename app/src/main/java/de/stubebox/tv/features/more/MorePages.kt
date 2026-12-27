@@ -75,6 +75,7 @@ import de.stubebox.tv.features.shell.components.GITHUB_REPO
 import de.stubebox.tv.features.shell.components.TELEGRAM_LINK
 import de.stubebox.tv.features.shell.components.playbackDisplayName
 import de.stubebox.tv.features.update.UpdateDialog
+import de.stubebox.tv.features.kodi.KodiDiagnosticsLog
 import de.stubebox.tv.player.PlaybackErrorLog
 import de.stubebox.tv.player.displayText
 import de.stubebox.tv.ui.components.BrandMark
@@ -571,7 +572,7 @@ internal fun ErrorLogPage(setEntry: (() -> Boolean) -> Unit, onCountChanged: () 
             // Export also carries the live diagnostics ring, so it stays even when the list is empty.
             StageTool(stringResource(R.string.settings_export), boxed = true, icon = StubeboxIcon.DOWNLOADS, modifier = Modifier.focusRequester(exportFocus), onClick = {
                 scope.launch {
-                    val path = withContext(Dispatchers.IO) { PlaybackErrorLog.export(context) }
+                    val path = withContext(Dispatchers.IO) { PlaybackErrorLog.export(context, "kodi diagnostics", KodiDiagnosticsLog.snapshot()) }
                     exportPath = path
                     exportFailed = path == null
                 }

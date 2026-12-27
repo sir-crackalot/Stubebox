@@ -135,6 +135,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     }
 
     fun openSettingsPage(addon: KodiInstalledAddon) {
+        KodiDiagnosticsLog.event(addon.id + " settings opened")
         settingsAddon = addon
         settingsEntries = emptyList()
         settingsValues = emptyMap()
@@ -151,6 +152,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     }
     fun runPlugin(addon: KodiInstalledAddon, pluginUrl: String, query: String, frameTitle: String) {
         if (dirLoading) return
+        KodiDiagnosticsLog.event(addon.id + " open: " + frameTitle)
         dirLoading = true
         status = loadingText
         scope.launch {
@@ -159,6 +161,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                     KodiRunOutcome(errorLine = e.message ?: e.javaClass.simpleName, endedEmpty = true)
                 }
             }
+            KodiDiagnosticsLog.event(addon.id + " result: items=" + outcome.items.size + " play=" + (outcome.playTarget != null) + " error=" + (outcome.errorLine != null))
             dirLoading = false
             val target = outcome.playTarget
             if (target != null) {
@@ -180,6 +183,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
 
     fun launchAddon(addon: KodiInstalledAddon) {
         if (!addon.isPlugin) {
+            KodiDiagnosticsLog.event(addon.id + " launch refused: not a plugin")
             status = cannotRunText + separator + addon.name
             return
         }

@@ -80,6 +80,7 @@ object KodiRunner {
         KodiPython.ensureStarted(context)
         val depReport = runCatching { KodiStore.ensureDependencies(context, addon, repoBases) }.getOrDefault(emptyList())
         val depNote = depReport.joinToString(" · ").ifBlank { null }
+        if (depNote != null) KodiDiagnosticsLog.event(addon.id + " deps: " + depNote)
         val root = KodiStore.rootDir(context)
         val tempDir = File(context.cacheDir, "kodi/temp").apply { mkdirs() }
         val userdataDir = File(root, "userdata").apply { mkdirs() }
@@ -100,6 +101,7 @@ object KodiRunner {
         config.put("settings", settings)
         val module = Python.getInstance().getModule("kodi_runner")
         module.callAttr("configure", config.toString())
+        KodiDiagnosticsLog.event(addon.id + " start: " + redact(pluginUrl + query))
         val handle = handleCounter.getAndIncrement()
         val executor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable).apply { isDaemon = true } }
         try {
@@ -122,9 +124,12 @@ object KodiRunner {
                     val lateObj = JSONObject(rawText)
                     lastArrayText(lateObj.optJSONArray("notifications")) ?: lastArrayText(lateObj.optJSONArray("logs"))
                 }
+                if (lateRaw != null) runCatching { logResult(addon.id, JSONObject(lateRaw)) }
+                KodiDiagnosticsLog.event(addon.id + " timeout")
                 return KodiRunOutcome(errorLine = context.getString(R.string.kodi_timeout), endedEmpty = true, note = listOfNotNull(lateNote, depNote).distinct().joinToString(" · ").ifBlank { null })
             }
             val rootObj = JSONObject(raw)
+            logResult(addon.id, rootObj)
         val openSettingsId = openSettingsIdFrom(rootObj.optJSONArray("builtins"))
         val changed = rootObj.optJSONObject("settingsChanged")
         if (changed != null && changed.length() > 0) {
@@ -254,6 +259,28 @@ object KodiRunner {
         }
         return found
     }
+
+    private fun logResult(addonId: String, obj: JSONObject) {
+        logArray(addonId, obj.optJSONArray("logs"), "log")
+        logArray(addonId, obj.optJSONArray("notifications"), "notify")
+        val error = obj.optString("error")
+        if (error.isNotBlank()) {
+            for (line in error.lineSequence()) {
+                if (line.isNotBlank()) KodiDiagnosticsLog.event(addonId + " error: " + redact(line.trim()))
+            }
+        }
+    }
+
+    private fun logArray(addonId: String, array: JSONArray?, kind: String) {
+        if (array == null) return
+        for (i in 0 until array.length()) {
+            val text = array.optString(i)
+            if (text.isNotBlank()) KodiDiagnosticsLog.event(addonId + " " + kind + ": " + redact(cleanMarkup(text)))
+        }
+    }
+
+    private fun redact(text: String): String =
+        text.replace(Regex("https?://\\S+"), "<url>")
 
     private const val OPEN_SETTINGS_PREFIX = "Addon.OpenSettings("
     private const val KEY_VALUES = "values"
