@@ -532,7 +532,16 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     if (dirLoading) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Row(Modifier.clip(RoundedCornerShape(18.mpx)).background(StageColors.GlassOff).padding(horizontal = 24.mpx, vertical = 18.mpx), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.mpx)) {
-                androidx.tv.material3.CircularProgressIndicator(modifier = Modifier.size(30.mpx), color = stageAccent.accent)
+                var angle by remember { mutableStateOf(0f) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        kotlinx.coroutines.delay(50)
+                        angle = (angle + 18f) % 360f
+                    }
+                }
+                androidx.compose.foundation.Canvas(Modifier.size(30.mpx)) {
+                    drawArc(color = stageAccent.accent, startAngle = angle, sweepAngle = 270f, useCenter = false, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.mpx.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
                 Text(loadingText, style = stageText(19, 600), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
