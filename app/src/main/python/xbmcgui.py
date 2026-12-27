@@ -265,9 +265,20 @@ class Dialog:
             options = kwargs["list"]
         elif "options" in kwargs:
             options = kwargs["options"]
+        preselect = -1
+        if len(args) > 2:
+            try:
+                preselect = int(args[2])
+            except Exception:
+                preselect = -1
+        if "preselect" in kwargs:
+            try:
+                preselect = int(kwargs["preselect"])
+            except Exception:
+                pass
         labels = []
         try:
-            for entry in list(options or [])[:20]:
+            for entry in list(options or []):
                 label = ""
                 try:
                     if hasattr(entry, "getLabel"):
@@ -276,11 +287,21 @@ class Dialog:
                         label = str(entry)
                 except Exception:
                     label = str(entry)
-                labels.append(label[:120])
+                labels.append(label[:160])
         except Exception:
             labels = []
-        _state.log_line("Dialog.select: " + heading + " | " + " ;; ".join(labels) + " -> -1 (no UI yet)")
-        return -1
+        handler = _state.CONFIG.get("select_handler")
+        if handler is None or not labels:
+            _state.log_line("Dialog.select: " + heading + " | " + " ;; ".join(labels[:20]) + " -> -1 (no UI yet)")
+            return -1
+        try:
+            import json as _json
+            chosen = int(handler.showSelect(heading, _json.dumps(labels), preselect))
+        except Exception as exc:
+            _state.log_line("Dialog.select handler failed: " + str(exc))
+            return -1
+        _state.log_line("Dialog.select: " + heading + " | " + " ;; ".join(labels[:20]) + " -> " + str(chosen))
+        return chosen
 
     def input(self, *args, **kwargs):
         _state.log_line("Dialog.input: " + " | ".join(str(a)[:120] for a in args))

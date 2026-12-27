@@ -56,6 +56,10 @@ import de.stubebox.tv.ui.theme.stageText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.window.Dialog
 
 /**
  * The Kodi page (More sheet item): switch, settings block, the installed addons as banners,
@@ -216,6 +220,11 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
         }
     }
 
+    val selectRequest by KodiDialogBridge.pending.collectAsState()
+    val shownSelect = selectRequest
+    if (shownSelect != null) {
+        KodiSelectDialog(request = shownSelect, onAnswer = { value -> KodiDialogBridge.answer(shownSelect, value) })
+    }
     val editing = editingSetting
     if (editing != null) {
         TextInputDialog(
@@ -619,6 +628,44 @@ private fun kodiSettingDisplay(entry: KodiSettingEntry, values: Map<String, Stri
         KodiAddonSettings.TYPE_BOOL -> if (kodiSettingBool(current)) onText else offText
         KodiAddonSettings.TYPE_ENUM -> kodiSettingEnumLabel(entry, current)
         else -> current
+    }
+}
+
+@Composable
+private fun KodiSelectDialog(request: KodiSelectRequest, onAnswer: (Int) -> Unit) {
+    val focusers = remember(request) { List(request.options.size) { FocusRequester() } }
+    val startIndex = if (request.preselect in request.options.indices) request.preselect else 0
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
+    LaunchedEffect(request) {
+        if (focusers.isNotEmpty()) runCatching { focusers[startIndex].requestFocus() }
+    }
+    Dialog(onDismissRequest = { onAnswer(-1) }) {
+        Column(
+            Modifier.widthIn(min = 520.mpx, max = 760.mpx).clip(RoundedCornerShape(18.mpx)).background(StageColors.ControlFill).padding(20.mpx),
+        ) {
+            if (request.heading.isNotBlank()) {
+                Text(request.heading, style = stageText(20, 700), color = StageColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 14.mpx))
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.heightIn(max = 420.mpx).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.mpx),
+            ) {
+                itemsIndexed(request.options) { index, option ->
+                    StageSurface(
+                        onClick = { onAnswer(index) },
+                        radius = 14.mpx,
+                        modifier = Modifier.fillMaxWidth().focusRequester(focusers[index]),
+                        focusStyle = StageFocus.FX,
+                        idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(14.mpx)),
+                    ) { focused ->
+                        Row(Modifier.fillMaxWidth().height(56.mpx).padding(horizontal = 16.mpx), verticalAlignment = Alignment.CenterVertically) {
+                            Text(option, style = stageText(17, 600), color = if (focused) StageColors.Text else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

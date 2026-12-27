@@ -101,6 +101,7 @@ object KodiRunner {
         config.put("settings", settings)
         val module = Python.getInstance().getModule("kodi_runner")
         module.callAttr("configure", config.toString())
+        runCatching { module.callAttr("set_select_handler", KodiDialogBridge.handler) }
         KodiDiagnosticsLog.event(addon.id + " start: " + redact(pluginUrl + query))
         val handle = handleCounter.getAndIncrement()
         val executor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable).apply { isDaemon = true } }

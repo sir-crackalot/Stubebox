@@ -41,6 +41,11 @@ def configure(config_json):
     return "ok"
 
 
+def set_select_handler(handler):
+    _state.CONFIG["select_handler"] = handler
+    return "ok"
+
+
 def _purge_addon_modules(addon_path):
     # Remove modules of ALL installed addons (not just the current one):
     # addon code stays in sys.modules across runs inside this process, and
