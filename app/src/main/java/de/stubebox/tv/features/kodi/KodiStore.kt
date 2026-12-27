@@ -155,7 +155,7 @@ object KodiStore {
             version = version,
             library = if (isPlugin) library else "",
             isPlugin = isPlugin,
-            isAvPlugin = isPluginSource && !id.startsWith("inputstream.") && (provides.isBlank() || provides.contains("video") || provides.contains("audio")),
+            isAvPlugin = isPluginSource && !id.startsWith("inputstream.") && !id.startsWith("script.module.") && (provides.isBlank() || provides.contains("video") || provides.contains("audio")),
             iconFile = iconFile,
             fanartFile = fanartFile,
             repoBaseUrl = if (isRepository) KodiRepository.normalizeBase(repoDatadir.ifBlank { repoInfo }).ifBlank { null } else null,

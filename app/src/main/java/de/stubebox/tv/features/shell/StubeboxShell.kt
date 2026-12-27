@@ -1688,7 +1688,7 @@ fun StubeboxShell(
                         selectedSection == MainSection.KODI -> de.stubebox.tv.features.kodi.KodiPage(
                             entry = kodiEntry,
                             modifier = Modifier.fillMaxSize(),
-                            onPlayKodiUrl = { target -> stopVodPreview(); player.play(target.url, title = target.title, userAgent = target.userAgent, httpHeaders = target.httpHeaders, manifestType = target.manifestType); zapSource = MainSection.KODI; kodiDocked = true; previewPlayer() },
+                            onPlayKodiUrl = { target -> stopVodPreview(); player.play(target.url, title = target.title, userAgent = target.userAgent, httpHeaders = target.httpHeaders, manifestType = target.manifestType); zapSource = MainSection.KODI; kodiDocked = true; openFullscreen(MainSection.KODI) },
                             showLettering = !kodiDocked && playerMode == PlayerMode.NONE,
                             navState = kodiNavState,
                             bannersOnly = true,
