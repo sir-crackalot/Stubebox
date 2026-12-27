@@ -539,8 +539,9 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                         angle = (angle + 18f) % 360f
                     }
                 }
+                val spinnerColor = stageAccent.accent
                 androidx.compose.foundation.Canvas(Modifier.size(30.mpx)) {
-                    drawArc(color = stageAccent.accent, startAngle = angle, sweepAngle = 270f, useCenter = false, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.mpx.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawArc(color = spinnerColor, startAngle = angle, sweepAngle = 270f, useCenter = false, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.mpx.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 }
                 Text(loadingText, style = stageText(19, 600), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
