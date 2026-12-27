@@ -293,16 +293,14 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                 emptyText = dirEmptyText,
                 loadingText = loadingText,
                 onOpen = { item -> openItem(frame, item) },
+                shifted = bannersOnly,
             )
         } else {
         LazyColumn(
-            Modifier.padding(start = if (bannersOnly) 64.mpx else 0.mpx, top = 22.mpx).weight(1f).fillMaxWidth(),
+            Modifier.padding(start = if (bannersOnly) 64.mpx else 0.mpx, top = if (bannersOnly) 412.mpx else 22.mpx).weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(bottom = 40.mpx),
             verticalArrangement = Arrangement.spacedBy(16.mpx),
         ) {
-            if (bannersOnly) {
-                item { Spacer(Modifier.height(400.mpx)) }
-            }
             if (!bannersOnly) {
             item {
                 StageSurface(
@@ -567,8 +565,9 @@ private fun KodiDirectoryList(
     emptyText: String,
     loadingText: String,
     onOpen: (KodiDirItem) -> Unit,
+    shifted: Boolean = false,
 ) {
-    Column(Modifier.padding(top = 22.mpx).fillMaxSize()) {
+    Column(Modifier.padding(start = if (shifted) 64.mpx else 0.mpx, top = if (shifted) 412.mpx else 22.mpx).fillMaxSize()) {
         Text(frame.title, style = stageText(22, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 12.mpx))
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
