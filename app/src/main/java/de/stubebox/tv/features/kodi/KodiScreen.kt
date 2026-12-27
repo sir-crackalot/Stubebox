@@ -66,8 +66,13 @@ import androidx.compose.ui.window.Dialog
  * and the official repository index with install buttons. Phase 1a: installing unpacks the
  * addon into the app store; running addons follows with the Python runtime.
  */
+class KodiNavState {
+    var dirStack: List<KodiDirFrame> = emptyList()
+    var settingsAddon: KodiInstalledAddon? = null
+}
+
 @Composable
-fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl: (KodiPlayTarget) -> Unit = {}) {
+fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl: (KodiPlayTarget) -> Unit = {}, navState: KodiNavState? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(KodiPrefs.enabled(context)) }
@@ -87,13 +92,19 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     val pythonIdleText = stringResource(R.string.kodi_python_status)
     val pythonReadyText = stringResource(R.string.kodi_python_ready)
     var pythonStatus by remember { mutableStateOf(pythonIdleText) }
-    var dirStack by remember { mutableStateOf<List<KodiDirFrame>>(emptyList()) }
+    var dirStack by remember { mutableStateOf(navState?.dirStack ?: emptyList()) }
     var dirLoading by remember { mutableStateOf(false) }
     val dirEntry = remember { FocusRequester() }
-    var settingsAddon by remember { mutableStateOf<KodiInstalledAddon?>(null) }
+    var settingsAddon by remember { mutableStateOf(navState?.settingsAddon) }
     var settingsEntries by remember { mutableStateOf<List<KodiSettingEntry>>(emptyList()) }
     var settingsValues by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var editingSetting by remember { mutableStateOf<KodiSettingEntry?>(null) }
+    LaunchedEffect(dirStack, settingsAddon) {
+        navState?.let { holder ->
+            holder.dirStack = dirStack
+            holder.settingsAddon = settingsAddon
+        }
+    }
     val settingsEmptyText = stringResource(R.string.kodi_addon_settings_empty)
     val settingsOnText = stringResource(R.string.common_on)
     val settingsOffText = stringResource(R.string.common_off)
@@ -652,7 +663,7 @@ private fun KodiSelectDialog(request: KodiSelectRequest, onAnswer: (Int) -> Unit
     }
     Dialog(onDismissRequest = { onAnswer(-1) }) {
         Column(
-            Modifier.widthIn(min = 520.mpx, max = 760.mpx).clip(RoundedCornerShape(18.mpx)).background(StageColors.ControlFill).padding(20.mpx),
+            Modifier.widthIn(min = 520.mpx, max = 760.mpx).clip(RoundedCornerShape(18.mpx)).background(StageColors.GlassOff).padding(20.mpx),
         ) {
             if (request.heading.isNotBlank()) {
                 Text(request.heading, style = stageText(20, 700), color = StageColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 14.mpx))

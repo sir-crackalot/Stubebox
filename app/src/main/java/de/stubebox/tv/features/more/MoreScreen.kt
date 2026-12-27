@@ -57,6 +57,7 @@ import de.stubebox.tv.features.settings.DeveloperScreen
 import de.stubebox.tv.features.settings.LocalSyncScreen
 import de.stubebox.tv.features.settings.SettingsViewModel
 import de.stubebox.tv.features.settings.lock.SettingsPinViewModel
+import de.stubebox.tv.features.kodi.KodiNavState
 import de.stubebox.tv.features.kodi.KodiPage
 import de.stubebox.tv.features.kodi.KodiPlayTarget
 import de.stubebox.tv.features.kodi.KodiStore
@@ -99,6 +100,9 @@ fun MoreScreen(
     onPlayMovie: (Long, Long) -> Unit,
     onPlayEpisode: (seriesId: Long, episodeId: Long, positionMs: Long) -> Unit,
     onPlayKodiUrl: (KodiPlayTarget) -> Unit = {},
+    kodiNavState: KodiNavState? = null,
+    initialChosen: MoreItem? = null,
+    onChosenChange: (MoreItem) -> Unit = {},
     onOpenSeries: (Long) -> Unit,
     onChildFocused: () -> Unit,
     modifier: Modifier = Modifier,
@@ -116,9 +120,10 @@ fun MoreScreen(
     var pinPagesUnlocked by remember(pinLock.profileId) { mutableStateOf(false) }
     var askPinFor by remember { mutableStateOf<MoreItem?>(null) }
     val pinShut: (MoreItem) -> Boolean = { it in PIN_PAGES && pinLock.guardsPage(pinPagesUnlocked) }
-    var chosen by rememberSaveable { mutableStateOf(MoreItem.SETTINGS) }
+    var chosen by rememberSaveable { mutableStateOf(initialChosen ?: MoreItem.SETTINGS) }
     // A guarded page left chosen on an earlier visit stays shut until the PIN is entered again.
     val selected by rememberUpdatedState(if (pinShut(chosen)) MoreItem.SETTINGS else chosen)
+    LaunchedEffect(chosen) { onChosenChange(chosen) }
     val itemFocus = remember { MoreItem.entries.associateWith { FocusRequester() } }
     // What OK / ▶ focuses on the page: a fixed target, or the page's own choice (its first row).
     val pageTarget = remember { FocusRequester() }
@@ -248,7 +253,7 @@ fun MoreScreen(
                 MoreItem.LOCAL_SYNC -> LocalSyncScreen(entry = pageTarget, modifier = Modifier.fillMaxSize())
                 MoreItem.ERROR_LOG -> ErrorLogPage(setEntry = setEntry, onCountChanged = { logVersion++ })
                 MoreItem.ABOUT -> AboutPage(vm = vm, entry = pageTarget, onOpenLanguage = { onOpenSettings(8, false) })
-                MoreItem.KODI -> KodiPage(entry = pageTarget, modifier = Modifier.fillMaxSize(), onPlayKodiUrl = onPlayKodiUrl)
+                MoreItem.KODI -> KodiPage(entry = pageTarget, modifier = Modifier.fillMaxSize(), onPlayKodiUrl = onPlayKodiUrl, navState = kodiNavState)
                 MoreItem.DEVELOPER -> Box(Modifier.focusRequester(pageTarget).focusGroup()) { DeveloperScreen(onBack = backToSheet) }
             }
         }

@@ -198,11 +198,47 @@ def _install_net_trace():
         _rq.sessions.Session.request = _traced_request
     except Exception:
         pass
+    try:
+        import builtins as _bi
+
+        _orig_import = _bi.__import__
+
+        def _traced_import(name, globals=None, locals=None, fromlist=(), level=0):
+            try:
+                return _orig_import(name, globals, locals, fromlist, level)
+            except (ImportError, ModuleNotFoundError) as exc:
+                _net_log("import", name, type(exc).__name__)
+                raise
+
+        _bi.__import__ = _traced_import
+    except Exception:
+        pass
+    try:
+        import importlib.machinery as _mach
+        import pkgutil as _pk
+
+        _orig_walk = _pk.walk_packages
+
+        def _traced_walk(path=None, prefix="", onerror=None):
+            result = list(_orig_walk(path, prefix, onerror))
+            try:
+                names = ",".join(sorted(n for _f, n, _p in result))[:240]
+                where = (path[0] if path else "")[-60:]
+                _net_log("walk", where, str(len(result)) + " " + names)
+            except Exception:
+                pass
+            return iter(result)
+
+        _pk.walk_packages = _traced_walk
+        _net_log("loader", "FileFinder", "find_module=" + str(hasattr(_mach.FileFinder, "find_module")) + " srcload=" + str(hasattr(_mach.SourceFileLoader, "load_module")))
+    except Exception:
+        pass
 
 
 def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     _state.reset()
     _install_net_trace()
+    _NET_TRACE["seen"].clear()
     _state.STATE["current_handle"] = handle
     addon_abs = os.path.abspath(addon_path)
     entry = os.path.join(addon_abs, entry_name or "default.py")
