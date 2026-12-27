@@ -41,8 +41,15 @@ def configure(config_json):
     return "ok"
 
 
-def set_select_handler(handler):
-    _state.CONFIG["select_handler"] = handler
+def take_pending_select():
+    request = _state.STATE.pop("pending_select", None)
+    if not request:
+        return ""
+    return json.dumps(request)
+
+
+def give_select_answer(value):
+    _state.STATE["select_answer"] = int(value)
     return "ok"
 
 

@@ -1657,4 +1657,8 @@
 1	log	app/src/main/java/de/stubebox/tv/features/more/MorePages.kt	kodi diagnostics
 1	log	app/src/main/java/de/stubebox/tv/features/kodi/KodiDiagnosticsLog.kt	MM-dd HH:mm:ss.SSS
 2	empty	app/src/main/java/de/stubebox/tv/features/kodi/KodiDiagnosticsLog.kt	\0
-1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	set_select_handler
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	take_pending_select
+1	json	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	options
+1	json	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	heading
+1	json	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	preselect
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	give_select_answer

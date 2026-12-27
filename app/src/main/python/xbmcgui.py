@@ -290,16 +290,22 @@ class Dialog:
                 labels.append(label[:160])
         except Exception:
             labels = []
-        handler = _state.CONFIG.get("select_handler")
-        if handler is None or not labels:
-            _state.log_line("Dialog.select: " + heading + " | " + " ;; ".join(labels[:20]) + " -> -1 (no UI yet)")
+        if not labels:
+            _state.log_line("Dialog.select: " + heading + " |  -> -1 (no options)")
             return -1
-        try:
-            import json as _json
-            chosen = int(handler.showSelect(heading, _json.dumps(labels), preselect))
-        except Exception as exc:
-            _state.log_line("Dialog.select handler failed: " + str(exc))
-            return -1
+        import time
+        _state.STATE.pop("select_answer", None)
+        _state.STATE["pending_select"] = {"heading": heading, "options": labels, "preselect": preselect}
+        deadline = time.time() + 110
+        chosen = -1
+        while time.time() < deadline:
+            if _state.STATE.get("abort"):
+                break
+            if "select_answer" in _state.STATE:
+                chosen = int(_state.STATE.pop("select_answer"))
+                break
+            time.sleep(0.15)
+        _state.STATE.pop("pending_select", None)
         _state.log_line("Dialog.select: " + heading + " | " + " ;; ".join(labels[:20]) + " -> " + str(chosen))
         return chosen
 

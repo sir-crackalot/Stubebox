@@ -101,7 +101,25 @@ object KodiRunner {
         config.put("settings", settings)
         val module = Python.getInstance().getModule("kodi_runner")
         module.callAttr("configure", config.toString())
-        runCatching { module.callAttr("set_select_handler", KodiDialogBridge.handler) }
+        val stopSelectWatcher = java.util.concurrent.atomic.AtomicBoolean(false)
+        val selectWatcher = Thread {
+            while (!stopSelectWatcher.get()) {
+                val taken = runCatching { module.callAttr("take_pending_select").toString() }.getOrDefault(String())
+                if (taken.isNotBlank()) {
+                    val chosen = runCatching {
+                        val req = JSONObject(taken)
+                        val optionsArray = req.optJSONArray("options") ?: JSONArray()
+                        val options = List(optionsArray.length()) { index -> optionsArray.optString(index) }
+                        KodiDialogBridge.showSelect(req.optString("heading"), options, req.optInt("preselect", -1))
+                    }.getOrDefault(-1)
+                    runCatching { module.callAttr("give_select_answer", chosen) }
+                } else {
+                    Thread.sleep(150)
+                }
+            }
+        }
+        selectWatcher.isDaemon = true
+        selectWatcher.start()
         KodiDiagnosticsLog.event(addon.id + " start: " + redact(pluginUrl + query))
         val handle = handleCounter.getAndIncrement()
         val executor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable).apply { isDaemon = true } }
@@ -160,6 +178,7 @@ object KodiRunner {
         val error = rootObj.optString("error").ifBlank { null }
             return KodiRunOutcome(errorLine = error?.let { lastNonBlankLine(it) }, endedEmpty = true, note = note, openSettingsId = openSettingsId)
         } finally {
+            stopSelectWatcher.set(true)
             executor.shutdownNow()
         }
     }

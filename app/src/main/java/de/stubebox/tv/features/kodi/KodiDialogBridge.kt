@@ -4,7 +4,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.json.JSONArray
 
 /**
  * One interactive Dialog.select request from a running Kodi plugin: the
@@ -34,7 +33,6 @@ object KodiDialogBridge {
 
     val pending = MutableStateFlow<KodiSelectRequest?>(null)
 
-    val handler = KodiSelectHandler()
 
     fun showSelect(heading: String, options: List<String>, preselect: Int): Int {
         val request = KodiSelectRequest(heading, options, preselect)
@@ -50,15 +48,3 @@ object KodiDialogBridge {
     }
 }
 
-/** Java handle handed to the Python shim; called from the runner thread. */
-class KodiSelectHandler {
-
-    fun showSelect(heading: String, optionsJson: String, preselect: Int): Int {
-        val options = runCatching {
-            val array = JSONArray(optionsJson)
-            List(array.length()) { index -> array.optString(index) }
-        }.getOrDefault(emptyList())
-        if (options.isEmpty()) return -1
-        return KodiDialogBridge.showSelect(heading, options, preselect)
-    }
-}
