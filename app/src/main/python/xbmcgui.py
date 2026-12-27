@@ -90,6 +90,7 @@ class ListItem:
             "properties": {},
             "streamInfo": {},
             "mimeType": "",
+            "contextMenuItems": [],
         }
 
     def getLabel(self):
@@ -137,6 +138,41 @@ class ListItem:
 
     def setMimeType(self, mime_type):
         self._data["mimeType"] = str(mime_type)
+
+    def setIsFolder(self, isFolder=True):
+        self._data["properties"]["isFolder"] = "1" if isFolder else "0"
+
+    def addContextMenuItems(self, items, replace=False):
+        norm = []
+        try:
+            for entry in items or []:
+                label = ""
+                action = ""
+                try:
+                    label = str(entry[0])
+                except Exception:
+                    label = str(entry)
+                try:
+                    if len(entry) > 1:
+                        action_obj = entry[1]
+                        data = getattr(action_obj, "_data", None)
+                        if isinstance(data, dict):
+                            action = str(data.get("path", ""))
+                        else:
+                            action = str(action_obj)
+                except Exception:
+                    pass
+                norm.append([label, action])
+        except Exception:
+            norm = []
+        if replace:
+            self._data["contextMenuItems"] = norm
+        else:
+            existing = self._data.get("contextMenuItems") or []
+            self._data["contextMenuItems"] = list(existing) + norm
+
+    def clearContextMenuItems(self):
+        self._data["contextMenuItems"] = []
 
     def setContentLookup(self, lookup):
         self._data["properties"]["contentLookup"] = "1" if lookup else "0"

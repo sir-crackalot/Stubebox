@@ -68,6 +68,11 @@ def setContent(handle, content):
     _state.STATE["content"] = str(content)
 
 
+def setPluginCategory(handle, category):
+    _state.STATE["pluginCategory"] = str(category)
+    return True
+
+
 def addSortMethod(handle, sortMethod, labelMask="", *args, **kwargs):
     pass
 

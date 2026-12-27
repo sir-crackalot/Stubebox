@@ -117,7 +117,13 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     _state.CONFIG["current_addon_id"] = os.path.basename(addon_abs)
     _state.CONFIG["addon_path"] = addon_abs
     try:
-        os.makedirs(os.path.join(_state.CONFIG.get("userdata_dir", ""), "addon_data", _state.CONFIG["current_addon_id"]), exist_ok=True)
+        addon_data_dir = os.path.join(_state.CONFIG.get("userdata_dir", ""), "addon_data", _state.CONFIG["current_addon_id"])
+        os.makedirs(addon_data_dir, exist_ok=True)
+        # xShip/xVAULT-family addons keep a per-host cookie jar under
+        # addon_data/<id>/cookies/ and log a failure on every request
+        # while the folder is missing (their builtin open() writes
+        # cannot create it, so cookies never persist).
+        os.makedirs(os.path.join(addon_data_dir, "cookies"), exist_ok=True)
     except Exception:
         pass
     _purge_addon_modules(addon_abs)
