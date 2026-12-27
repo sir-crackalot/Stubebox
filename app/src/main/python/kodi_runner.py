@@ -53,6 +53,18 @@ def give_select_answer(value):
     return "ok"
 
 
+def take_pending_text():
+    request = _state.STATE.pop("pending_text", None)
+    if not request:
+        return ""
+    return json.dumps(request)
+
+
+def give_text_answer(text, confirmed):
+    _state.STATE["text_answer"] = [str(text), int(bool(confirmed))]
+    return "ok"
+
+
 def _purge_addon_modules(addon_path):
     # Remove modules of ALL installed addons (not just the current one):
     # addon code stays in sys.modules across runs inside this process, and
@@ -121,8 +133,76 @@ def request_abort():
     return "ok"
 
 
+_NET_TRACE = {"on": False, "seen": set()}
+
+
+def _net_log(kind, host, detail):
+    try:
+        key = (kind, host, detail)
+        if key in _NET_TRACE["seen"]:
+            return
+        _NET_TRACE["seen"].add(key)
+        _state.log_line("net: " + kind + " " + host + " " + detail)
+    except Exception:
+        pass
+
+
+def _install_net_trace():
+    # Diagnostics only: one log line per (client, host, status) so empty
+    # scraper results in addons that swallow every exception (xShip)
+    # become visible in the Kodi diagnostics section.
+    if _NET_TRACE["on"]:
+        return
+    _NET_TRACE["on"] = True
+    try:
+        import urllib.parse as _up
+        import urllib.request as _ur
+
+        _orig_open = _ur.OpenerDirector.open
+
+        def _traced_open(self, *a, **kw):
+            fullurl = a[0] if a else kw.get("fullurl", "")
+            url_text = fullurl.full_url if hasattr(fullurl, "full_url") else str(fullurl)
+            host = _up.urlparse(url_text).netloc
+            try:
+                resp = _orig_open(self, *a, **kw)
+            except Exception as exc:
+                _net_log("urllib", host, "ERR " + type(exc).__name__)
+                raise
+            code = getattr(resp, "status", None) or getattr(resp, "code", None) or "?"
+            _net_log("urllib", host, str(code))
+            return resp
+
+        _ur.OpenerDirector.open = _traced_open
+    except Exception:
+        pass
+    try:
+        import requests as _rq
+
+        _orig_request = _rq.sessions.Session.request
+
+        def _traced_request(self, *a, **kw):
+            import urllib.parse as _up2
+            method = a[0] if a else kw.get("method", "?")
+            url = a[1] if len(a) > 1 else kw.get("url", "")
+            host = _up2.urlparse(str(url)).netloc
+            action = str(method).upper()
+            try:
+                resp = _orig_request(self, *a, **kw)
+            except Exception as exc:
+                _net_log("requests", host, action + " ERR " + type(exc).__name__)
+                raise
+            _net_log("requests", host, action + " " + str(resp.status_code))
+            return resp
+
+        _rq.sessions.Session.request = _traced_request
+    except Exception:
+        pass
+
+
 def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     _state.reset()
+    _install_net_trace()
     _state.STATE["current_handle"] = handle
     addon_abs = os.path.abspath(addon_path)
     entry = os.path.join(addon_abs, entry_name or "default.py")

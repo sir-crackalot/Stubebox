@@ -310,8 +310,27 @@ class Dialog:
         return chosen
 
     def input(self, *args, **kwargs):
-        _state.log_line("Dialog.input: " + " | ".join(str(a)[:120] for a in args))
-        return ""
+        heading = str(args[0]) if args else str(kwargs.get("heading", ""))
+        default = str(args[1]) if len(args) > 1 and args[1] is not None else str(kwargs.get("default", ""))
+        import time
+        _state.STATE["pending_text"] = {"heading": heading, "default": default, "hidden": False}
+        deadline = time.time() + 110
+        result = ""
+        while time.time() < deadline:
+            if _state.STATE.get("abort"):
+                break
+            if "text_answer" in _state.STATE:
+                answer = _state.STATE.pop("text_answer")
+                try:
+                    if int(answer[1]):
+                        result = str(answer[0])
+                except Exception:
+                    result = ""
+                break
+            time.sleep(0.15)
+        _state.STATE.pop("pending_text", None)
+        _state.log_line("Dialog.input: " + heading + " -> " + result[:80])
+        return result
 
     def multiselect(self, *args, **kwargs):
         _state.log_line("Dialog.multiselect: " + (str(args[0]) if args else ""))

@@ -29,9 +29,36 @@ class KodiSelectRequest(
     }
 }
 
+/**
+ * One interactive text-input request (xbmc.Keyboard / Dialog.input):
+ * the Python thread blocks in [KodiTextRequest.awaitResult] while the
+ * Kodi page renders [pendingText] as a text dialog and answers it.
+ */
+class KodiTextRequest(
+    val heading: String,
+    val defaultText: String,
+) {
+    private val latch = CountDownLatch(1)
+    @Volatile private var text: String = String()
+    @Volatile private var confirmed: Boolean = false
+
+    fun answer(value: String, wasConfirmed: Boolean) {
+        text = value
+        confirmed = wasConfirmed
+        latch.countDown()
+    }
+
+    fun awaitResult(): Pair<String, Boolean> {
+        runCatching { latch.await(100, TimeUnit.SECONDS) }
+        return Pair(text, confirmed)
+    }
+}
+
 object KodiDialogBridge {
 
     val pending = MutableStateFlow<KodiSelectRequest?>(null)
+
+    val pendingText = MutableStateFlow<KodiTextRequest?>(null)
 
 
     fun showSelect(heading: String, options: List<String>, preselect: Int): Int {
@@ -45,6 +72,19 @@ object KodiDialogBridge {
     fun answer(request: KodiSelectRequest, value: Int) {
         if (pending.value === request) pending.value = null
         request.answer(value)
+    }
+
+    fun showText(heading: String, defaultText: String): Pair<String, Boolean> {
+        val request = KodiTextRequest(heading, defaultText)
+        pendingText.value = request
+        val result = request.awaitResult()
+        if (pendingText.value === request) pendingText.value = null
+        return result
+    }
+
+    fun answerText(request: KodiTextRequest, value: String, wasConfirmed: Boolean) {
+        if (pendingText.value === request) pendingText.value = null
+        request.answer(value, wasConfirmed)
     }
 }
 

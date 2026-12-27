@@ -114,7 +114,16 @@ object KodiRunner {
                     }.getOrDefault(-1)
                     runCatching { module.callAttr("give_select_answer", chosen) }
                 } else {
-                    Thread.sleep(150)
+                    val takenText = runCatching { module.callAttr("take_pending_text").toString() }.getOrDefault(String())
+                    if (takenText.isNotBlank()) {
+                        val answer = runCatching {
+                            val req = JSONObject(takenText)
+                            KodiDialogBridge.showText(req.optString("heading"), req.optString("default"))
+                        }.getOrDefault(Pair(String(), false))
+                        runCatching { module.callAttr("give_text_answer", answer.first, if (answer.second) 1 else 0) }
+                    } else {
+                        Thread.sleep(150)
+                    }
                 }
             }
         }

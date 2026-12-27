@@ -225,6 +225,17 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     if (shownSelect != null) {
         KodiSelectDialog(request = shownSelect, onAnswer = { value -> KodiDialogBridge.answer(shownSelect, value) })
     }
+    val textRequest by KodiDialogBridge.pendingText.collectAsState()
+    val shownText = textRequest
+    if (shownText != null) {
+        val textTitle = if (shownText.heading.isNotBlank()) shownText.heading else shownText.defaultText
+        TextInputDialog(
+            title = textTitle,
+            initial = shownText.defaultText,
+            onConfirm = { value -> KodiDialogBridge.answerText(shownText, value, true) },
+            onDismiss = { KodiDialogBridge.answerText(shownText, String(), false) },
+        )
+    }
     val editing = editingSetting
     if (editing != null) {
         TextInputDialog(

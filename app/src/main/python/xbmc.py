@@ -589,19 +589,55 @@ class Player:
 
 class Keyboard:
     def __init__(self, *args, **kwargs):
-        self._text = str(args[0]) if args else ""
+        self._text = str(args[0]) if args and args[0] is not None else ""
+        if "default" in kwargs and kwargs["default"] is not None:
+            self._text = str(kwargs["default"])
+        self._heading = str(args[1]) if len(args) > 1 and args[1] is not None else str(kwargs.get("heading", ""))
+        self._hidden = False
+        if len(args) > 2:
+            self._hidden = bool(args[2])
+        if "hidden" in kwargs:
+            self._hidden = bool(kwargs["hidden"])
+        self._confirmed = False
+
+    def setDefault(self, text=""):
+        self._text = str(text)
+
+    def setHeading(self, heading=""):
+        self._heading = str(heading)
+
+    def setHiddenInput(self, hidden=True):
+        self._hidden = bool(hidden)
 
     def doModal(self, *args, **kwargs):
-        pass
+        _state.STATE["pending_text"] = {"heading": self._heading, "default": self._text, "hidden": self._hidden}
+        deadline = time.time() + 110
+        while time.time() < deadline:
+            if _state.STATE.get("abort"):
+                break
+            if "text_answer" in _state.STATE:
+                answer = _state.STATE.pop("text_answer")
+                try:
+                    self._confirmed = bool(int(answer[1]))
+                    if self._confirmed:
+                        self._text = str(answer[0])
+                except Exception:
+                    self._confirmed = False
+                break
+            time.sleep(0.15)
+        _state.STATE.pop("pending_text", None)
+        shown = "<hidden>" if self._hidden else self._text[:80]
+        _state.log_line("Keyboard: " + self._heading + " | " + shown + " -> confirmed=" + str(self._confirmed))
+        return self._confirmed
 
     def isConfirmed(self, *args, **kwargs):
-        return False
+        return self._confirmed
 
     def getText(self, *args, **kwargs):
-        return ""
+        return self._text
 
     def getHeader(self, *args, **kwargs):
-        return ""
+        return self._heading
 
 
 class _KodiDetail:
