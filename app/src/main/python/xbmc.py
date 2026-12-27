@@ -109,10 +109,16 @@ def getCondVisibility(condition):
         text = str(condition)
     except Exception:
         return False
+    result = False
     match = re.search(r"System\.HasAddon\(([^)]+)\)", text, re.IGNORECASE)
     if match:
-        return _has_addon_folder(match.group(1).strip().strip("'\""))
-    return False
+        result = _has_addon_folder(match.group(1).strip().strip("'\""))
+    seen = _state.STATE.setdefault("cond_seen", [])
+    marker = text + " -> " + str(result)
+    if marker not in seen:
+        seen.append(marker)
+        _state.log_line("cond: " + marker)
+    return result
 
 
 _REPO_INDEX_CACHE = {}

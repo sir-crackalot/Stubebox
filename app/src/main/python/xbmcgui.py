@@ -233,6 +233,7 @@ class Dialog:
     def yesno(self, *args, **kwargs):
         # Unattended directory runs must never auto-confirm: "No" is the
         # safe default for update/repair/delete prompts.
+        _state.log_line("Dialog.yesno: " + " | ".join(str(a)[:160] for a in args))
         return False
 
     def notification(self, *args, **kwargs):
@@ -256,12 +257,37 @@ class Dialog:
                 _state.STATE.setdefault("notifications", []).append(chosen)
 
     def select(self, *args, **kwargs):
+        heading = str(args[0]) if args else str(kwargs.get("heading", ""))
+        options = []
+        if len(args) > 1:
+            options = args[1]
+        elif "list" in kwargs:
+            options = kwargs["list"]
+        elif "options" in kwargs:
+            options = kwargs["options"]
+        labels = []
+        try:
+            for entry in list(options or [])[:20]:
+                label = ""
+                try:
+                    if hasattr(entry, "getLabel"):
+                        label = str(entry.getLabel())
+                    else:
+                        label = str(entry)
+                except Exception:
+                    label = str(entry)
+                labels.append(label[:120])
+        except Exception:
+            labels = []
+        _state.log_line("Dialog.select: " + heading + " | " + " ;; ".join(labels) + " -> -1 (no UI yet)")
         return -1
 
     def input(self, *args, **kwargs):
+        _state.log_line("Dialog.input: " + " | ".join(str(a)[:120] for a in args))
         return ""
 
     def multiselect(self, *args, **kwargs):
+        _state.log_line("Dialog.multiselect: " + (str(args[0]) if args else ""))
         options = []
         if len(args) > 1:
             options = args[1]
@@ -279,6 +305,7 @@ class Dialog:
         return list(range(count))
 
     def browse(self, *args, **kwargs):
+        _state.log_line("Dialog.browse: " + " | ".join(str(a)[:120] for a in args))
         return ""
 
     def busy(self, *args, **kwargs):
@@ -302,6 +329,12 @@ class DialogProgress:
         pass
 
     def isActive(self, *args, **kwargs):
+        return False
+
+    def iscanceled(self, *args, **kwargs):
+        return False
+
+    def isCancelled(self, *args, **kwargs):
         return False
 
     def enable(self, *args, **kwargs):
