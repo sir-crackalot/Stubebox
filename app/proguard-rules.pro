@@ -25,3 +25,9 @@
 
 # --- Chaquopy: the Python runtime is entered from JNI; keep its Java side intact ---
 -keep class com.chaquo.python.** { *; }
+
+# --- R8 optimization OFF (VerifyError fix, 1e.9.1): the optimizer miscompiles the
+#     huge StubeboxShell composable (ART VerifyError at startup). Shrinking and
+#     obfuscation stay enabled; only code optimization is disabled. AGP 9 dropped
+#     the plain proguard-android.txt ruleset, so this goes in the project rules. ---
+-dontoptimize
