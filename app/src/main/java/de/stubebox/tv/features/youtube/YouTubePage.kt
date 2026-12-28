@@ -3,14 +3,21 @@ package de.stubebox.tv.features.youtube
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,14 +35,17 @@ import androidx.core.content.FileProvider
 import androidx.tv.material3.Text
 import de.stubebox.tv.R
 import de.stubebox.tv.ui.components.StubeboxIcon
+import de.stubebox.tv.ui.components.StubeboxPopup
+import de.stubebox.tv.ui.components.longPressMenuGuard
+import de.stubebox.tv.ui.components.trapAllFocusExit
 import de.stubebox.tv.ui.stage.StageButton
 import de.stubebox.tv.ui.theme.StageColors
-import de.stubebox.tv.ui.theme.mpx
 import de.stubebox.tv.ui.theme.stageText
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -47,10 +57,10 @@ private const val TTC_ASSET_ARM = "cobalt-arm.apk"
 private const val TTC_APK_MIME = "application/vnd.android.package-archive"
 private const val TTC_PROVIDER_SUFFIX = ".fileprovider"
 
-private fun ttcInstalledVersion(context: Context): String? =
+fun ttcInstalledVersion(context: Context): String? =
     runCatching { context.packageManager.getPackageInfo(TTC_PACKAGE, 0).versionName }.getOrNull()
 
-private fun ttcStart(context: Context): Boolean {
+fun ttcStart(context: Context): Boolean {
     val intent = context.packageManager.getLaunchIntentForPackage(TTC_PACKAGE) ?: return false
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     return runCatching { context.startActivity(intent); true }.getOrDefault(false)
@@ -113,49 +123,26 @@ private fun ttcInstall(context: Context, file: File) {
     context.startActivity(intent)
 }
 
+/**
+ * Shown only when TizenTube is NOT installed and the user selects YouTube.
+ * There is no separate YouTube destination and no update-check button: one download/install action
+ * over the YouTube wallpaper, and Cancel to go back.
+ */
 @Composable
-fun YouTubePage(entry: FocusRequester, modifier: Modifier = Modifier) {
+fun YouTubeInstallDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var installedVersion by remember { mutableStateOf<String?>(null) }
-    var latestVersion by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(-1) }
     var status by remember { mutableStateOf<String?>(null) }
-    val notInstalledText = stringResource(R.string.youtube_page_not_installed)
-    val installedFmt = stringResource(R.string.youtube_page_installed)
-    val newVersionFmt = stringResource(R.string.youtube_page_new_version)
-    val upToDateText = stringResource(R.string.youtube_page_up_to_date)
     val checkingText = stringResource(R.string.youtube_page_checking)
     val downloadingFmt = stringResource(R.string.youtube_page_downloading)
     val installingText = stringResource(R.string.youtube_page_installing)
     val failedText = stringResource(R.string.youtube_page_failed)
-
+    val installFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        installedVersion = withContext(Dispatchers.IO) { ttcInstalledVersion(context) }
-    }
-
-    fun checkForUpdate() {
-        if (busy) return
-        busy = true
-        status = checkingText
-        scope.launch {
-            try {
-                val found = withContext(Dispatchers.IO) { ttcFetchLatest() }
-                latestVersion = found.first
-                val current = withContext(Dispatchers.IO) { ttcInstalledVersion(context) }
-                installedVersion = current
-                status = if (current != null && found.first == current) {
-                    upToDateText
-                } else {
-                    String.format(newVersionFmt, found.first)
-                }
-            } catch (e: Exception) {
-                status = failedText
-            } finally {
-                busy = false
-            }
-        }
+        delay(60)
+        runCatching { installFocus.requestFocus() }
     }
 
     fun downloadLatest() {
@@ -166,19 +153,13 @@ fun YouTubePage(entry: FocusRequester, modifier: Modifier = Modifier) {
         scope.launch {
             try {
                 val found = withContext(Dispatchers.IO) { ttcFetchLatest() }
-                latestVersion = found.first
-                val current = withContext(Dispatchers.IO) { ttcInstalledVersion(context) }
-                installedVersion = current
-                if (current != null && current == found.first) {
-                    status = upToDateText
-                } else {
-                    status = String.format(downloadingFmt, 0)
-                    val file = withContext(Dispatchers.IO) {
-                        ttcDownload(context, found.second, ttcAssetName()) { pct -> progress = pct }
-                    }
-                    status = installingText
-                    ttcInstall(context, file)
+                status = String.format(downloadingFmt, 0)
+                val file = withContext(Dispatchers.IO) {
+                    ttcDownload(context, found.second, ttcAssetName()) { pct -> progress = pct }
                 }
+                status = installingText
+                ttcInstall(context, file)
+                onDismiss()
             } catch (e: Exception) {
                 status = failedText
             } finally {
@@ -188,70 +169,69 @@ fun YouTubePage(entry: FocusRequester, modifier: Modifier = Modifier) {
         }
     }
 
-    Column(modifier.offset(y = (-64).mpx).widthIn(max = 1140.mpx).fillMaxSize().focusGroup()) {
-        Text(
-            stringResource(R.string.youtube_page_title),
-            style = stageText(34, 800),
-            color = StageColors.Text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        val installed = installedVersion
-        Text(
-            if (installed != null) String.format(installedFmt, installed) else notInstalledText,
-            style = stageText(19, 600),
-            color = StageColors.Muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 10.mpx),
-        )
-        Row(Modifier.padding(top = 28.mpx), horizontalArrangement = Arrangement.spacedBy(12.mpx)) {
-            if (installed != null) {
-                StageButton(
-                    stringResource(R.string.youtube_page_start),
-                    onClick = {
-                        if (!busy && !ttcStart(context)) {
-                            installedVersion = null
-                            status = notInstalledText
-                        }
-                    },
-                    modifier = Modifier.focusRequester(entry),
-                    icon = StubeboxIcon.PLAY,
-                )
-            } else {
-                StageButton(
-                    stringResource(R.string.youtube_page_download),
-                    onClick = { downloadLatest() },
-                    modifier = Modifier.focusRequester(entry),
-                    icon = StubeboxIcon.DOWNLOADS,
-                )
-            }
-            val updateAvailable = installed != null && latestVersion != null && latestVersion != installedVersion
-            if (updateAvailable) {
-                StageButton(
-                    stringResource(R.string.youtube_page_update),
-                    onClick = { downloadLatest() },
-                    icon = StubeboxIcon.DOWNLOADS,
-                    trailing = latestVersion,
-                )
-            } else {
-                StageButton(
-                    stringResource(R.string.youtube_page_check_updates),
-                    onClick = { checkForUpdate() },
-                    icon = StubeboxIcon.REFRESH,
-                )
-            }
-        }
-        val shownStatus = if (busy && progress >= 0) String.format(downloadingFmt, progress) else status
-        if (shownStatus != null) {
-            Text(
-                shownStatus,
-                style = stageText(17, 500),
-                color = StageColors.Dim,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 18.mpx),
+    StubeboxPopup(
+        onDismissRequest = { if (!busy) onDismiss() },
+        dismissOnBackPress = !busy,
+        dismissOnClickOutside = !busy,
+        stageLayout = true,
+    ) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black).longPressMenuGuard().trapAllFocusExit().focusGroup(),
+        ) {
+            Image(
+                painter = painterResource(R.drawable.youtube_background),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.58f)))
+            Column(
+                Modifier.align(Alignment.Center).widthIn(max = 920.mpx).padding(40.mpx),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    stringResource(R.string.youtube_page_title),
+                    style = stageText(40, 800),
+                    color = StageColors.Text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    stringResource(R.string.youtube_dialog_body),
+                    style = stageText(20, 500),
+                    color = StageColors.Muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 16.mpx),
+                )
+                val shownStatus = if (busy && progress >= 0) String.format(downloadingFmt, progress) else status
+                if (shownStatus != null) {
+                    Text(
+                        shownStatus,
+                        style = stageText(17, 500),
+                        color = StageColors.Dim,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 18.mpx),
+                    )
+                }
+                Row(
+                    Modifier.padding(top = 34.mpx),
+                    horizontalArrangement = Arrangement.spacedBy(16.mpx),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StageButton(
+                        stringResource(R.string.common_cancel),
+                        onClick = { if (!busy) onDismiss() },
+                    )
+                    StageButton(
+                        stringResource(R.string.youtube_dialog_download),
+                        onClick = { downloadLatest() },
+                        modifier = Modifier.focusRequester(installFocus),
+                        tinted = true,
+                        icon = StubeboxIcon.DOWNLOADS,
+                    )
+                }
+            }
         }
     }
 }

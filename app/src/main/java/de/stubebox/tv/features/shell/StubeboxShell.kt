@@ -151,11 +151,13 @@ fun StubeboxShell(
         runCatching { sidebarFocus.requestFocus() }
         Unit
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val contentFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val contentLtr = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
     val homeFirstRowFocus = remember { FocusRequester() }
     var focusedLayer by remember { mutableStateOf(ShellLayer.SIDEBAR) }
     var showExit by remember { mutableStateOf(false) }
+    var showYouTubeInstall by remember { mutableStateOf(false) }
     var showAvatarPicker by remember { mutableStateOf(false) }
     var showAvatarChooser by remember { mutableStateOf(false) }
     var showPlaylistPicker by remember { mutableStateOf(false) }
@@ -322,7 +324,6 @@ fun StubeboxShell(
     val kodiNavState = remember { de.stubebox.tv.features.kodi.KodiNavState() }
     var moreChosenItem by remember { mutableStateOf<de.stubebox.tv.features.more.MoreItem?>(null) }
     val kodiEntry = remember { FocusRequester() }
-    val youtubeEntry = remember { FocusRequester() }
     var kodiDocked by remember { mutableStateOf(false) }
     // The multi-day guide for the rewind timeline is read only while it can be shown (the same test
     // the HUD applies below); otherwise its query would re-run on every channel-list focus step.
@@ -1083,6 +1084,7 @@ fun StubeboxShell(
             playerMode == PlayerMode.FULLSCREEN -> backFromFullscreen()
             showAvatarPicker -> showAvatarPicker = false
             showPlaylistPicker -> showPlaylistPicker = false
+            showYouTubeInstall -> showYouTubeInstall = false
             showExit -> showExit = false
             // Settings is reached through More now, so Back out of its root goes back there — one
             // level out, not two. `SettingsScreen` passes its own `onBack` for the same purpose, but
@@ -1238,13 +1240,24 @@ fun StubeboxShell(
         ) {
           if (isOffline) OfflineBanner()
           val selectFromNav: (MainSection) -> Unit = { section ->
-              if (trendingSearchActive || section == MainSection.SEARCH) {
-                  searchVm.setQuery("")
-                  trendingSearchActive = false
-                  restoreTrendingSearchFocus = false
+              if (section == MainSection.YOUTUBE) {
+                  // YouTube is a launcher shortcut: open TizenTube when installed, otherwise show
+                  // the install dialog. Never navigate to a separate YouTube page.
+                  if (de.stubebox.tv.features.youtube.ttcInstalledVersion(context) != null &&
+                      de.stubebox.tv.features.youtube.ttcStart(context)) {
+                      // TizenTube opened.
+                  } else {
+                      showYouTubeInstall = true
+                  }
+              } else {
+                  if (trendingSearchActive || section == MainSection.SEARCH) {
+                      searchVm.setQuery("")
+                      trendingSearchActive = false
+                      restoreTrendingSearchFocus = false
+                  }
+                  if (section == MainSection.SEARCH) searchTakesFocus = false
+                  onSelectSection(section)
               }
-              if (section == MainSection.SEARCH) searchTakesFocus = false
-              onSelectSection(section)
           }
           // Audio Mode: the now-playing bar — in the top bar left of the weather chip, or in the Stage
           // cluster in the Continue pill's place. Present only while PlayerMode.AUDIO.
@@ -1696,11 +1709,6 @@ fun StubeboxShell(
                             inlinePreview = inlineVodPreview,
                         )
 
-                        selectedSection == MainSection.YOUTUBE -> de.stubebox.tv.features.youtube.YouTubePage(
-                            entry = youtubeEntry,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-
                         selectedSection == MainSection.DOWNLOADS -> DownloadsScreen(
                             onFullscreen = { openFullscreen() },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
@@ -1787,7 +1795,6 @@ fun StubeboxShell(
                     MainSection.SEARCH -> searchEntry
                     MainSection.MORE -> moreEntry
                     MainSection.KODI -> ({ runCatching { kodiEntry.requestFocus() }.isSuccess })
-                    MainSection.YOUTUBE -> ({ runCatching { youtubeEntry.requestFocus() }.isSuccess })
                     MainSection.SPORTS -> sportsEntry
                     else -> null
                 },
@@ -2346,6 +2353,9 @@ fun StubeboxShell(
     de.stubebox.tv.features.settings.lock.MenuChangeGateHost()
     if (showExit) {
         ExitDialog(onConfirm = onExitApp, onDismiss = { showExit = false })
+    }
+    if (showYouTubeInstall) {
+        de.stubebox.tv.features.youtube.YouTubeInstallDialog(onDismiss = { showYouTubeInstall = false })
     }
     if (showAvatarPicker) {
         AvatarPickerDialog(

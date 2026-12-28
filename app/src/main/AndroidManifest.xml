@@ -49,6 +49,8 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <!-- Needed on Android 11+ to detect and launch the external TizenTube Cobalt app. -->
+        <package android:name="io.gh.reisxd.tizentube.cobalt" />
     </queries>
 
     <application
