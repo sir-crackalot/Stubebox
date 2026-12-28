@@ -122,7 +122,20 @@ object KodiRunner {
                         }.getOrDefault(Pair(String(), false))
                         runCatching { module.callAttr("give_text_answer", answer.first, if (answer.second) 1 else 0) }
                     } else {
-                        Thread.sleep(150)
+                        val takenMulti = runCatching { module.callAttr("take_pending_multiselect").toString() }.getOrDefault(String())
+                        if (takenMulti.isNotBlank()) {
+                            val chosenMulti = runCatching {
+                                val req = JSONObject(takenMulti)
+                                val optionsArray = req.optJSONArray("options") ?: JSONArray()
+                                val options = List(optionsArray.length()) { index -> optionsArray.optString(index) }
+                                val preselectArray = req.optJSONArray("preselect") ?: JSONArray()
+                                val preselect = List(preselectArray.length()) { index -> preselectArray.optInt(index) }
+                                KodiDialogBridge.showMultiSelect(req.optString("heading"), options, preselect)
+                            }.getOrDefault(emptyList<Int>())
+                            runCatching { module.callAttr("give_multiselect_answer", chosenMulti.joinToString(",")) }
+                        } else {
+                            Thread.sleep(150)
+                        }
                     }
                 }
             }

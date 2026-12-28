@@ -65,6 +65,26 @@ def give_text_answer(text, confirmed):
     return "ok"
 
 
+def take_pending_multiselect():
+    request = _state.STATE.pop("pending_multiselect", None)
+    if not request:
+        return ""
+    return json.dumps(request)
+
+
+def give_multiselect_answer(value):
+    result = []
+    for part in str(value).split(","):
+        part = part.strip()
+        if part:
+            try:
+                result.append(int(part))
+            except Exception:
+                pass
+    _state.STATE["multi_answer"] = result
+    return "ok"
+
+
 def _purge_addon_modules(addon_path):
     # Remove modules of ALL installed addons (not just the current one):
     # addon code stays in sys.modules across runs inside this process, and
@@ -306,15 +326,36 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
             os.chdir(addon_abs)
         except Exception:
             pass
-        try:
-            importlib.invalidate_caches()
-            with open(entry, "rb") as fh:
-                code = compile(fh.read(), entry, "exec")
-            exec(code, {"__name__": "__main__", "__file__": entry, "__cached__": None, "__loader__": None, "__package__": None})
-        except SystemExit:
-            pass
-        except BaseException:
-            error = re.sub(r'File "[^"]*/', 'File "', traceback.format_exc())
+        refresh_round = 0
+        while True:
+            try:
+                importlib.invalidate_caches()
+                with open(entry, "rb") as fh:
+                    code = compile(fh.read(), entry, "exec")
+                exec(code, {"__name__": "__main__", "__file__": entry, "__cached__": None, "__loader__": None, "__package__": None})
+            except SystemExit:
+                pass
+            except BaseException:
+                error = re.sub(r'File "[^"]*/', 'File "', traceback.format_exc())
+            refresh = _state.STATE.pop("refresh", None)
+            if not refresh or error is not None or refresh_round >= 3:
+                break
+            if _state.STATE.get("abort") or _state.STATE.get("resolved") or _state.STATE.get("play_request"):
+                break
+            refresh_round += 1
+            refresh_url = str(refresh.get("url") or plugin_url)
+            _state.log_line("Container.Refresh: re-run " + str(refresh_round) + " " + refresh_url)
+            _state.STATE["items"] = []
+            _state.STATE["resolved"] = None
+            _state.STATE["play_request"] = None
+            _state.STATE["ended"] = False
+            _state.STATE["succeeded"] = True
+            _purge_addon_modules(addon_abs)
+            refresh_base = refresh_url.split("?", 1)[0]
+            refresh_query = ""
+            if "?" in refresh_url:
+                refresh_query = "?" + refresh_url.split("?", 1)[1]
+            sys.argv = [refresh_base, str(handle), refresh_query, refresh_url]
     finally:
         try:
             socket.setdefaulttimeout(old_socket_timeout)

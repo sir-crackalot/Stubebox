@@ -407,6 +407,17 @@ def executebuiltin(command, *args, **kwargs):
         except Exception as error:
             _state.log_line("InstallAddon failed: " + str(error))
         return
+    refresh_match = re.match(r"Container\.(Refresh|Update)(?:\(([^)]*)\))?", text, re.IGNORECASE)
+    if refresh_match:
+        refresh_url = (refresh_match.group(2) or "").strip().strip(chr(34)).strip(chr(39))
+        _state.STATE["refresh"] = {"url": refresh_url}
+        _state.log_line("Container.Refresh: " + refresh_url)
+        return
+    run_match = re.match(r"RunPlugin\(([^)]+)\)", text, re.IGNORECASE)
+    if run_match:
+        _state.STATE["refresh"] = {"url": run_match.group(1).strip().strip(chr(34)).strip(chr(39))}
+        _state.log_line("RunPlugin: " + run_match.group(1).strip())
+        return
     _state.log_line("executebuiltin: " + text)
 
 

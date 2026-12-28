@@ -236,6 +236,11 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     if (shownSelect != null) {
         KodiSelectDialog(request = shownSelect, onAnswer = { value -> KodiDialogBridge.answer(shownSelect, value) })
     }
+    val multiRequest by KodiDialogBridge.pendingMulti.collectAsState()
+    val shownMulti = multiRequest
+    if (shownMulti != null) {
+        KodiMultiSelectDialog(request = shownMulti, onAnswer = { value -> KodiDialogBridge.answerMulti(shownMulti, value) })
+    }
     val textRequest by KodiDialogBridge.pendingText.collectAsState()
     val shownText = textRequest
     if (shownText != null) {
@@ -733,6 +738,52 @@ private fun KodiSelectDialog(request: KodiSelectRequest, onAnswer: (Int) -> Unit
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KodiMultiSelectDialog(request: KodiMultiSelectRequest, onAnswer: (List<Int>) -> Unit) {
+    var checked by remember(request) { mutableStateOf(request.preselect.filter { it in request.options.indices }.toSet()) }
+    val focusers = remember(request) { List(request.options.size) { FocusRequester() } }
+    val okFocus = remember(request) { FocusRequester() }
+    val listState = rememberLazyListState()
+    val accent = stageAccent.accent
+    LaunchedEffect(request) {
+        if (focusers.isNotEmpty()) runCatching { focusers[0].requestFocus() } else runCatching { okFocus.requestFocus() }
+    }
+    Dialog(onDismissRequest = { onAnswer(emptyList()) }) {
+        Column(
+            Modifier.widthIn(min = 520.mpx, max = 760.mpx).clip(RoundedCornerShape(18.mpx)).background(StageColors.GlassOff).padding(20.mpx),
+        ) {
+            if (request.heading.isNotBlank()) {
+                Text(request.heading, style = stageText(20, 700), color = StageColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 14.mpx))
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.heightIn(max = 420.mpx).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.mpx),
+            ) {
+                itemsIndexed(request.options) { index, option ->
+                    val isChecked = index in checked
+                    StageSurface(
+                        onClick = { checked = if (isChecked) checked - index else checked + index },
+                        radius = 14.mpx,
+                        modifier = Modifier.fillMaxWidth().focusRequester(focusers[index]),
+                        focusStyle = StageFocus.FX,
+                        idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(14.mpx)),
+                    ) { focused ->
+                        Row(Modifier.fillMaxWidth().height(56.mpx).padding(horizontal = 16.mpx), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.mpx)) {
+                            Box(Modifier.size(26.mpx).clip(RoundedCornerShape(6.mpx)).background(if (isChecked) accent else StageColors.ControlFill))
+                            Text(option, style = stageText(17, 600), color = if (focused) StageColors.Text else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 16.mpx), horizontalArrangement = Arrangement.spacedBy(12.mpx)) {
+                de.stubebox.tv.ui.stage.StageButton(stringResource(R.string.common_cancel), onClick = { onAnswer(emptyList()) }, height = 56.mpx, textSize = 19)
+                de.stubebox.tv.ui.stage.StageButton(stringResource(R.string.common_done), onClick = { onAnswer(checked.sorted()) }, height = 56.mpx, textSize = 19, modifier = Modifier.focusRequester(okFocus))
             }
         }
     }

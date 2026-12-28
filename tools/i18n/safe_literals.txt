@@ -1671,3 +1671,9 @@
 1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	inputstream.
 1	empty	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	
 1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	script.module.
+1	json	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	options
+1	json	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	heading
+1	json	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	preselect
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	take_pending_multiselect
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	give_multiselect_answer
+1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	,

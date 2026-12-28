@@ -54,11 +54,37 @@ class KodiTextRequest(
     }
 }
 
+/**
+ * One Dialog.multiselect request: the Python thread blocks in
+ * [KodiMultiSelectRequest.awaitResult] while the Kodi page renders
+ * [KodiDialogBridge.pendingMulti] with checkboxes and answers it.
+ */
+class KodiMultiSelectRequest(
+    val heading: String,
+    val options: List<String>,
+    val preselect: List<Int>,
+) {
+    private val latch = CountDownLatch(1)
+    @Volatile private var result: List<Int> = emptyList()
+
+    fun answer(value: List<Int>) {
+        result = value
+        latch.countDown()
+    }
+
+    fun awaitResult(): List<Int> {
+        runCatching { latch.await(100, TimeUnit.SECONDS) }
+        return result
+    }
+}
+
 object KodiDialogBridge {
 
     val pending = MutableStateFlow<KodiSelectRequest?>(null)
 
     val pendingText = MutableStateFlow<KodiTextRequest?>(null)
+
+    val pendingMulti = MutableStateFlow<KodiMultiSelectRequest?>(null)
 
 
     fun showSelect(heading: String, options: List<String>, preselect: Int): Int {
@@ -85,6 +111,19 @@ object KodiDialogBridge {
     fun answerText(request: KodiTextRequest, value: String, wasConfirmed: Boolean) {
         if (pendingText.value === request) pendingText.value = null
         request.answer(value, wasConfirmed)
+    }
+
+    fun showMultiSelect(heading: String, options: List<String>, preselect: List<Int>): List<Int> {
+        val request = KodiMultiSelectRequest(heading, options, preselect)
+        pendingMulti.value = request
+        val chosen = request.awaitResult()
+        if (pendingMulti.value === request) pendingMulti.value = null
+        return chosen
+    }
+
+    fun answerMulti(request: KodiMultiSelectRequest, value: List<Int>) {
+        if (pendingMulti.value === request) pendingMulti.value = null
+        request.answer(value)
     }
 }
 

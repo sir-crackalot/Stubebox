@@ -333,7 +333,7 @@ class Dialog:
         return result
 
     def multiselect(self, *args, **kwargs):
-        _state.log_line("Dialog.multiselect: " + (str(args[0]) if args else ""))
+        heading = str(args[0]) if args else str(kwargs.get("heading", ""))
         options = []
         if len(args) > 1:
             options = args[1]
@@ -341,14 +341,54 @@ class Dialog:
             options = kwargs["options"]
         elif "list" in kwargs:
             options = kwargs["list"]
-        preselect = kwargs.get("preselect")
-        if preselect:
-            return list(preselect)
+        raw_preselect = kwargs.get("preselect")
+        if raw_preselect is None and len(args) > 2:
+            raw_preselect = args[2]
+        labels = []
         try:
-            count = len(options)
+            for entry in list(options or []):
+                try:
+                    if hasattr(entry, "getLabel"):
+                        labels.append(str(entry.getLabel())[:160])
+                    else:
+                        labels.append(str(entry)[:160])
+                except Exception:
+                    labels.append(str(entry)[:160])
         except Exception:
-            count = 0
-        return list(range(count))
+            labels = []
+        preselect = []
+        try:
+            for entry in list(raw_preselect or []):
+                index = int(entry)
+                if 0 <= index < len(labels) and index not in preselect:
+                    preselect.append(index)
+        except Exception:
+            preselect = []
+        if not labels:
+            _state.log_line("Dialog.multiselect: " + heading + " -> [] (no options)")
+            return []
+        import time
+        _state.STATE.pop("multi_answer", None)
+        _state.STATE["pending_multiselect"] = {"heading": heading, "options": labels, "preselect": preselect}
+        deadline = time.time() + 110
+        result = []
+        while time.time() < deadline:
+            if _state.STATE.get("abort"):
+                break
+            if "multi_answer" in _state.STATE:
+                answer = _state.STATE.pop("multi_answer")
+                try:
+                    for entry in list(answer or []):
+                        index = int(entry)
+                        if 0 <= index < len(labels) and index not in result:
+                            result.append(index)
+                except Exception:
+                    result = []
+                break
+            time.sleep(0.15)
+        _state.STATE.pop("pending_multiselect", None)
+        _state.log_line("Dialog.multiselect: " + heading + " -> " + str(result))
+        return result
 
     def browse(self, *args, **kwargs):
         _state.log_line("Dialog.browse: " + " | ".join(str(a)[:120] for a in args))
@@ -415,6 +455,27 @@ class Window:
         props = _state.STATE.setdefault("window_properties", {})
         props.pop(self._window_id + ":" + str(key), None)
 
+    def doModal(self, *args, **kwargs):
+        # No real modal loop in Kodi-Light: return immediately so addons
+        # that open a window and continue afterwards keep running.
+        _state.log_line("Window.doModal: " + type(self).__name__)
+        return None
+
+    def show(self, *args, **kwargs):
+        return None
+
+    def close(self, *args, **kwargs):
+        return None
+
+    def getControl(self, control_id):
+        return Control()
+
+    def addControl(self, control):
+        return None
+
+    def setFocus(self, control):
+        return None
+
     def __getattr__(self, name):
         if name.startswith("__") and name.endswith("__"):
             raise AttributeError(name)
@@ -433,6 +494,10 @@ class WindowXMLDialog(WindowXML):
 
 
 class WindowDialog(Window):
+    pass
+
+
+class TVWindow(Window):
     pass
 
 
