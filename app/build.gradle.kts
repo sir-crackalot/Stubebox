@@ -171,12 +171,14 @@ android {
             isPseudoLocalesEnabled = true
         }
         release {
-            // Stable AGP release optimization API. Keep both code and resource shrinking enabled;
-            // the optimized default rules are extended by Stubebox's project-specific keep rules.
+            // Stable AGP release optimization API. Keep code and resource shrinking enabled,
+            // but do NOT use the optimize ruleset: R8 optimization miscompiles the huge
+            // StubeboxShell composable (VerifyError at startup, fixed in 1e.9.1). The plain
+            // default rules are extended by Stubebox's project-specific keep rules.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
+                getDefaultProguardFile("proguard-android.txt"),
                 "proguard-rules.pro",
             )
             if (releaseKeystore != null) {
