@@ -54,6 +54,8 @@ enum class StubeboxIcon {
     SPORTS,
     // Voice search, beside the search field.
     MIC,
+    // The YouTube rail destination; its path lives in core StageGlyph.YOUTUBE.
+    YOUTUBE,
 }
 
 /** Parsed once: [StageGlyphPaths] in 24-unit coordinates. */

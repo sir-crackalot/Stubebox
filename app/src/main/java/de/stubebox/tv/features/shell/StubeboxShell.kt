@@ -322,6 +322,7 @@ fun StubeboxShell(
     val kodiNavState = remember { de.stubebox.tv.features.kodi.KodiNavState() }
     var moreChosenItem by remember { mutableStateOf<de.stubebox.tv.features.more.MoreItem?>(null) }
     val kodiEntry = remember { FocusRequester() }
+    val youtubeEntry = remember { FocusRequester() }
     var kodiDocked by remember { mutableStateOf(false) }
     // The multi-day guide for the rewind timeline is read only while it can be shown (the same test
     // the HUD applies below); otherwise its query would re-run on every channel-list focus step.
@@ -1045,7 +1046,7 @@ fun StubeboxShell(
     // The preview runs on the ExoPlayer live engine, not mpv: stopping only mpv here (as when the preview
     // was mpv) left it decoding and holding a provider connection after a shortcut or deep link out.
     LaunchedEffect(selectedSection, playerMode) {
-        if ((selectedSection == MainSection.HOME || selectedSection == MainSection.MORE || selectedSection == MainSection.KODI || selectedSection == MainSection.SETTINGS) && playerMode == PlayerMode.NONE) liveVm.stopPreview()
+        if ((selectedSection == MainSection.HOME || selectedSection == MainSection.MORE || selectedSection == MainSection.KODI || selectedSection == MainSection.SETTINGS || selectedSection == MainSection.YOUTUBE) && playerMode == PlayerMode.NONE) liveVm.stopPreview()
         if (selectedSection != MainSection.HOME || playerMode != PlayerMode.NONE) homeVm.stopPreview()
     }
 
@@ -1313,7 +1314,7 @@ fun StubeboxShell(
                 }
                 var homeDetailsOpen by remember { mutableStateOf(false) }
                 val sharedPreviewChannel = previewChannel
-                val inlineVodActive = selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES || selectedSection == MainSection.KODI
+                val inlineVodActive = selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES || selectedSection == MainSection.KODI || selectedSection == MainSection.YOUTUBE
                 val showSharedPreview = playerMode == PlayerMode.NONE &&
                     (selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES || selectedSection == MainSection.SPORTS || selectedSection == MainSection.DOWNLOADS) &&
                     sharedPreviewChannel != null && sharedStreamActive
@@ -1419,7 +1420,7 @@ fun StubeboxShell(
                 // ein previewendes VOD-Item vorher via stopVodPreview).
                 if (showLivePreview && selectedSection != MainSection.LIVE_TV &&
                     selectedSection != MainSection.MOVIES && selectedSection != MainSection.SERIES &&
-                    selectedSection != MainSection.KODI && selectedSection != MainSection.EPG) {
+                    selectedSection != MainSection.KODI && selectedSection != MainSection.YOUTUBE && selectedSection != MainSection.EPG) {
                     de.stubebox.tv.features.live.LivePreviewStrip(
                         channel = previewChannel,
                         nowNext = sharedNowNext,
@@ -1695,6 +1696,11 @@ fun StubeboxShell(
                             inlinePreview = inlineVodPreview,
                         )
 
+                        selectedSection == MainSection.YOUTUBE -> de.stubebox.tv.features.youtube.YouTubePage(
+                            entry = youtubeEntry,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+
                         selectedSection == MainSection.DOWNLOADS -> DownloadsScreen(
                             onFullscreen = { openFullscreen() },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
@@ -1781,6 +1787,7 @@ fun StubeboxShell(
                     MainSection.SEARCH -> searchEntry
                     MainSection.MORE -> moreEntry
                     MainSection.KODI -> ({ runCatching { kodiEntry.requestFocus() }.isSuccess })
+                    MainSection.YOUTUBE -> ({ runCatching { youtubeEntry.requestFocus() }.isSuccess })
                     MainSection.SPORTS -> sportsEntry
                     else -> null
                 },

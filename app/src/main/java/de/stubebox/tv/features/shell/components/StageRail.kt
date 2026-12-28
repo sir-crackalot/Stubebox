@@ -102,7 +102,7 @@ data class NowPlayingRail(val logoUrl: String?, val audioMode: Boolean, val play
 /** The rail order: Search first, Sports then the Guide right after Live TV, More last. */
 private val StageRailOrder = listOf(
     MainSection.SEARCH, MainSection.HOME, MainSection.LIVE_TV, MainSection.SPORTS, MainSection.EPG,
-    MainSection.MOVIES, MainSection.SERIES, MainSection.KODI, MainSection.DOWNLOADS,
+    MainSection.MOVIES, MainSection.SERIES, MainSection.KODI, MainSection.YOUTUBE, MainSection.DOWNLOADS,
 )
 
 /** The rail's width with names: Normal 280 · Wide 340 · Extra wide 400; Compact is the 84 capsule. */
@@ -302,6 +302,7 @@ fun StageRail(
             items.forEach { section ->
                 RailItem(
                     icon = section.stageIcon,
+                    imageRes = if (section == MainSection.KODI) R.drawable.kodi_logo else 0,
                     label = stringResource(section.labelRes),
                     trailing = if (counts) count(section)?.let { NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(it) } else null,
                     detail = if (details) detail(section) else null,
@@ -331,6 +332,7 @@ private val MainSection.stageIcon: StubeboxIcon
         MainSection.MOVIES -> StubeboxIcon.MOVIES
         MainSection.SERIES -> StubeboxIcon.SERIES
         MainSection.KODI -> StubeboxIcon.GRID
+        MainSection.YOUTUBE -> StubeboxIcon.YOUTUBE
         MainSection.DOWNLOADS -> StubeboxIcon.DOWNLOADS
         MainSection.MORE, MainSection.SETTINGS -> StubeboxIcon.TILES
     }
@@ -400,6 +402,7 @@ private fun RailItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     accentIcon: Boolean = false,
+    imageRes: Int = 0,
 ) {
     val a = stageAccent
     val r = 20.mpx
@@ -418,7 +421,11 @@ private fun RailItem(
             else -> StageColors.NavText
         }
         if (!open) {
-            StubeboxIcon(icon, iconTint, Modifier.size(27.mpx))
+            if (imageRes != 0) {
+                Image(painterResource(imageRes), contentDescription = null, modifier = Modifier.size(27.mpx), colorFilter = ColorFilter.tint(iconTint))
+            } else {
+                StubeboxIcon(icon, iconTint, Modifier.size(27.mpx))
+            }
             if (active && !focused) RailActiveDot(Modifier.align(Alignment.CenterEnd).offset(x = 9.mpx))
             return@StageSurface
         }
@@ -427,7 +434,11 @@ private fun RailItem(
             horizontalArrangement = Arrangement.spacedBy(18.mpx),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StubeboxIcon(icon, iconTint, Modifier.size(26.mpx))
+            if (imageRes != 0) {
+                Image(painterResource(imageRes), contentDescription = null, modifier = Modifier.size(26.mpx), colorFilter = ColorFilter.tint(iconTint))
+            } else {
+                StubeboxIcon(icon, iconTint, Modifier.size(26.mpx))
+            }
             Column(Modifier.weight(1f).graphicsLayer { alpha = namesAlpha() }) {
                 Text(
                     label,
