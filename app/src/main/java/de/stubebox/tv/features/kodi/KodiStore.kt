@@ -18,6 +18,8 @@ private const val CONTEXT_PREFIX = "xbmc.context."
 private const val PREFS_NAME = "kodi_light"
 private const val PREFS_ENABLED = "enabled"
 private const val PREFS_REPOS = "repositories"
+private const val PREFS_HIDDEN_ADDONS = "hidden_addons"
+private const val PREFS_ADDON_ORDER = "addon_order"
 private const val REPO_POINT = "xbmc.addon.repository"
 private const val MODULE_POINT = "xbmc.python.module"
 private const val NEWLINE = '\n'
@@ -545,5 +547,23 @@ object KodiPrefs {
     fun setRepositories(context: Context, urls: List<String>) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putString(PREFS_REPOS, urls.joinToString(NEWLINE.toString())).apply()
+    }
+
+    fun hiddenAddons(context: Context): List<String> =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(PREFS_HIDDEN_ADDONS, null)
+            ?.split(NEWLINE)?.map { it.trim() }?.filter { it.isNotBlank() }?.distinct() ?: emptyList()
+
+    fun setHiddenAddons(context: Context, ids: List<String>) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(PREFS_HIDDEN_ADDONS, ids.joinToString(NEWLINE.toString())).apply()
+    }
+
+    fun addonOrder(context: Context): List<String> =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(PREFS_ADDON_ORDER, null)
+            ?.split(NEWLINE)?.map { it.trim() }?.filter { it.isNotBlank() }?.distinct() ?: emptyList()
+
+    fun setAddonOrder(context: Context, ids: List<String>) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(PREFS_ADDON_ORDER, ids.joinToString(NEWLINE.toString())).apply()
     }
 }

@@ -1677,3 +1677,5 @@
 1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	take_pending_multiselect
 1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	give_multiselect_answer
 1	technical	app/src/main/java/de/stubebox/tv/features/kodi/KodiRunner.kt	,
+1	preference-key	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	hidden_addons
+1	preference-key	app/src/main/java/de/stubebox/tv/features/kodi/KodiStore.kt	addon_order

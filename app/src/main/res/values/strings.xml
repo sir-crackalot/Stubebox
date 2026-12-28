@@ -4,6 +4,7 @@
     <string name="content_preview_no_info">No information available</string>
     <string name="master_profile_name">Master</string>
     <string name="kodi_title">Kodi</string>
+    <string name="kodi_page_settings_title">Kodi page settings</string>
     <string name="kodi_enabled">Kodi-Light enabled</string>
     <string name="kodi_settings_title">Kodi settings</string>
     <string name="kodi_repo_url_label">Repository</string>

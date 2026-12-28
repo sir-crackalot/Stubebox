@@ -2,6 +2,7 @@
 <resources>
     <string name="content_preview_no_info">Keine Informationen vorhanden</string>
     <string name="kodi_title">Kodi</string>
+    <string name="kodi_page_settings_title">Kodi-Seite Einstellungen</string>
     <string name="kodi_enabled">Kodi-Light aktiviert</string>
     <string name="kodi_settings_title">Kodi-Einstellungen</string>
     <string name="kodi_repo_url_label">Repository</string>

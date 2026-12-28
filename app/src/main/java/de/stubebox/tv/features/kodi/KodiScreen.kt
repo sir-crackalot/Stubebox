@@ -69,6 +69,7 @@ import androidx.compose.ui.window.Dialog
 class KodiNavState {
     var dirStack: List<KodiDirFrame> = emptyList()
     var settingsAddon: KodiInstalledAddon? = null
+    var sectionSettings: Boolean = false
 }
 
 @Composable
@@ -96,13 +97,17 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     var dirLoading by remember { mutableStateOf(false) }
     val dirEntry = remember { FocusRequester() }
     var settingsAddon by remember { mutableStateOf(navState?.settingsAddon) }
+    var sectionSettings by remember { mutableStateOf(navState?.sectionSettings ?: false) }
+    var hiddenIds by remember { mutableStateOf(KodiPrefs.hiddenAddons(context).toSet()) }
+    var orderIds by remember { mutableStateOf(KodiPrefs.addonOrder(context)) }
     var settingsEntries by remember { mutableStateOf<List<KodiSettingEntry>>(emptyList()) }
     var settingsValues by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var editingSetting by remember { mutableStateOf<KodiSettingEntry?>(null) }
-    LaunchedEffect(dirStack, settingsAddon) {
+    LaunchedEffect(dirStack, settingsAddon, sectionSettings) {
         navState?.let { holder ->
             holder.dirStack = dirStack
             holder.settingsAddon = settingsAddon
+            holder.sectionSettings = sectionSettings
         }
     }
     val settingsEmptyText = stringResource(R.string.kodi_addon_settings_empty)
@@ -112,7 +117,9 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     val dirEmptyText = stringResource(R.string.kodi_dir_empty)
     val repoBases = (listOf(repoUrl) + customRepos + installed.mapNotNull { it.repoBaseUrl }).map { KodiRepository.normalizeBase(it) }.filter { it.isNotBlank() }.distinct()
 
-    val shownInstalled = installed.filter { addon -> !bannersOnly || addon.isAvPlugin }
+    val avInstalled = installed.filter { addon -> addon.isAvPlugin }
+    val orderedAvInstalled = if (orderIds.isEmpty()) avInstalled else avInstalled.sortedBy { addon -> orderIds.indexOf(addon.id).takeIf { it >= 0 } ?: orderIds.size }
+    val shownInstalled = if (!bannersOnly) installed else orderedAvInstalled.filter { addon -> addon.id !in hiddenIds }
     val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             busy = true
@@ -221,12 +228,12 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     }
 
     // queryOf moved above openItem (1b.1.3)
-    BackHandler(enabled = dirStack.isNotEmpty() || settingsAddon != null) {
-        if (settingsAddon != null) settingsAddon = null else dirStack = dirStack.dropLast(1)
+    BackHandler(enabled = dirStack.isNotEmpty() || settingsAddon != null || sectionSettings) {
+        if (settingsAddon != null) settingsAddon = null else if (sectionSettings) sectionSettings = false else dirStack = dirStack.dropLast(1)
     }
 
-    LaunchedEffect(dirStack, settingsAddon) {
-        if (dirStack.isNotEmpty() || settingsAddon != null) {
+    LaunchedEffect(dirStack, settingsAddon, sectionSettings) {
+        if (dirStack.isNotEmpty() || settingsAddon != null || sectionSettings) {
             runCatching { dirEntry.requestFocus() }
         }
     }
@@ -275,6 +282,20 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
             Box(Modifier.fillMaxWidth().height(454.mpx).padding(start = 64.mpx, top = 184.mpx)) {
                 val slotPreview = inlinePreview
                 if (slotPreview != null) slotPreview()
+                if (dirStack.isEmpty() && settingsAddon == null && !sectionSettings) {
+                    StageSurface(
+                        onClick = { sectionSettings = true },
+                        radius = 16.mpx,
+                        modifier = Modifier.align(Alignment.TopEnd),
+                        focusStyle = StageFocus.FX,
+                        idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(16.mpx)),
+                    ) { focused ->
+                        Row(Modifier.height(56.mpx).padding(horizontal = 18.mpx), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.mpx)) {
+                            StubeboxIcon(StubeboxIcon.SETTINGS, if (focused) StageColors.Text else StageColors.Muted, Modifier.size(26.mpx))
+                            Text(stringResource(R.string.kodi_page_settings_title), style = stageText(17, 600), color = if (focused) StageColors.Text else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
         }
         if (bannersOnly && status.isNotBlank()) {
@@ -297,6 +318,30 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                     runPlugin(settingsTarget, setting.actionUrl, queryOf(setting.actionUrl), setting.label)
                 },
                 onEditText = { setting -> editingSetting = setting },
+            )
+        } else if (bannersOnly && sectionSettings) {
+            KodiSectionSettingsList(
+                addons = orderedAvInstalled,
+                hiddenIds = hiddenIds,
+                entry = dirEntry,
+                emptyText = stringResource(R.string.kodi_section_empty),
+                onToggle = { addon ->
+                    hiddenIds = if (addon.id in hiddenIds) hiddenIds - addon.id else hiddenIds + addon.id
+                    KodiPrefs.setHiddenAddons(context, hiddenIds.toList())
+                },
+                onMove = { addon, delta ->
+                    val order = orderedAvInstalled.map { it.id }.toMutableList()
+                    val from = order.indexOf(addon.id)
+                    if (from >= 0) {
+                        val to = (from + delta).coerceIn(0, order.lastIndex)
+                        if (to != from) {
+                            order.removeAt(from)
+                            order.add(to, addon.id)
+                            orderIds = order
+                            KodiPrefs.setAddonOrder(context, orderIds)
+                        }
+                    }
+                },
             )
         } else if (frame != null) {
             KodiDirectoryList(
@@ -541,7 +586,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
         }
     }
 }
-    if (showLettering && dirStack.isEmpty() && settingsAddon == null) {
+    if (showLettering && dirStack.isEmpty() && settingsAddon == null && !sectionSettings) {
         Box(Modifier.offset(x = 64.mpx, y = 120.mpx).width(480.mpx).aspectRatio(16f / 9f).clip(RoundedCornerShape(28.mpx)).background(StageColors.GlassOff), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Image(painter = androidx.compose.ui.res.painterResource(R.drawable.kodi_logo), contentDescription = null, modifier = Modifier.size(210.mpx), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(StageColors.Muted))
             Text(stringResource(R.string.kodi_title), style = stageText(54, 800), color = StageColors.Text, maxLines = 1)
@@ -784,6 +829,73 @@ private fun KodiMultiSelectDialog(request: KodiMultiSelectRequest, onAnswer: (Li
             Row(Modifier.fillMaxWidth().padding(top = 16.mpx), horizontalArrangement = Arrangement.spacedBy(12.mpx)) {
                 de.stubebox.tv.ui.stage.StageButton(stringResource(R.string.common_cancel), onClick = { onAnswer(emptyList()) }, height = 56.mpx, textSize = 19)
                 de.stubebox.tv.ui.stage.StageButton(stringResource(R.string.common_done), onClick = { onAnswer(checked.sorted()) }, height = 56.mpx, textSize = 19, modifier = Modifier.focusRequester(okFocus))
+            }
+        }
+    }
+}
+
+@Composable
+private fun KodiSectionSettingsList(
+    addons: List<KodiInstalledAddon>,
+    hiddenIds: Set<String>,
+    entry: FocusRequester,
+    emptyText: String,
+    onToggle: (KodiInstalledAddon) -> Unit,
+    onMove: (KodiInstalledAddon, Int) -> Unit,
+) {
+    Column(Modifier.padding(top = 22.mpx).fillMaxSize()) {
+        Text(stringResource(R.string.kodi_page_settings_title), style = stageText(22, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 12.mpx))
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 40.mpx),
+            verticalArrangement = Arrangement.spacedBy(12.mpx),
+        ) {
+            if (addons.isEmpty()) {
+                item {
+                    Text(emptyText, style = stageText(17, 500), color = StageColors.Muted, modifier = Modifier.padding(horizontal = 4.mpx))
+                }
+            }
+            itemsIndexed(addons) { index, addon ->
+                val visible = addon.id !in hiddenIds
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.mpx), verticalAlignment = Alignment.CenterVertically) {
+                    StageSurface(
+                        onClick = { onToggle(addon) },
+                        radius = 14.mpx,
+                        modifier = Modifier.weight(1f).then(if (index == 0) Modifier.focusRequester(entry) else Modifier),
+                        focusStyle = StageFocus.FX,
+                        idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(14.mpx)),
+                    ) { focused ->
+                        Row(Modifier.fillMaxWidth().height(64.mpx).padding(horizontal = 16.mpx), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.mpx)) {
+                            Box(Modifier.size(26.mpx).clip(RoundedCornerShape(6.mpx)).background(if (visible) stageAccent.accent else StageColors.ControlFill))
+                            Column(Modifier.weight(1f)) {
+                                Text(addon.name, style = stageText(19, 600), color = if (focused) StageColors.Text else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(addon.version, style = stageText(15, 500), color = StageColors.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    StageSurface(
+                        onClick = { onMove(addon, -1) },
+                        radius = 14.mpx,
+                        modifier = Modifier.size(56.mpx),
+                        focusStyle = StageFocus.FX,
+                        idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(14.mpx)),
+                    ) { focused ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            StubeboxIcon(StubeboxIcon.CHEVRON_UP, if (focused) StageColors.Text else StageColors.Muted, Modifier.size(26.mpx))
+                        }
+                    }
+                    StageSurface(
+                        onClick = { onMove(addon, 1) },
+                        radius = 14.mpx,
+                        modifier = Modifier.size(56.mpx),
+                        focusStyle = StageFocus.FX,
+                        idle = Modifier.background(StageColors.ControlFill, RoundedCornerShape(14.mpx)),
+                    ) { focused ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            StubeboxIcon(StubeboxIcon.CHEVRON_DOWN, if (focused) StageColors.Text else StageColors.Muted, Modifier.size(26.mpx))
+                        }
+                    }
+                }
             }
         }
     }

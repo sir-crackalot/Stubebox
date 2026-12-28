@@ -110,7 +110,7 @@ object KodiRunner {
                         val req = JSONObject(taken)
                         val optionsArray = req.optJSONArray("options") ?: JSONArray()
                         val options = List(optionsArray.length()) { index -> optionsArray.optString(index) }
-                        KodiDialogBridge.showSelect(req.optString("heading"), options, req.optInt("preselect", -1))
+                        KodiDialogBridge.showSelect(cleanMarkup(req.optString("heading")), options.map { cleanMarkup(it) }, req.optInt("preselect", -1))
                     }.getOrDefault(-1)
                     runCatching { module.callAttr("give_select_answer", chosen) }
                 } else {
@@ -118,7 +118,7 @@ object KodiRunner {
                     if (takenText.isNotBlank()) {
                         val answer = runCatching {
                             val req = JSONObject(takenText)
-                            KodiDialogBridge.showText(req.optString("heading"), req.optString("default"))
+                            KodiDialogBridge.showText(cleanMarkup(req.optString("heading")), cleanMarkup(req.optString("default")))
                         }.getOrDefault(Pair(String(), false))
                         runCatching { module.callAttr("give_text_answer", answer.first, if (answer.second) 1 else 0) }
                     } else {
@@ -130,7 +130,7 @@ object KodiRunner {
                                 val options = List(optionsArray.length()) { index -> optionsArray.optString(index) }
                                 val preselectArray = req.optJSONArray("preselect") ?: JSONArray()
                                 val preselect = List(preselectArray.length()) { index -> preselectArray.optInt(index) }
-                                KodiDialogBridge.showMultiSelect(req.optString("heading"), options, preselect)
+                                KodiDialogBridge.showMultiSelect(cleanMarkup(req.optString("heading")), options.map { cleanMarkup(it) }, preselect)
                             }.getOrDefault(emptyList<Int>())
                             runCatching { module.callAttr("give_multiselect_answer", chosenMulti.joinToString(",")) }
                         } else {
@@ -221,12 +221,12 @@ object KodiRunner {
             out.add(
                 KodiDirItem(
                     url = url,
-                    label = firstNonBlank(info?.optString("title"), item?.optString("label"), url),
-                    label2 = item?.optString("label2").orEmpty(),
+                    label = cleanMarkup(firstNonBlank(info?.optString("title"), item?.optString("label"), url)),
+                    label2 = cleanMarkup(item?.optString("label2").orEmpty()),
                     isFolder = entry.optBoolean("isFolder"),
                     thumb = art?.optString("thumb")?.ifBlank { null },
                     fanart = art?.optString("fanart")?.ifBlank { null },
-                    plot = info?.optString("plot")?.ifBlank { null },
+                    plot = info?.optString("plot")?.ifBlank { null }?.let { cleanMarkup(it) },
                 ),
             )
         }
@@ -254,9 +254,10 @@ object KodiRunner {
         val title = item?.optJSONObject("info")?.optString("title")?.ifBlank { null }
             ?: item?.optString("label")?.ifBlank { null }
             ?: fallbackTitle
+        val cleanTitle = title?.let { cleanMarkup(it) }
         return KodiPlayTarget(
             url = cleanUrl,
-            title = title,
+            title = cleanTitle,
             userAgent = userAgent,
             httpHeaders = StreamHeaders.encode(headers),
             manifestType = manifestType,
