@@ -1313,7 +1313,7 @@ fun StubeboxShell(
                 }
                 var homeDetailsOpen by remember { mutableStateOf(false) }
                 val sharedPreviewChannel = previewChannel
-                val inlineVodActive = selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES
+                val inlineVodActive = selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES || selectedSection == MainSection.KODI
                 val showSharedPreview = playerMode == PlayerMode.NONE &&
                     (selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES || selectedSection == MainSection.SPORTS || selectedSection == MainSection.DOWNLOADS) &&
                     sharedPreviewChannel != null && sharedStreamActive
@@ -1380,7 +1380,7 @@ fun StubeboxShell(
                     movieVm.playingCategoryId() == null && seriesVm.playingCategoryId() == null
                 val showLivePreview = livePreviewActive && !homeDetailsOpen
                 val inlineLiveDock = livePreviewActive &&
-                    (selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES)
+                    (selectedSection == MainSection.MOVIES || selectedSection == MainSection.SERIES || selectedSection == MainSection.KODI)
                 val inlineVodPreview: (@Composable () -> Unit)? =
                     if (vodPreviewActive || inlineLiveDock || (showSharedPreview && sharedPreviewChannel != null)) {
                         {
@@ -1419,7 +1419,7 @@ fun StubeboxShell(
                 // ein previewendes VOD-Item vorher via stopVodPreview).
                 if (showLivePreview && selectedSection != MainSection.LIVE_TV &&
                     selectedSection != MainSection.MOVIES && selectedSection != MainSection.SERIES &&
-                    selectedSection != MainSection.EPG) {
+                    selectedSection != MainSection.KODI && selectedSection != MainSection.EPG) {
                     de.stubebox.tv.features.live.LivePreviewStrip(
                         channel = previewChannel,
                         nowNext = sharedNowNext,
@@ -1692,6 +1692,7 @@ fun StubeboxShell(
                             showLettering = !kodiDocked && playerMode == PlayerMode.NONE,
                             navState = kodiNavState,
                             bannersOnly = true,
+                            inlinePreview = inlineVodPreview,
                         )
 
                         selectedSection == MainSection.DOWNLOADS -> DownloadsScreen(

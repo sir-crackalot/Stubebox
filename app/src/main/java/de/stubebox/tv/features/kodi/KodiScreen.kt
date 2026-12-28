@@ -72,7 +72,7 @@ class KodiNavState {
 }
 
 @Composable
-fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl: (KodiPlayTarget) -> Unit = {}, navState: KodiNavState? = null, bannersOnly: Boolean = false, showLettering: Boolean = false) {
+fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl: (KodiPlayTarget) -> Unit = {}, navState: KodiNavState? = null, bannersOnly: Boolean = false, showLettering: Boolean = false, inlinePreview: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(KodiPrefs.enabled(context)) }
@@ -264,6 +264,14 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
         if (!bannersOnly) {
             Text(stringResource(R.string.kodi_title), style = stageText(34, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (bannersOnly) {
+            // Header slot like in the Movies window: the docked stream sits here, the
+            // lettering overlay takes the same spot when idle, content below never moves.
+            Box(Modifier.fillMaxWidth().height(454.mpx).padding(start = 64.mpx, top = 184.mpx)) {
+                val slotPreview = inlinePreview
+                if (slotPreview != null) slotPreview()
+            }
+        }
         if (bannersOnly && status.isNotBlank()) {
             Text(status, style = stageText(16, 500), color = StageColors.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.mpx))
         }
@@ -297,7 +305,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
             )
         } else {
         LazyColumn(
-            Modifier.padding(start = if (bannersOnly) 64.mpx else 0.mpx, top = if (bannersOnly) 412.mpx else 22.mpx).weight(1f).fillMaxWidth(),
+            Modifier.padding(start = if (bannersOnly) 64.mpx else 0.mpx, top = 22.mpx).weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(bottom = 40.mpx),
             verticalArrangement = Arrangement.spacedBy(16.mpx),
         ) {
@@ -567,7 +575,7 @@ private fun KodiDirectoryList(
     onOpen: (KodiDirItem) -> Unit,
     shifted: Boolean = false,
 ) {
-    Column(Modifier.padding(start = if (shifted) 64.mpx else 0.mpx, top = if (shifted) 412.mpx else 22.mpx).fillMaxSize()) {
+    Column(Modifier.padding(start = if (shifted) 64.mpx else 0.mpx, top = 22.mpx).fillMaxSize()) {
         Text(frame.title, style = stageText(22, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 12.mpx))
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
