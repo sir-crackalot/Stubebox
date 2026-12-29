@@ -672,7 +672,7 @@ private fun KodiDirectoryList(
 }
 
 @Composable
-private fun KodiSectionTitle(text: String) {
+fun KodiSectionTitle(text: String) {
     Text(text, style = stageText(22, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.mpx))
 }
 
@@ -902,7 +902,7 @@ private fun KodiSectionSettingsList(
 }
 
 @Composable
-private fun KodiAddonSettingsList(
+fun KodiAddonSettingsList(
     addon: KodiInstalledAddon,
     entries: List<KodiSettingEntry>,
     values: Map<String, String>,
