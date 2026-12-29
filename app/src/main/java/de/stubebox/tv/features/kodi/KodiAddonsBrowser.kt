@@ -318,7 +318,7 @@ fun KodiAddonsBrowser(entry: FocusRequester, modifier: Modifier = Modifier) {
                             Text(
                                 pythonStatus, style = stageText(15, 500), color = StageColors.Dim,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 6.mpx, top = 4.mpx),
+                                modifier = Modifier.padding(start = 6.mpx, end = 6.mpx, top = 4.mpx),
                             )
                         }
                     }
@@ -347,7 +347,7 @@ fun KodiAddonsBrowser(entry: FocusRequester, modifier: Modifier = Modifier) {
                             Text(
                                 stringResource(if (recent) R.string.kodi_browser_no_recent else R.string.kodi_browser_no_addons),
                                 style = stageText(17, 500), color = StageColors.Muted,
-                                modifier = Modifier.padding(horizontal = 6.mpx, top = 8.mpx),
+                                modifier = Modifier.padding(start = 6.mpx, end = 6.mpx, top = 8.mpx),
                             )
                         }
                     }
@@ -380,7 +380,7 @@ fun KodiAddonsBrowser(entry: FocusRequester, modifier: Modifier = Modifier) {
                     Text(
                         stringResource(R.string.kodi_browser_no_addons),
                         style = stageText(17, 500), color = StageColors.Muted,
-                        modifier = Modifier.padding(horizontal = 6.mpx, top = 12.mpx),
+                        modifier = Modifier.padding(start = 6.mpx, end = 6.mpx, top = 12.mpx),
                     )
                 } else {
                     LazyColumn(
