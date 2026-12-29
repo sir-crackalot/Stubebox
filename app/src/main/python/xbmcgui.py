@@ -458,7 +458,7 @@ class Window:
     def doModal(self, *args, **kwargs):
         # No real modal loop in Kodi-Light: return immediately so addons
         # that open a window and continue afterwards keep running.
-        _state.log_line("Window.doModal: " + type(self).__name__)
+        # Intentionally silent: this no-op stub is not an error condition.
         return None
 
     def show(self, *args, **kwargs):

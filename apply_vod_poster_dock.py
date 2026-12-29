@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""VOD poster over the bottom dock + dock background off everywhere.
+
+- Film/episode playback gets the playing film's or show's poster at the
+  bottom-left edge, directly over the dock (the green-marked spot),
+  portrait 116x174dp, bare (no panel behind it).
+- The poster URL comes from the app: the provider poster of the playing
+  movie/show at play time, with the TMDB poster (MetadataImages.poster)
+  filled in from the existing post-play details lookup when the provider
+  has none. Live keeps its logo + Now/Next strip instead.
+- The bottom dock loses its filled background panel in every mode now
+  (was Live only): the tool buttons float over the contrast scrim,
+  with their focus light unchanged.
+
+Run in the App repo (~/stubebox-upload/Stubebox):
+  python3 apply_vod_poster_dock.py [--check]
+Idempotent. Verify SHA-256 before running.
+"""
+import base64, json, sys
+from pathlib import Path
+
+OPS = json.loads(base64.b64decode("WwogewogICJvcCI6ICJyZXBsYWNlIiwKICAiZmlsZSI6ICJhcHAvc3JjL21haW4vamF2YS9kZS9zdHViZWJveC90di9wbGF5ZXIvUGxheWVySHVkLmt0IiwKICAib2xkIjogIiAgICBsaXZlRXBnQ2FyZDogKEBDb21wb3NhYmxlICgpIC0+IFVuaXQpPyA9IG51bGwsIiwKICAibmV3IjogIiAgICBsaXZlRXBnQ2FyZDogKEBDb21wb3NhYmxlICgpIC0+IFVuaXQpPyA9IG51bGwsXG4gICAgLy8gRmlsbS9lcGlzb2RlIHBvc3RlciBvdmVyIHRoZSBib3R0b20gZG9jayAoVk9EIG9ubHkpOyBudWxsL2JsYW5rIGRyYXdzIG5vdGhpbmcuXG4gICAgdm9kUG9zdGVyVXJsOiBTdHJpbmc/ID0gbnVsbCwiCiB9LAogewogICJvcCI6ICJyZXBsYWNlIiwKICAiZmlsZSI6ICJhcHAvc3JjL21haW4vamF2YS9kZS9zdHViZWJveC90di9wbGF5ZXIvUGxheWVySHVkLmt0IiwKICAib2xkIjogIiAgICAgICAgICAgICAgICAgICAgYWJvdmVCYXIgPSBpZiAoaXNMaXZlKSB7XG4gICAgICAgICAgICAgICAgICAgICAgICB7XG4gICAgICAgICAgICAgICAgICAgICAgICAgICAgTGl2ZUNoYW5uZWxMb2dvKHBsYXllcilcbiAgICAgICAgICAgICAgICAgICAgICAgICAgICBTcGFjZXIoTW9kaWZpZXIuaGVpZ2h0KDEwLmRwKSlcbiAgICAgICAgICAgICAgICAgICAgICAgICAgICBsaXZlRXBnQ2FyZD8uaW52b2tlKClcbiAgICAgICAgICAgICAgICAgICAgICAgICAgICBTcGFjZXIoTW9kaWZpZXIuaGVpZ2h0KDE0LmRwKSlcbiAgICAgICAgICAgICAgICAgICAgICAgIH1cbiAgICAgICAgICAgICAgICAgICAgfSBlbHNlIG51bGwsIiwKICAibmV3IjogIiAgICAgICAgICAgICAgICAgICAgYWJvdmVCYXIgPSBpZiAoaXNMaXZlKSB7XG4gICAgICAgICAgICAgICAgICAgICAgICB7XG4gICAgICAgICAgICAgICAgICAgICAgICAgICAgTGl2ZUNoYW5uZWxMb2dvKHBsYXllcilcbiAgICAgICAgICAgICAgICAgICAgICAgICAgICBTcGFjZXIoTW9kaWZpZXIuaGVpZ2h0KDEwLmRwKSlcbiAgICAgICAgICAgICAgICAgICAgICAgICAgICBsaXZlRXBnQ2FyZD8uaW52b2tlKClcbiAgICAgICAgICAgICAgICAgICAgICAgICAgICBTcGFjZXIoTW9kaWZpZXIuaGVpZ2h0KDE0LmRwKSlcbiAgICAgICAgICAgICAgICAgICAgICAgIH1cbiAgICAgICAgICAgICAgICAgICAgfSBlbHNlIHtcbiAgICAgICAgICAgICAgICAgICAgICAgIHtcbiAgICAgICAgICAgICAgICAgICAgICAgICAgICB2b2RQb3N0ZXJVcmw/LmxldCB7IHVybCAtPlxuICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBWb2RQb3N0ZXIodXJsKVxuICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBTcGFjZXIoTW9kaWZpZXIuaGVpZ2h0KDE0LmRwKSlcbiAgICAgICAgICAgICAgICAgICAgICAgICAgICB9XG4gICAgICAgICAgICAgICAgICAgICAgICB9XG4gICAgICAgICAgICAgICAgICAgIH0sIgogfSwKIHsKICAib3AiOiAicmVwbGFjZSIsCiAgImZpbGUiOiAiYXBwL3NyYy9tYWluL2phdmEvZGUvc3R1YmVib3gvdHYvcGxheWVyL1BsYXllckh1ZENocm9tZS5rdCIsCiAgIm9sZCI6ICJpbXBvcnQgYW5kcm9pZHguY29tcG9zZS5mb3VuZGF0aW9uLmJhY2tncm91bmQiLAogICJuZXciOiAiaW1wb3J0IGFuZHJvaWR4LmNvbXBvc2UuZm91bmRhdGlvbi5iYWNrZ3JvdW5kXG5pbXBvcnQgYW5kcm9pZHguY29tcG9zZS5mb3VuZGF0aW9uLmJvcmRlciIKIH0sCiB7CiAgIm9wIjogInJlcGxhY2UiLAogICJmaWxlIjogImFwcC9zcmMvbWFpbi9qYXZhL2RlL3N0dWJlYm94L3R2L3BsYXllci9QbGF5ZXJIdWRDaHJvbWUua3QiLAogICJvbGQiOiAiaW1wb3J0IGFuZHJvaWR4LmNvbXBvc2UudWkuZ3JhcGhpY3MuQ29sb3IiLAogICJuZXciOiAiaW1wb3J0IGFuZHJvaWR4LmNvbXBvc2UudWkuZ3JhcGhpY3MuQ29sb3JcbmltcG9ydCBhbmRyb2lkeC5jb21wb3NlLnVpLmxheW91dC5Db250ZW50U2NhbGUiCiB9LAogewogICJvcCI6ICJyZXBsYWNlIiwKICAiZmlsZSI6ICJhcHAvc3JjL21haW4vamF2YS9kZS9zdHViZWJveC90di9wbGF5ZXIvUGxheWVySHVkQ2hyb21lLmt0IiwKICAib2xkIjogIiAgICBDaGFubmVsTG9nbyhtZXRhLmxvZ29VcmwsIHRpdGxlLCBzaXplID0gNzIsIG1vZGlmaWVyID0gbW9kaWZpZXIsIHBsYWluID0gdHJ1ZSlcbn0iLAogICJuZXciOiAiICAgIENoYW5uZWxMb2dvKG1ldGEubG9nb1VybCwgdGl0bGUsIHNpemUgPSA3MiwgbW9kaWZpZXIgPSBtb2RpZmllciwgcGxhaW4gPSB0cnVlKVxufVxuXG4vKiogVGhlIHBsYXlpbmcgZmlsbSdzIG9yIHNob3cncyBwb3N0ZXIgb3ZlciB0aGUgYm90dG9tIGRvY2sgKFZPRCk6IHBvcnRyYWl0IGFuZCBiYXJlIOKAlCB0aGUgYm90dG9tXG4gKiAgc2NyaW0gc3RheXMgYmVoaW5kIGl0LCBubyBwYW5lbC4gSW5mb3JtYXRpb25hbCBvbmx5LCBuZXZlciBmb2N1c2FibGUuICovXG5AQ29tcG9zYWJsZVxuaW50ZXJuYWwgZnVuIFZvZFBvc3Rlcih1cmw6IFN0cmluZywgbW9kaWZpZXI6IE1vZGlmaWVyID0gTW9kaWZpZXIpIHtcbiAgICBBc3luY0ltYWdlKFxuICAgICAgICBtb2RlbCA9IHVybCxcbiAgICAgICAgY29udGVudERlc2NyaXB0aW9uID0gbnVsbCxcbiAgICAgICAgY29udGVudFNjYWxlID0gQ29udGVudFNjYWxlLkNyb3AsXG4gICAgICAgIG1vZGlmaWVyID0gbW9kaWZpZXIud2lkdGgoMTE2LmRwKS5oZWlnaHQoMTc0LmRwKS5jbGlwKFJvdW5kZWRDb3JuZXJTaGFwZSgxMC5kcCkpXG4gICAgICAgICAgICAuYm9yZGVyKDEuZHAsIGh1ZEluay5jb3B5KGFscGhhID0gMC4xOGYpLCBSb3VuZGVkQ29ybmVyU2hhcGUoMTAuZHApKSxcbiAgICApXG59IgogfSwKIHsKICAib3AiOiAicmVwbGFjZSIsCiAgImZpbGUiOiAiYXBwL3NyYy9tYWluL2phdmEvZGUvc3R1YmVib3gvdHYvcGxheWVyL1BsYXllckh1ZENocm9tZS5rdCIsCiAgIm9sZCI6ICIgICAgICAgIERvY2sobW9kaWZpZXIgPSBNb2RpZmllci5maWxsTWF4V2lkdGgoKSwgcGxhaW4gPSBpc0xpdmUpIHsiLAogICJuZXciOiAiICAgICAgICBEb2NrKG1vZGlmaWVyID0gTW9kaWZpZXIuZmlsbE1heFdpZHRoKCksIHBsYWluID0gdHJ1ZSkgeyIKIH0sCiB7CiAgIm9wIjogInJlcGxhY2UiLAogICJmaWxlIjogImFwcC9zcmMvbWFpbi9qYXZhL2RlL3N0dWJlYm94L3R2L3BsYXllci9QbGF5ZXJIdWRDaHJvbWUua3QiLAogICJvbGQiOiAiICAgIC8vIExpdmUgb25seTogZHJhd24gZGlyZWN0bHkgb3ZlciB0aGUgZG9jayAoY2hhbm5lbCBsb2dvICsgTm93L05leHQgc3RyaXApLiBOdWxsIGVsc2V3aGVyZS4iLAogICJuZXciOiAiICAgIC8vIERyYXduIGRpcmVjdGx5IG92ZXIgdGhlIGRvY2sgKGxpdmU6IGxvZ28gKyBOb3cvTmV4dCBzdHJpcDsgVk9EOiBwb3N0ZXIpLiBOdWxsIGVsc2V3aGVyZS4iCiB9LAogewogICJvcCI6ICJyZXBsYWNlIiwKICAiZmlsZSI6ICJhcHAvc3JjL21haW4vamF2YS9kZS9zdHViZWJveC90di9mZWF0dXJlcy9tb3ZpZXMvTW92aWVWaWV3TW9kZWwua3QiLAogICJvbGQiOiAiICAgIHByaXZhdGUgdmFsIF9wbGF5aW5nTW92aWUgPSBNdXRhYmxlU3RhdGVGbG93PE1vdmllRW50aXR5Pz4obnVsbClcbiAgICB2YWwgcGxheWluZ01vdmllOiBTdGF0ZUZsb3c8TW92aWVFbnRpdHk/PiA9IF9wbGF5aW5nTW92aWUuYXNTdGF0ZUZsb3coKSIsCiAgIm5ldyI6ICIgICAgcHJpdmF0ZSB2YWwgX3BsYXlpbmdNb3ZpZSA9IE11dGFibGVTdGF0ZUZsb3c8TW92aWVFbnRpdHk/PihudWxsKVxuICAgIHZhbCBwbGF5aW5nTW92aWU6IFN0YXRlRmxvdzxNb3ZpZUVudGl0eT8+ID0gX3BsYXlpbmdNb3ZpZS5hc1N0YXRlRmxvdygpXG5cbiAgICAvLyBQb3N0ZXIgZm9yIHRoZSBwbGF5ZXIgSFVEIHN0cmlwIG92ZXIgdGhlIGRvY2s6IHRoZSBwcm92aWRlciBwb3N0ZXIgYXQgcGxheSB0aW1lLCB3aXRoIHRoZVxuICAgIC8vIFRNREIgcG9zdGVyIGZpbGxlZCBpbiBvbmNlIHRoZSBwb3N0LXBsYXkgZGV0YWlscyBsb29rdXAgbGFuZHMgKGJyb3dzZS10aWxlIHByZWNlZGVuY2UpLlxuICAgIHByaXZhdGUgdmFsIF9wbGF5aW5nUG9zdGVyVXJsID0gTXV0YWJsZVN0YXRlRmxvdzxTdHJpbmc/PihudWxsKVxuICAgIHZhbCBwbGF5aW5nUG9zdGVyVXJsOiBTdGF0ZUZsb3c8U3RyaW5nPz4gPSBfcGxheWluZ1Bvc3RlclVybC5hc1N0YXRlRmxvdygpIgogfSwKIHsKICAib3AiOiAicmVwbGFjZSIsCiAgImZpbGUiOiAiYXBwL3NyYy9tYWluL2phdmEvZGUvc3R1YmVib3gvdHYvZmVhdHVyZXMvbW92aWVzL01vdmllVmlld01vZGVsLmt0IiwKICAib2xkIjogIiAgICAgICAgICAgIF9wbGF5aW5nTW92aWUudmFsdWUgPSBtb3ZpZSIsCiAgIm5ldyI6ICIgICAgICAgICAgICBfcGxheWluZ01vdmllLnZhbHVlID0gbW92aWVcbiAgICAgICAgICAgIF9wbGF5aW5nUG9zdGVyVXJsLnZhbHVlID0gbW92aWUucG9zdGVyVXJsPy50YWtlSWYgeyBpdC5pc05vdEJsYW5rKCkgfSIKIH0sCiB7CiAgIm9wIjogInJlcGxhY2UiLAogICJmaWxlIjogImFwcC9zcmMvbWFpbi9qYXZhL2RlL3N0dWJlYm94L3R2L2ZlYXR1cmVzL21vdmllcy9Nb3ZpZVZpZXdNb2RlbC5rdCIsCiAgIm9sZCI6ICIgICAgICAgICAgICBwbGF5ZXIuc2V0VGl0bGVMb2dvKHBpbktleSwgZGUuc3R1YmVib3gudHYuY29yZS5tZXRhZGF0YS5NZXRhZGF0YUltYWdlcy5sb2dvKGRldGFpbHM/LmxvZ29QYXRoKSkiLAogICJuZXciOiAiICAgICAgICAgICAgcGxheWVyLnNldFRpdGxlTG9nbyhwaW5LZXksIGRlLnN0dWJlYm94LnR2LmNvcmUubWV0YWRhdGEuTWV0YWRhdGFJbWFnZXMubG9nbyhkZXRhaWxzPy5sb2dvUGF0aCkpXG4gICAgICAgICAgICBpZiAoX3BsYXlpbmdQb3N0ZXJVcmwudmFsdWUuaXNOdWxsT3JCbGFuaygpKSB7XG4gICAgICAgICAgICAgICAgX3BsYXlpbmdQb3N0ZXJVcmwudmFsdWUgPSBkZS5zdHViZWJveC50di5jb3JlLm1ldGFkYXRhLk1ldGFkYXRhSW1hZ2VzLnBvc3RlcihkZXRhaWxzPy5wb3N0ZXJQYXRoKVxuICAgICAgICAgICAgfSIKIH0sCiB7CiAgIm9wIjogInJlcGxhY2UiLAogICJmaWxlIjogImFwcC9zcmMvbWFpbi9qYXZhL2RlL3N0dWJlYm94L3R2L2ZlYXR1cmVzL3Nlcmllcy9TZXJpZXNWaWV3TW9kZWwua3QiLAogICJvbGQiOiAiICAgIHByaXZhdGUgdmFsIF9wbGF5aW5nU2VyaWVzID0gTXV0YWJsZVN0YXRlRmxvdzxTZXJpZXNFbnRpdHk/PihudWxsKVxuICAgIHZhbCBwbGF5aW5nU2VyaWVzOiBTdGF0ZUZsb3c8U2VyaWVzRW50aXR5Pz4gPSBfcGxheWluZ1Nlcmllcy5hc1N0YXRlRmxvdygpIiwKICAibmV3IjogIiAgICBwcml2YXRlIHZhbCBfcGxheWluZ1NlcmllcyA9IE11dGFibGVTdGF0ZUZsb3c8U2VyaWVzRW50aXR5Pz4obnVsbClcbiAgICB2YWwgcGxheWluZ1NlcmllczogU3RhdGVGbG93PFNlcmllc0VudGl0eT8+ID0gX3BsYXlpbmdTZXJpZXMuYXNTdGF0ZUZsb3coKVxuXG4gICAgLy8gUG9zdGVyIGZvciB0aGUgcGxheWVyIEhVRCBzdHJpcCBvdmVyIHRoZSBkb2NrOiB0aGUgc2hvdydzIHByb3ZpZGVyIHBvc3RlciBhdCBwbGF5IHRpbWUsXG4gICAgLy8gd2l0aCB0aGUgVE1EQiBwb3N0ZXIgZmlsbGVkIGluIG9uY2UgdGhlIHBvc3QtcGxheSBkZXRhaWxzIGxvb2t1cCBsYW5kcy5cbiAgICBwcml2YXRlIHZhbCBfcGxheWluZ1Bvc3RlclVybCA9IE11dGFibGVTdGF0ZUZsb3c8U3RyaW5nPz4obnVsbClcbiAgICB2YWwgcGxheWluZ1Bvc3RlclVybDogU3RhdGVGbG93PFN0cmluZz8+ID0gX3BsYXlpbmdQb3N0ZXJVcmwuYXNTdGF0ZUZsb3coKSIKIH0sCiB7CiAgIm9wIjogInJlcGxhY2UiLAogICJmaWxlIjogImFwcC9zcmMvbWFpbi9qYXZhL2RlL3N0dWJlYm94L3R2L2ZlYXR1cmVzL3Nlcmllcy9TZXJpZXNWaWV3TW9kZWwua3QiLAogICJvbGQiOiAiICAgICAgICBfcGxheWluZ1Nlcmllcy52YWx1ZSA9IHNob3ciLAogICJuZXciOiAiICAgICAgICBfcGxheWluZ1Nlcmllcy52YWx1ZSA9IHNob3dcbiAgICAgICAgX3BsYXlpbmdQb3N0ZXJVcmwudmFsdWUgPSBzaG93LnBvc3RlclVybD8udGFrZUlmIHsgaXQuaXNOb3RCbGFuaygpIH0iCiB9LAogewogICJvcCI6ICJyZXBsYWNlIiwKICAiZmlsZSI6ICJhcHAvc3JjL21haW4vamF2YS9kZS9zdHViZWJveC90di9mZWF0dXJlcy9zZXJpZXMvU2VyaWVzVmlld01vZGVsLmt0IiwKICAib2xkIjogIiAgICAgICAgICAgIHBsYXllci5zZXRUaXRsZUxvZ28oc2hvd0tleSwgZGUuc3R1YmVib3gudHYuY29yZS5tZXRhZGF0YS5NZXRhZGF0YUltYWdlcy5sb2dvKHNob3dEZXRhaWxzPy5sb2dvUGF0aCkpIiwKICAibmV3IjogIiAgICAgICAgICAgIHBsYXllci5zZXRUaXRsZUxvZ28oc2hvd0tleSwgZGUuc3R1YmVib3gudHYuY29yZS5tZXRhZGF0YS5NZXRhZGF0YUltYWdlcy5sb2dvKHNob3dEZXRhaWxzPy5sb2dvUGF0aCkpXG4gICAgICAgICAgICBpZiAoX3BsYXlpbmdQb3N0ZXJVcmwudmFsdWUuaXNOdWxsT3JCbGFuaygpKSB7XG4gICAgICAgICAgICAgICAgX3BsYXlpbmdQb3N0ZXJVcmwudmFsdWUgPSBkZS5zdHViZWJveC50di5jb3JlLm1ldGFkYXRhLk1ldGFkYXRhSW1hZ2VzLnBvc3RlcihzaG93RGV0YWlscz8ucG9zdGVyUGF0aClcbiAgICAgICAgICAgIH0iCiB9LAogewogICJvcCI6ICJyZXBsYWNlIiwKICAiZmlsZSI6ICJhcHAvc3JjL21haW4vamF2YS9kZS9zdHViZWJveC90di9mZWF0dXJlcy9zaGVsbC9TdHViZWJveFNoZWxsLmt0IiwKICAib2xkIjogIiAgICB2YWwgcGxheWluZ1NlcmllcyBieSBzZXJpZXNWbS5wbGF5aW5nU2VyaWVzLmNvbGxlY3RBc1N0YXRlV2l0aExpZmVjeWNsZSgpIiwKICAibmV3IjogIiAgICB2YWwgcGxheWluZ1NlcmllcyBieSBzZXJpZXNWbS5wbGF5aW5nU2VyaWVzLmNvbGxlY3RBc1N0YXRlV2l0aExpZmVjeWNsZSgpXG4gICAgdmFsIHBsYXlpbmdNb3ZpZVBvc3RlciBieSBtb3ZpZVZtLnBsYXlpbmdQb3N0ZXJVcmwuY29sbGVjdEFzU3RhdGVXaXRoTGlmZWN5Y2xlKClcbiAgICB2YWwgcGxheWluZ1Nlcmllc1Bvc3RlciBieSBzZXJpZXNWbS5wbGF5aW5nUG9zdGVyVXJsLmNvbGxlY3RBc1N0YXRlV2l0aExpZmVjeWNsZSgpIgogfSwKIHsKICAib3AiOiAicmVwbGFjZSIsCiAgImZpbGUiOiAiYXBwL3NyYy9tYWluL2phdmEvZGUvc3R1YmVib3gvdHYvZmVhdHVyZXMvc2hlbGwvU3R1YmVib3hTaGVsbC5rdCIsCiAgIm9sZCI6ICIgICAgICAgICAgICAgICAgICAgIG1hdGNoTGluZSA9IG1hdGNoU2Vzc2lvbj8udGFrZUlmIHsgc3BvcnRzQ29uZmlnLnNjb3JlSW5JbmZvQmFyIH0/LmxldCB7IHMgLT4iLAogICJuZXciOiAiICAgICAgICAgICAgICAgICAgICB2b2RQb3N0ZXJVcmwgPSB3aGVuICh6YXBTb3VyY2UpIHtcbiAgICAgICAgICAgICAgICAgICAgICAgIE1haW5TZWN0aW9uLk1PVklFUyAtPiBwbGF5aW5nTW92aWVQb3N0ZXJcbiAgICAgICAgICAgICAgICAgICAgICAgIE1haW5TZWN0aW9uLlNFUklFUyAtPiBwbGF5aW5nU2VyaWVzUG9zdGVyXG4gICAgICAgICAgICAgICAgICAgICAgICBlbHNlIC0+IHBsYXlpbmdNb3ZpZVBvc3RlciA/OiBwbGF5aW5nU2VyaWVzUG9zdGVyXG4gICAgICAgICAgICAgICAgICAgIH0/LnRha2VJZiB7IGl0LmlzTm90QmxhbmsoKSB9LFxuICAgICAgICAgICAgICAgICAgICBtYXRjaExpbmUgPSBtYXRjaFNlc3Npb24/LnRha2VJZiB7IHNwb3J0c0NvbmZpZy5zY29yZUluSW5mb0JhciB9Py5sZXQgeyBzIC0+IgogfQpd"))
+
+
+def main():
+    check = "--check" in sys.argv
+    root = Path(".")
+    pending = {}
+    pending_bytes = {}
+    for op in OPS:
+        p = root / op["file"]
+        if op["op"] == "writeBytes":
+            data = base64.b64decode(op["contentBase64"])
+            if p.is_file():
+                if p.read_bytes() == data:
+                    continue
+                if not op.get("overwrite"):
+                    print(f"EXISTS DIFFERENT {p}")
+                    return 1
+            pending_bytes[str(p)] = data
+            continue
+        s = pending.get(str(p))
+        if s is None:
+            if not p.is_file():
+                print(f"MISSING {p}")
+                return 1
+            s = p.read_text(encoding="utf-8")
+        if op["op"] == "append":
+            if op["content"] in s:
+                continue
+            pending[str(p)] = s + ("" if s.endswith("\n") else "\n") + op["content"]
+            continue
+        if op["new"] and op["new"] in s:
+            continue
+        if not op["new"] and op["old"] not in s:
+            continue
+        n = s.count(op["old"])
+        expected = op.get("expect", 1)
+        if n != expected:
+            print(f"ANCHOR MISMATCH ({n}x) in {p}:\n{op['old'][:120]}")
+            return 1
+        pending[str(p)] = s.replace(op["old"], op["new"])
+    for path, s in pending.items():
+        print(("CHECK OK " if check else "PATCHED ") + path)
+        if not check:
+            out = Path(path)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(s, encoding="utf-8")
+    for path, data in pending_bytes.items():
+        print(("CHECK OK " if check else "PATCHED ") + path)
+        if not check:
+            out = Path(path)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(data)
+    if not pending and not pending_bytes:
+        print("already applied")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

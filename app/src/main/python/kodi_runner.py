@@ -10,6 +10,7 @@ import sys
 import traceback
 
 import _kodi_state as _state
+import kodi_py2_compat as _py2_compat
 
 
 def _ensure_video_db():
@@ -256,6 +257,7 @@ def _install_net_trace():
 
 
 def run_plugin(addon_path, entry_name, plugin_url, handle, query):
+    _py2_compat.install()
     _state.reset()
     _install_net_trace()
     _NET_TRACE["seen"].clear()
