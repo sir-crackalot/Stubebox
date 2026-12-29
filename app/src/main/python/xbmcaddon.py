@@ -240,9 +240,21 @@ class Addon:
     def getSetting(self, setting_id):
         overrides = _state.CONFIG.get("settings", {}) or {}
         key = str(setting_id)
+        value = ""
         if key in overrides:
-            return str(overrides[key])
-        return str(self._defaults.get(key, ""))
+            value = str(overrides[key])
+        else:
+            value = str(self._defaults.get(key, ""))
+        if value:
+            return value
+        # First-run addons often look up a language/region key before any
+        # settings have been saved; an empty string crashes dict lookups.
+        lower = key.lower()
+        if "language" in lower or "lang" in lower or lower.endswith("locale"):
+            return "de"
+        if "region" in lower or "country" in lower:
+            return "DE"
+        return ""
 
     def getSettingBool(self, setting_id):
         return self.getSetting(setting_id).strip().lower() in ("true", "1", "yes")

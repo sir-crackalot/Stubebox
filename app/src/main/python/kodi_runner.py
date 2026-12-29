@@ -204,6 +204,55 @@ def request_abort():
 
 _NET_TRACE = {"on": False, "seen": set()}
 
+# Addons run in one shared Python process and sometimes patch urllib,
+# http.client, requests or socket globally. Those patches leak into every
+# later addon and produce bogus failures such as
+# "http.client.InvalidURL: nonnumeric port: 'True'". Drop and re-import
+# network stdlib modules around each run so every addon starts clean.
+_NET_STDLIB_TOPS = frozenset((
+    "urllib", "http", "ssl", "socket", "requests", "urllib3", "certifi",
+    "idna", "charset_normalizer", "email", "mimetypes", "ftplib", "smtplib",
+    "xmlrpc",
+))
+_NET_COMPAT_ALIASES = frozenset((
+    "urllib2", "httplib", "cookielib", "Cookie", "urlparse",
+    "HTMLParser", "BaseHTTPServer", "SimpleHTTPServer",
+))
+
+
+def _reset_net_env():
+    import builtins
+    import pkgutil
+    saved = {
+        "import": builtins.__import__,
+        "walk_packages": pkgutil.walk_packages,
+        "timeout": socket.getdefaulttimeout(),
+    }
+    for name in list(sys.modules):
+        top = name.split(".", 1)[0]
+        if top in _NET_STDLIB_TOPS or name in _NET_COMPAT_ALIASES:
+            del sys.modules[name]
+    _NET_TRACE["on"] = False
+    _NET_TRACE["seen"].clear()
+    return saved
+
+
+def _restore_net_env(saved):
+    import builtins
+    import pkgutil
+    builtins.__import__ = saved["import"]
+    pkgutil.walk_packages = saved["walk_packages"]
+    # Leave the freshly imported modules in sys.modules and discard the
+    # possibly-patched ones from this run; the next run reloads clean ones.
+    for name in list(sys.modules):
+        top = name.split(".", 1)[0]
+        if top in _NET_STDLIB_TOPS or name in _NET_COMPAT_ALIASES:
+            del sys.modules[name]
+    try:
+        socket.setdefaulttimeout(saved["timeout"])
+    except Exception:
+        pass
+
 
 def _net_log(kind, host, detail):
     try:
@@ -305,10 +354,10 @@ def _install_net_trace():
 
 
 def run_plugin(addon_path, entry_name, plugin_url, handle, query):
-    _py2_compat.install()
     _state.reset()
+    _net_env = _reset_net_env()
+    _py2_compat.install()
     _install_net_trace()
-    _NET_TRACE["seen"].clear()
     _state.STATE["current_handle"] = handle
     addon_abs = os.path.abspath(addon_path)
     entry = os.path.join(addon_abs, entry_name or "default.py")
@@ -376,6 +425,9 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     old_socket_timeout = socket.getdefaulttimeout()
     try:
         socket.setdefaulttimeout(60.0)
+        fresh_socket = sys.modules.get("socket")
+        if fresh_socket is not None and fresh_socket is not socket:
+            fresh_socket.setdefaulttimeout(60.0)
     except Exception:
         pass
     try:
@@ -434,6 +486,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
         except Exception:
             pass
         sys.path[:] = old_path
+        _restore_net_env(_net_env)
     for line in buffer.getvalue().splitlines():
         if line.strip():
             _state.log_line(line)

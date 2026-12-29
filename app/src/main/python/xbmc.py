@@ -431,11 +431,18 @@ def getRegion(region):
 
 
 def getLocalizedString(code):
-    return ""
+    try:
+        import xbmcaddon as _xbmcaddon
+        addon = _xbmcaddon.Addon(_state.CONFIG.get("current_addon_id", ""))
+        text = addon.getLocalizedString(code)
+        return text if isinstance(text, str) else ""
+    except Exception:
+        return ""
 
 
 def getLanguage(*args, **kwargs):
-    return "de"
+    fmt = args[0] if args else kwargs.get("format", ISO_639_1)
+    return "ger" if fmt == ISO_639_2 else "de"
 
 
 def getSkinDir(*args, **kwargs):

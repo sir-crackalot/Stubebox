@@ -36,14 +36,21 @@ def exists(path):
 
 def mkdir(path):
     try:
-        os.makedirs(_state.translate_special(path), exist_ok=True)
+        target = _state.translate_special(path)
+        if not target:
+            return True
+        os.makedirs(target, exist_ok=True)
         return True
     except Exception:
         return False
 
 
 def mkdirs(path):
-    os.makedirs(_state.translate_special(path), exist_ok=True)
+    target = _state.translate_special(path)
+    if not target:
+        return True
+    os.makedirs(target, exist_ok=True)
+    return True
 
 
 def rmdir(path, recursive=False):
@@ -115,6 +122,21 @@ class File:
 
     def read(self, size=-1):
         return self._handle.read(size)
+
+    def readBytes(self, numBytes=0):
+        try:
+            count = int(numBytes)
+        except Exception:
+            count = 0
+        data = self.read(count if count > 0 else -1)
+        if isinstance(data, str):
+            return data.encode("utf-8")
+        if isinstance(data, (bytes, bytearray)):
+            return bytes(data)
+        return bytes(str(data), "utf-8")
+
+    def readString(self, numBytes=0):
+        return self.readBytes(numBytes).decode("utf-8", "replace")
 
     def write(self, data):
         mode = getattr(self, "_mode", "r")

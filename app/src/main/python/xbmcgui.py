@@ -6,6 +6,32 @@ def _noop(*args, **kwargs):
     return None
 
 
+# Kodi keyboard input and control constants (slyguy/settings and others).
+INPUT_ALPHANUM = 0
+INPUT_NUMERIC = 1
+INPUT_DATE = 2
+INPUT_TIME = 3
+INPUT_IPADDRESS = 4
+INPUT_PASSWORD = 5
+
+CONTROL_LABEL = 1
+CONTROL_BUTTON = 2
+CONTROL_EDIT = 3
+CONTROL_SPIN = 4
+CONTROL_CHECKMARK = 5
+CONTROL_GROUP = 6
+CONTROL_IMAGE = 7
+CONTROL_SLIDER = 8
+CONTROL_PROGRESS = 9
+CONTROL_TEXTBOX = 10
+CONTROL_SELECT = 11
+CONTROL_SPINEX = 12
+CONTROL_RADIOBUTTON = 13
+CONTROL_LIST = 14
+CONTROL_WRAPMULTILABEL = 15
+CONTROL_MENU = 16
+
+
 class _InfoTagRecorder:
     """Records InfoTag setter calls into the bound ListItem info dict.
 
@@ -120,6 +146,18 @@ class ListItem:
 
     def getArt(self):
         return dict(self._data["art"])
+
+    def setIconImage(self, iconImage):
+        if iconImage is None:
+            self._data["art"].pop("icon", None)
+            return
+        self.setArt({"icon": str(iconImage)})
+
+    def setThumbnailImage(self, thumbnailImage):
+        if thumbnailImage is None:
+            self._data["art"].pop("thumb", None)
+            return
+        self.setArt({"thumb": str(thumbnailImage)})
 
     def setInfo(self, info_type=None, info_labels=None, *args, **kwargs):
         if isinstance(info_labels, dict):
