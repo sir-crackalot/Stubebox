@@ -240,7 +240,7 @@ object KodiRunner {
         var cleanUrl = url.trim()
         // FFmpeg/mpv protocol lookup is case-sensitive: HTTPS:// fails.
         SCHEME_RE.find(cleanUrl)?.let { m ->
-            cleanUrl = m.groupValues[1].lowercase() + cleanUrl.substring(m.range.last + 1)
+            cleanUrl = m.groupValues[1].lowercase() + cleanUrl.substring(m.groupValues[1].length)
         }
         val headers = LinkedHashMap<String, String>()
         val pipe = cleanUrl.indexOf('|')

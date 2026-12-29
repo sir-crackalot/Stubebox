@@ -11,14 +11,12 @@ import types
 
 _SIMPLE = {
     "cPickle": "pickle",
-    # CPython 2 C-accelerator names; Chaquopy's CPython 3.11 omits some.
+    # Alias only names that Py3 stdlib does NOT probe as an optional C
+    # accelerator. Aliasing _hashlib/_json/_pickle/_ssl to their pure-Python
+    # parents makes stdlib.hmac expect hashlib.compare_digest and breaks
+    # requests/urllib3 imports in addons.
     "_uuid": "uuid",
-    "_pickle": "pickle",
-    "_json": "json",
-    "_hashlib": "hashlib",
-    "_ssl": "ssl",
-    "_socket": "socket",
-    "_cElementTree": "xml.etree.ElementTree",
+    "htmlentitydefs": "html.entities",
     "Queue": "queue",
     "ConfigParser": "configparser",
     "urlparse": "urllib.parse",

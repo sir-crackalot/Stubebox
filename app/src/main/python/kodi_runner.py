@@ -317,7 +317,12 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     # YouTube's TV window needs a full Kodi skin UI; Kodi-Light has none,
     # so default launch to the browsable main menu directory.
     if _state.CONFIG.get("current_addon_id") == "plugin.video.youtube":
-        _state.CONFIG.setdefault("settings", {})["open_tv_on_launch"] = "false"
+        settings = _state.CONFIG.get("settings")
+        if not isinstance(settings, dict):
+            settings = {}
+            _state.CONFIG["settings"] = settings
+        settings["open_tv_on_launch"] = "false"
+        settings["show_tv_interface"] = "false"
     try:
         addon_data_dir = os.path.join(_state.CONFIG.get("userdata_dir", ""), "addon_data", _state.CONFIG["current_addon_id"])
         os.makedirs(addon_data_dir, exist_ok=True)
