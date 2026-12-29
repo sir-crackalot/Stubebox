@@ -65,7 +65,7 @@ data class ContinuePill(val icon: StubeboxIcon, val iconFilled: Boolean, val act
 fun StageStatusCluster(
     continuePill: ContinuePill?,
     audioBar: (@Composable () -> Unit)?,
-    playlistLabel: String,
+    playlistLabel: String?,
     playlistInteractive: Boolean,
     onPlaylistClick: () -> Unit,
     pillsFocusable: Boolean,
@@ -98,7 +98,7 @@ fun StageStatusCluster(
                 )
             }
             StagePill(
-                text = playlistLabel,
+                text = playlistLabel.orEmpty(),
                 icon = StubeboxIcon.LAYERS,
                 trailingIcon = if (playlistInteractive) StubeboxIcon.CHEVRON_DOWN else null,
                 onClick = onPlaylistClick,
