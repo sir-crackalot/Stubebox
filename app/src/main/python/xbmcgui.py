@@ -428,6 +428,15 @@ class Dialog:
         _state.log_line("Dialog.multiselect: " + heading + " -> " + str(result))
         return result
 
+    def textviewer(self, *args, **kwargs):
+        heading = str(args[0]) if args else str(kwargs.get("heading", ""))
+        text = str(args[1]) if len(args) > 1 else str(kwargs.get("text", ""))
+        _state.log_line("Dialog.textviewer: " + heading + " " + text[:500])
+        note = (heading + ": " + text[:180]) if text else heading
+        if note.strip():
+            _state.STATE.setdefault("notifications", []).append(note.strip()[:200])
+        return True
+
     def browse(self, *args, **kwargs):
         _state.log_line("Dialog.browse: " + " | ".join(str(a)[:120] for a in args))
         return ""
@@ -480,6 +489,9 @@ class DialogProgressBG(DialogProgress):
 class Window:
     def __init__(self, *args, **kwargs):
         self._window_id = str(args[0]) if args else "10001"
+
+    def getFocusId(self):
+        return 10001
 
     def getProperty(self, key):
         props = _state.STATE.setdefault("window_properties", {})

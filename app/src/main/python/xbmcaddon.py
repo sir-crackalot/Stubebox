@@ -12,6 +12,7 @@ def _noop(*args, **kwargs):
 _ADDON_XML_CACHE = {}
 _SETTINGS_CACHE = {}
 _PO_CACHE = {}
+_PO_GLOBAL_CACHE = {}
 
 
 def _parse_addon_xml(path):
@@ -64,6 +65,8 @@ def _setting_defaults(path):
             default_el = setting.find("default")
             if default_el is not None and default_el.text is not None:
                 value = default_el.text
+            if not value and "values" in setting.attrib:
+                value = setting.attrib["values"].split("|")[0].strip()
             result[sid] = value
     except Exception:
         pass
@@ -146,6 +149,44 @@ def _localized_strings(addon_path):
     parsed = _parse_po_file(po_path)
     _PO_CACHE[cache_key] = parsed
     return parsed
+
+
+def _global_po_index():
+    """Localized strings from every installed addon, including dependency
+    modules such as script.module.slyguy whose IDs are used by other addons."""
+    addons_dir = _state.CONFIG.get("addons_dir", "")
+    if not addons_dir or not os.path.isdir(addons_dir):
+        return {}
+    try:
+        stamp = os.path.getmtime(addons_dir)
+    except Exception:
+        stamp = None
+    hit = _PO_GLOBAL_CACHE.get("index")
+    if hit is not None and hit.get("dir") == addons_dir and hit.get("stamp") == stamp:
+        return hit["map"]
+    try:
+        addons = sorted(os.listdir(addons_dir))
+    except Exception:
+        addons = []
+    result = {}
+    for addon_id in addons:
+        lang_root = os.path.join(addons_dir, addon_id, "resources", "language")
+        if not os.path.isdir(lang_root):
+            continue
+        try:
+            langs = sorted(os.listdir(lang_root))
+        except Exception:
+            continue
+        langs.sort(key=lambda n: (0 if "de" in n else 1 if "en" in n else 2, n))
+        for lang in langs:
+            po_path = os.path.join(lang_root, lang, "strings.po")
+            if not os.path.isfile(po_path):
+                continue
+            for key, text in _parse_po_file(po_path).items():
+                if text and key not in result:
+                    result[key] = text
+    _PO_GLOBAL_CACHE["index"] = {"dir": addons_dir, "stamp": stamp, "map": result}
+    return result
 
 
 class _AddonSettings:
@@ -254,6 +295,8 @@ class Addon:
             return "de"
         if "region" in lower or "country" in lower:
             return "DE"
+        if "epg_intervall" in lower or ("epg" in lower and "intervall" in lower):
+            return "12 Std."
         return ""
 
     def getSettingBool(self, setting_id):
@@ -317,7 +360,10 @@ class Addon:
             return str(code)
         if self._localized is None:
             self._localized = _localized_strings(self._path)
-        return self._localized.get(code_id, "")
+        text = self._localized.get(code_id, "")
+        if text:
+            return text
+        return _global_po_index().get(code_id, str(code_id))
 
     def getSettings(self):
         return _AddonSettings(self)

@@ -210,9 +210,8 @@ _NET_TRACE = {"on": False, "seen": set()}
 # "http.client.InvalidURL: nonnumeric port: 'True'". Drop and re-import
 # network stdlib modules around each run so every addon starts clean.
 _NET_STDLIB_TOPS = frozenset((
-    "urllib", "http", "ssl", "socket", "requests", "urllib3", "certifi",
-    "idna", "charset_normalizer", "email", "mimetypes", "ftplib", "smtplib",
-    "xmlrpc",
+    "urllib", "http", "ssl", "socket", "email", "mimetypes", "ftplib",
+    "smtplib", "xmlrpc",
 ))
 _NET_COMPAT_ALIASES = frozenset((
     "urllib2", "httplib", "cookielib", "Cookie", "urlparse",
@@ -220,9 +219,37 @@ _NET_COMPAT_ALIASES = frozenset((
 ))
 
 
+def _configure_ssl_certs():
+    # Chaquopy's OpenSSL build has no default CA store on Android, so
+    # urllib.request/ResolveURL/urllib3 fail certificate verification.
+    # Point SSL_CERT_FILE at the bundled certifi CA bundle and add Android's
+    # system CA directory (also covers user/operator-installed CAs).
+    try:
+        cert_file = ""
+        try:
+            import certifi
+            cert_file = certifi.where()
+        except Exception:
+            pass
+        if cert_file and os.path.isfile(cert_file):
+            os.environ["SSL_CERT_FILE"] = cert_file
+        cert_dir = "/system/etc/security/cacerts"
+        if os.path.isdir(cert_dir) and "SSL_CERT_DIR" not in os.environ:
+            os.environ["SSL_CERT_DIR"] = cert_dir
+        ssl_mod = sys.modules.get("ssl")
+        if ssl_mod is not None:
+            cafile = os.environ.get("SSL_CERT_FILE") or None
+            capath = os.environ.get("SSL_CERT_DIR") or None
+            ssl_mod._create_default_https_context = lambda *a, **kw: ssl_mod.create_default_context(
+                cafile=cafile, capath=capath)
+    except Exception:
+        pass
+
+
 def _reset_net_env():
     import builtins
     import pkgutil
+    _configure_ssl_certs()
     saved = {
         "import": builtins.__import__,
         "walk_packages": pkgutil.walk_packages,
@@ -357,6 +384,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     _state.reset()
     _net_env = _reset_net_env()
     _py2_compat.install()
+    _configure_ssl_certs()
     _install_net_trace()
     _state.STATE["current_handle"] = handle
     addon_abs = os.path.abspath(addon_path)
