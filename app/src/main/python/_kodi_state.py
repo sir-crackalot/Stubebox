@@ -68,6 +68,8 @@ def translate_special(path):
         ("masterprofile/addons/", CONFIG.get("addons_dir", "")),
         ("temp/", CONFIG.get("temp_dir", "")),
         ("temp", CONFIG.get("temp_dir", "")),
+        ("skin/", os.path.join(CONFIG.get("root_dir", ""), "skin")),
+        ("skin", os.path.join(CONFIG.get("root_dir", ""), "skin")),
         ("database/", os.path.join(CONFIG.get("userdata_dir", ""), "Database")),
         ("userdata/addon_data/", os.path.join(CONFIG.get("userdata_dir", ""), "addon_data")),
         ("profile/addon_data/", os.path.join(CONFIG.get("userdata_dir", ""), "addon_data")),

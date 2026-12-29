@@ -31,6 +31,53 @@ def _ensure_video_db():
         pass
 
 
+def _ensure_skin_stub():
+    """Minimal special://skin/addon.xml + Font.xml for addons that read skin fonts."""
+    try:
+        root = _state.CONFIG.get("root_dir", "")
+        if not root:
+            return
+        skin_dir = os.path.join(root, "skin")
+        res_dir = os.path.join(skin_dir, "1080p")
+        os.makedirs(res_dir, exist_ok=True)
+        addon_xml = os.path.join(skin_dir, "addon.xml")
+        if not os.path.exists(addon_xml):
+            with open(addon_xml, "w", encoding="utf-8") as fh:
+                fh.write('<addon id="skin.estuary" version="1.0.0" name="Kodi-Light">\n'
+                         '  <extension point="xbmc.addon.metadata"><platform>android</platform></extension>\n'
+                         '  <resolution width="1920" height="1080" aspect="16:9" default="true" folder="1080p"/>\n'
+                         '</addon>\n')
+        font_xml = os.path.join(res_dir, "Font.xml")
+        if not os.path.exists(font_xml):
+            lines = ["<fonts>", '  <fontset id="Default">']
+            for name, size, bold in (("font10", 24, False), ("font11", 28, False),
+                                     ("font12", 30, False), ("font13", 32, False),
+                                     ("font14", 36, False), ("font13bold", 32, True)):
+                lines.append('    <font><name>%s</name><size>%d</size><filename>%s.ttf</filename></font>'
+                             % (name, size, "NotoSans-Bold" if bold else "NotoSans-Regular"))
+            lines.extend(["  </fontset>", "</fonts>"])
+            with open(font_xml, "w", encoding="utf-8") as fh:
+                fh.write("\n".join(lines) + "\n")
+    except Exception:
+        pass
+
+
+def _translate_play_urls(state):
+    """Resolve special:// paths in resolved/playRequest targets before Kotlin sees them."""
+    resolved = state.get("resolved")
+    if isinstance(resolved, dict):
+        item = resolved.get("item")
+        if isinstance(item, dict) and isinstance(item.get("path"), str):
+            item["path"] = _state.translate_special(item["path"])
+    play = state.get("play_request")
+    if isinstance(play, dict):
+        if isinstance(play.get("url"), str):
+            play["url"] = _state.translate_special(play["url"])
+        item = play.get("item")
+        if isinstance(item, dict) and isinstance(item.get("path"), str):
+            item["path"] = _state.translate_special(item["path"])
+
+
 def configure(config_json):
     try:
         cfg = json.loads(config_json)
@@ -39,6 +86,7 @@ def configure(config_json):
     except Exception:
         pass
     _ensure_video_db()
+    _ensure_skin_stub()
     return "ok"
 
 
@@ -266,6 +314,10 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     entry = os.path.join(addon_abs, entry_name or "default.py")
     _state.CONFIG["current_addon_id"] = os.path.basename(addon_abs)
     _state.CONFIG["addon_path"] = addon_abs
+    # YouTube's TV window needs a full Kodi skin UI; Kodi-Light has none,
+    # so default launch to the browsable main menu directory.
+    if _state.CONFIG.get("current_addon_id") == "plugin.video.youtube":
+        _state.CONFIG.setdefault("settings", {})["open_tv_on_launch"] = "false"
     try:
         addon_data_dir = os.path.join(_state.CONFIG.get("userdata_dir", ""), "addon_data", _state.CONFIG["current_addon_id"])
         os.makedirs(addon_data_dir, exist_ok=True)
@@ -293,7 +345,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     query_text = query or ""
     if query_text and not query_text.startswith("?"):
         query_text = "?" + query_text
-    sys.argv = [plugin_base, str(handle), query_text, plugin_url]
+    sys.argv = [plugin_base, str(handle), query_text, plugin_base + query_text]
     # Drop leftover addon/module dirs from earlier runs (InstallAddon
     # registrations leak into sys.path otherwise); this run re-adds
     # exactly what it needs from CONFIG. Snapshot the cleaned path so
@@ -329,6 +381,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
         except Exception:
             pass
         refresh_round = 0
+        seen_refreshes = {plugin_base + query_text}
         while True:
             try:
                 importlib.invalidate_caches()
@@ -344,8 +397,13 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
                 break
             if _state.STATE.get("abort") or _state.STATE.get("resolved") or _state.STATE.get("play_request"):
                 break
+            refresh_url = str(refresh.get("url") or (plugin_base + query_text))
+            # Bare Container.Refresh() on a directory that just showed a dialog
+            # must not re-run the same URL three times and stack dialogs.
+            if refresh_url in seen_refreshes or refresh_round >= 3:
+                break
+            seen_refreshes.add(refresh_url)
             refresh_round += 1
-            refresh_url = str(refresh.get("url") or plugin_url)
             _state.log_line("Container.Refresh: re-run " + str(refresh_round) + " " + refresh_url)
             _state.STATE["items"] = []
             _state.STATE["resolved"] = None
@@ -375,6 +433,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
         if line.strip():
             _state.log_line(line)
     state = _state.STATE
+    _translate_play_urls(state)
     return json.dumps({
         "items": state.get("items", []),
         "resolved": state.get("resolved"),

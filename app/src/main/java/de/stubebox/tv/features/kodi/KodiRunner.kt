@@ -84,6 +84,8 @@ object KodiRunner {
         val root = KodiStore.rootDir(context)
         val tempDir = File(context.cacheDir, "kodi/temp").apply { mkdirs() }
         val userdataDir = File(root, "userdata").apply { mkdirs() }
+        val baseUrl = pluginUrl.substringBefore("?")
+        val effectiveQuery = query.ifBlank { pluginUrl.substringAfter("?", "").let { if (it.isEmpty()) "" else "?" + it } }
         val config = JSONObject()
         config.put("addons_dir", KodiStore.addonsDir(context).absolutePath)
         config.put("temp_dir", tempDir.absolutePath)
@@ -142,7 +144,7 @@ object KodiRunner {
         }
         selectWatcher.isDaemon = true
         selectWatcher.start()
-        KodiDiagnosticsLog.event(addon.id + " start: " + redact(pluginUrl + query))
+        KodiDiagnosticsLog.event(addon.id + " start: " + redact(baseUrl + effectiveQuery))
         val handle = handleCounter.getAndIncrement()
         val executor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable).apply { isDaemon = true } }
         try {
@@ -151,9 +153,9 @@ object KodiRunner {
                     "run_plugin",
                     addon.folder.absolutePath,
                     addon.library.ifBlank { "default.py" },
-                    pluginUrl,
+                    baseUrl,
                     handle,
-                    query,
+                    effectiveQuery,
                 ).toString()
             })
             val raw = try {
@@ -197,7 +199,7 @@ object KodiRunner {
         if (items.isNotEmpty() || rootObj.optBoolean("ended")) {
             return KodiRunOutcome(items = items, endedEmpty = items.isEmpty(), note = note, openSettingsId = openSettingsId)
         }
-        val error = rootObj.optString("error").ifBlank { null }
+        val error = if (rootObj.isNull("error")) null else rootObj.optString("error").ifBlank { null }
             return KodiRunOutcome(errorLine = error?.let { lastNonBlankLine(it) }, endedEmpty = true, note = note, openSettingsId = openSettingsId)
         } finally {
             stopSelectWatcher.set(true)
@@ -235,14 +237,18 @@ object KodiRunner {
 
     private fun playTargetFrom(url: String, item: JSONObject?, fallbackTitle: String?): KodiPlayTarget? {
         if (url.isBlank()) return null
-        var cleanUrl = url
+        var cleanUrl = url.trim()
+        // FFmpeg/mpv protocol lookup is case-sensitive: HTTPS:// fails.
+        SCHEME_RE.find(cleanUrl)?.let { m ->
+            cleanUrl = m.groupValues[1].lowercase() + cleanUrl.substring(m.range.last + 1)
+        }
         val headers = LinkedHashMap<String, String>()
-        val pipe = url.indexOf('|')
+        val pipe = cleanUrl.indexOf('|')
         if (pipe > 0) {
-            val suffix = url.substring(pipe + 1)
+            val suffix = cleanUrl.substring(pipe + 1)
             if (suffix.contains('=')) {
                 parseHeaderPairs(suffix, headers)
-                cleanUrl = url.substring(0, pipe)
+                cleanUrl = cleanUrl.substring(0, pipe)
             }
         }
         val props = item?.optJSONObject("properties")
@@ -306,7 +312,7 @@ object KodiRunner {
     private fun logResult(addonId: String, obj: JSONObject) {
         logArray(addonId, obj.optJSONArray("logs"), "log")
         logArray(addonId, obj.optJSONArray("notifications"), "notify")
-        val error = obj.optString("error")
+        val error = if (obj.isNull("error")) "" else obj.optString("error")
         if (error.isNotBlank()) {
             for (line in error.lineSequence()) {
                 if (line.isNotBlank()) KodiDiagnosticsLog.event(addonId + " error: " + redact(line.trim()))
@@ -325,6 +331,7 @@ object KodiRunner {
     private fun redact(text: String): String =
         text.replace(Regex("https?://\\S+"), "<url>")
 
+    private val SCHEME_RE = Regex("^([A-Za-z][A-Za-z0-9+.-]*)://")
     private const val OPEN_SETTINGS_PREFIX = "Addon.OpenSettings("
     private const val KEY_VALUES = "values"
     private const val KEY_USER_AGENT = "User-Agent"

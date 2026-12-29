@@ -11,6 +11,14 @@ import types
 
 _SIMPLE = {
     "cPickle": "pickle",
+    # CPython 2 C-accelerator names; Chaquopy's CPython 3.11 omits some.
+    "_uuid": "uuid",
+    "_pickle": "pickle",
+    "_json": "json",
+    "_hashlib": "hashlib",
+    "_ssl": "ssl",
+    "_socket": "socket",
+    "_cElementTree": "xml.etree.ElementTree",
     "Queue": "queue",
     "ConfigParser": "configparser",
     "urlparse": "urllib.parse",
