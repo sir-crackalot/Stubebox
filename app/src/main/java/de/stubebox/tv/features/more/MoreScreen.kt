@@ -89,7 +89,7 @@ private val PIN_PAGES = setOf(MoreItem.BACKUP, MoreItem.LOCAL_SYNC, MoreItem.DEV
 @Composable
 fun MoreScreen(
     profileName: String,
-    playlistLabel: String,
+    playlistLabel: String?,
     avatarId: Int,
     avatarPath: String,
     onSwitchProfile: () -> Unit,
@@ -183,7 +183,7 @@ fun MoreScreen(
                 }
                 .focusGroup(),
         ) {
-            ProfileRow(profileName, playlistLabel, playlists, avatarId, avatarPath, onSwitchProfile, onPickAvatar)
+            ProfileRow(profileName, playlistLabel.orEmpty(), playlists, avatarId, avatarPath, onSwitchProfile, onPickAvatar)
             val item = @Composable { it: MoreItem, icon: StubeboxIcon, label: String, value: String?, warn: Boolean ->
                 StageGroupItem(
                     text = label, icon = icon, value = value, warn = warn,
