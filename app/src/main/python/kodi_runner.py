@@ -8,7 +8,9 @@ import runpy
 import socket
 import sys
 import traceback
+import xml.etree.ElementTree as ET
 import types
+from urllib.parse import unquote_plus
 
 import _kodi_state as _state
 import kodi_py2_compat as _py2_compat
@@ -410,6 +412,27 @@ def _install_net_trace():
         pass
 
 
+def _addon_entry_points(addon_abs):
+    """Return (pluginsource, script, service) library paths declared in addon.xml."""
+    result = ["", "", ""]
+    try:
+        root = ET.parse(os.path.join(addon_abs, "addon.xml")).getroot()
+        for ext in root.findall("extension"):
+            point = ext.attrib.get("point", "")
+            lib = ext.attrib.get("library", "")
+            if not lib:
+                continue
+            if point == "xbmc.python.pluginsource" and not result[0]:
+                result[0] = lib
+            elif point == "xbmc.python.script" and not result[1]:
+                result[1] = lib
+            elif point == "xbmc.service" and not result[2]:
+                result[2] = lib
+    except Exception:
+        pass
+    return result
+
+
 def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     _state.reset()
     _net_env = _reset_net_env()
@@ -456,7 +479,22 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     query_text = query or ""
     if query_text and not query_text.startswith("?"):
         query_text = "?" + query_text
-    sys.argv = [plugin_base, str(handle), query_text, plugin_base + query_text]
+    # xbmc.python.script addons are launched by Kodi with RunScript(id, args...)
+    # rather than a plugin URL; passing plugin argv ([base, handle, '', base])
+    # makes script entry points such as TMDb Helper's resources/script.py treat
+    # the handle and URL as router parameters and crash with
+    # "KeyError: 'pop from an empty set'".
+    _plugin_lib, _script_lib, _service_lib = _addon_entry_points(addon_abs)
+    _entry_rel = os.path.relpath(os.path.abspath(entry), addon_abs).replace(os.sep, "/")
+    _is_script_entry = (
+        (not _plugin_lib or _plugin_lib.replace("\\", "/") != _entry_rel)
+        and _script_lib.replace("\\", "/") == _entry_rel
+    )
+    if _is_script_entry:
+        _script_args = [unquote_plus(part) for part in query_text.lstrip("?").split("&") if part]
+        sys.argv = [entry] + _script_args
+    else:
+        sys.argv = [plugin_base, str(handle), query_text, plugin_base + query_text]
     # Drop leftover addon/module dirs from earlier runs (InstallAddon
     # registrations leak into sys.path otherwise); this run re-adds
     # exactly what it needs from CONFIG. Snapshot the cleaned path so
@@ -542,7 +580,10 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
             refresh_query = ""
             if "?" in refresh_url:
                 refresh_query = "?" + refresh_url.split("?", 1)[1]
-            sys.argv = [refresh_base, str(handle), refresh_query, refresh_url]
+            if _is_script_entry:
+                sys.argv = [entry] + [unquote_plus(part) for part in refresh_query.lstrip("?").split("&") if part]
+            else:
+                sys.argv = [refresh_base, str(handle), refresh_query, refresh_url]
     finally:
         if old_main is not None:
             sys.modules["__main__"] = old_main

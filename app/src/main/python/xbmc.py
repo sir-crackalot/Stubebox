@@ -556,6 +556,12 @@ class Monitor:
             time.sleep(min(0.1, remaining))
         return bool(_state.STATE.get("abort", False))
 
+    def abort_requested(self):
+        return self.abortRequested()
+
+    def wait_for_abort(self, timeout=1):
+        return self.waitForAbort(timeout)
+
     def onAbortRequested(self):
         pass
 

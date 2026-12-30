@@ -122,7 +122,11 @@ object KodiStore {
                         if (point == PLUGIN_POINT) isPluginSource = true
                         if (point == PLUGIN_POINT || point == SCRIPT_POINT || point.startsWith(CONTEXT_PREFIX)) {
                             isPlugin = true
-                            library = parser.getAttributeValue(null, "library").orEmpty()
+                            // An addon can declare both pluginsource and script (e.g. TMDb Helper);
+                            // the pluginsource library is the one Kodi opens from the Videos menu.
+                            if (point == PLUGIN_POINT || library.isBlank()) {
+                                library = parser.getAttributeValue(null, "library").orEmpty()
+                            }
                         } else if (point == REPO_POINT) {
                             isRepository = true
                         }
