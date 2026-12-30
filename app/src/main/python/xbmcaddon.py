@@ -4,6 +4,14 @@ import xml.etree.ElementTree as ET
 
 import _kodi_state as _state
 
+_SHIM_BINARY_ADDONS = frozenset((
+    "inputstream.adaptive",
+    "inputstream.ffmpegdirect",
+    "inputstream.rtmp",
+    "slyguy.inputstream.adaptive",
+))
+_SHIM_ADDON_VERSION = "21.5.3"
+
 
 def _noop(*args, **kwargs):
     return None
@@ -292,6 +300,11 @@ class Addon:
                     if os.path.isfile(full):
                         return full
             return ""
+        if self._id in _SHIM_BINARY_ADDONS:
+            if name == "version":
+                return _SHIM_ADDON_VERSION
+            if name == "name":
+                return self._id
         if self._id == "xbmc.addon":
             if name == "version":
                 return "21.0.0"

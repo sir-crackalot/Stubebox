@@ -118,7 +118,7 @@ def _installed_addon_info(addon_id):
         except Exception:
             pass
     if not info and _is_shim_addon(addon_id):
-        info = {"id": addon_id, "name": addon_id, "version": "21.0.0"}
+        info = {"id": addon_id, "name": addon_id, "version": "21.5.3"}
     return info
 
 
@@ -128,9 +128,13 @@ def getCondVisibility(condition):
     except Exception:
         return False
     result = False
-    match = re.search(r"System\.HasAddon\(([^)]+)\)", text, re.IGNORECASE)
-    if match:
-        result = _has_addon_folder(match.group(1).strip().strip("'\""))
+    platform_match = re.search(r"System\.Platform\.([A-Za-z0-9_.]+)", text, re.IGNORECASE)
+    if platform_match:
+        result = platform_match.group(1).lower() == "android"
+    else:
+        match = re.search(r"System\.HasAddon\(([^)]+)\)", text, re.IGNORECASE)
+        if match:
+            result = _has_addon_folder(match.group(1).strip().strip("'\""))
     seen = _state.STATE.setdefault("cond_seen", [])
     marker = text + " -> " + str(result)
     if marker not in seen:
@@ -346,6 +350,34 @@ def _install_addon_sync(addon_id, depth=0):
     return _has_addon_folder(addon_id)
 
 
+def _jsonrpc_setting_value(key):
+    # Kodi core settings are queried via Settings.GetSettingValue; the old
+    # unconditional True made every proxy setting bool True and crashed
+    # slyguy's get_kodi_proxy() with TypeError in ':'.join((proxy, ...)).
+    kodi_settings = _state.STATE.setdefault("kodi_settings", {})
+    if key in kodi_settings:
+        return kodi_settings[key]
+    overrides = _state.CONFIG.get("settings", {}) or {}
+    if key in overrides and str(overrides[key]) != "":
+        raw = str(overrides[key]).strip()
+        if raw.lower() in ("true", "false"):
+            return raw.lower() == "true"
+        if raw.isdigit():
+            return int(raw)
+        return str(overrides[key])
+    defaults = {
+        "network.usehttpproxy": False,
+        "network.httpproxytype": 0,
+        "network.httpproxyserver": "",
+        "network.httpproxyport": "",
+        "network.httpproxyusername": "",
+        "network.httpproxypassword": "",
+        "network.usehttps": False,
+        "locale.language": "de",
+    }
+    return defaults.get(key, "")
+
+
 def executeJSONRPC(request):
     req_id = 1
     method = ""
@@ -387,10 +419,15 @@ def executeJSONRPC(request):
                     addons.append({"addonid": name, "id": name, "version": info.get("version", ""), "enabled": True})
         for shim_id in sorted(_SHIM_BINARY_ADDONS):
             if not any(a.get("addonid") == shim_id for a in addons):
-                addons.append({"addonid": shim_id, "id": shim_id, "version": "21.0.0", "enabled": True})
+                addons.append({"addonid": shim_id, "id": shim_id, "version": "21.5.3", "enabled": True})
         result = {"addons": addons, "limits": {"start": 0, "end": len(addons), "total": len(addons)}}
     elif method == "Settings.GetSettingValue":
-        result = {"value": True}
+        result = {"value": _jsonrpc_setting_value(str(params.get("setting", "")))}
+    elif method == "Settings.SetSettingValue":
+        setting_key = str(params.get("setting", ""))
+        if setting_key:
+            _state.STATE.setdefault("kodi_settings", {})[setting_key] = params.get("value", "")
+        result = "OK"
     elif method == "JSONRPC.Ping":
         result = "pong"
     elif method == "Application.GetProperties":

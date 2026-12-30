@@ -8,6 +8,7 @@ import runpy
 import socket
 import sys
 import traceback
+import types
 
 import _kodi_state as _state
 import kodi_py2_compat as _py2_compat
@@ -488,6 +489,16 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
             fresh_socket.setdefaulttimeout(60.0)
     except Exception:
         pass
+    old_main = sys.modules.get("__main__")
+    addon_main = types.ModuleType("__main__")
+    addon_main.__dict__.update({
+        "__name__": "__main__",
+        "__file__": entry,
+        "__cached__": None,
+        "__loader__": None,
+        "__package__": None,
+    })
+    sys.modules["__main__"] = addon_main
     try:
         sys.stdout = buffer
         sys.stderr = buffer
@@ -502,7 +513,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
                 importlib.invalidate_caches()
                 with open(entry, "rb") as fh:
                     code = compile(fh.read(), entry, "exec")
-                exec(code, {"__name__": "__main__", "__file__": entry, "__cached__": None, "__loader__": None, "__package__": None})
+                exec(code, addon_main.__dict__)
             except SystemExit:
                 pass
             except BaseException:
@@ -526,12 +537,15 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
             _state.STATE["ended"] = False
             _state.STATE["succeeded"] = True
             _purge_addon_modules(addon_abs)
+            sys.modules["__main__"] = addon_main
             refresh_base = refresh_url.split("?", 1)[0]
             refresh_query = ""
             if "?" in refresh_url:
                 refresh_query = "?" + refresh_url.split("?", 1)[1]
             sys.argv = [refresh_base, str(handle), refresh_query, refresh_url]
     finally:
+        if old_main is not None:
+            sys.modules["__main__"] = old_main
         try:
             socket.setdefaulttimeout(old_socket_timeout)
         except Exception:
