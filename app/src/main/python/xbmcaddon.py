@@ -189,6 +189,33 @@ def _global_po_index():
     return result
 
 
+def _global_setting_defaults():
+    """Defaults from every installed addon's settings.xml, so shared or
+    dependency-defined settings still get a usable default."""
+    addons_dir = _state.CONFIG.get("addons_dir", "")
+    if not addons_dir or not os.path.isdir(addons_dir):
+        return {}
+    try:
+        stamp = os.path.getmtime(addons_dir)
+    except Exception:
+        stamp = None
+    key = ("__global__", stamp)
+    hit = _SETTINGS_CACHE.get(key)
+    if hit is not None:
+        return hit
+    try:
+        addons = sorted(os.listdir(addons_dir))
+    except Exception:
+        addons = []
+    result = {}
+    for addon_id in addons:
+        for sid, value in _setting_defaults(os.path.join(addons_dir, addon_id)).items():
+            if value and sid not in result:
+                result[sid] = value
+    _SETTINGS_CACHE[key] = result
+    return result
+
+
 class _AddonSettings:
     def __init__(self, addon):
         self._addon = addon
@@ -282,10 +309,12 @@ class Addon:
         overrides = _state.CONFIG.get("settings", {}) or {}
         key = str(setting_id)
         value = ""
-        if key in overrides:
+        if key in overrides and str(overrides[key]) != "":
             value = str(overrides[key])
         else:
             value = str(self._defaults.get(key, ""))
+            if not value:
+                value = _global_setting_defaults().get(key, "")
         if value:
             return value
         # First-run addons often look up a language/region key before any
@@ -297,6 +326,8 @@ class Addon:
             return "DE"
         if "epg_intervall" in lower or ("epg" in lower and "intervall" in lower):
             return "12 Std."
+        if lower.endswith("_days") or lower.endswith("_day") or lower.endswith("_cnt"):
+            return "0"
         return ""
 
     def getSettingBool(self, setting_id):

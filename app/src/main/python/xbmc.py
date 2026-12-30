@@ -72,6 +72,8 @@ def getInfoLabel(label):
         "System.FriendlyName": "Stubebox",
         "System.Platform": "Android",
         "Container.PluginName": _state.CONFIG.get("current_addon_id", ""),
+        "Container.FolderPath": _state.CONFIG.get("current_plugin_url", ""),
+        "Container.Viewmode": _state.STATE.get("viewmode", ""),
     }
     return values.get(str(label), "")
 
@@ -87,7 +89,21 @@ def _addon_xml_path(addon_id):
     return os.path.join(base, addon_id, "addon.xml")
 
 
+_SHIM_BINARY_ADDONS = frozenset((
+    "inputstream.adaptive",
+    "inputstream.ffmpegdirect",
+    "inputstream.rtmp",
+    "slyguy.inputstream.adaptive",
+))
+
+
+def _is_shim_addon(addon_id):
+    return addon_id in _SHIM_BINARY_ADDONS
+
+
 def _has_addon_folder(addon_id):
+    if _is_shim_addon(addon_id):
+        return True
     path = _addon_xml_path(addon_id)
     return bool(path) and os.path.isfile(path)
 
@@ -101,6 +117,8 @@ def _installed_addon_info(addon_id):
             info.update(root.attrib)
         except Exception:
             pass
+    if not info and _is_shim_addon(addon_id):
+        info = {"id": addon_id, "name": addon_id, "version": "21.0.0"}
     return info
 
 
@@ -367,6 +385,9 @@ def executeJSONRPC(request):
                 info = _installed_addon_info(name)
                 if info:
                     addons.append({"addonid": name, "id": name, "version": info.get("version", ""), "enabled": True})
+        for shim_id in sorted(_SHIM_BINARY_ADDONS):
+            if not any(a.get("addonid") == shim_id for a in addons):
+                addons.append({"addonid": shim_id, "id": shim_id, "version": "21.0.0", "enabled": True})
         result = {"addons": addons, "limits": {"start": 0, "end": len(addons), "total": len(addons)}}
     elif method == "Settings.GetSettingValue":
         result = {"value": True}
@@ -407,6 +428,9 @@ def executebuiltin(command, *args, **kwargs):
         except Exception as error:
             _state.log_line("InstallAddon failed: " + str(error))
         return
+    viewmode_match = re.match(r"Container\.SetViewMode\(([^)]*)\)", text, re.IGNORECASE)
+    if viewmode_match:
+        _state.STATE["viewmode"] = viewmode_match.group(1).strip()
     refresh_match = re.match(r"Container\.(Refresh|Update)(?:\(([^)]*)\))?", text, re.IGNORECASE)
     if refresh_match:
         refresh_url = (refresh_match.group(2) or "").strip().strip(chr(34)).strip(chr(39))

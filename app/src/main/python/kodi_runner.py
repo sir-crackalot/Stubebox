@@ -202,7 +202,7 @@ def request_abort():
     return "ok"
 
 
-_NET_TRACE = {"on": False, "seen": set()}
+_NET_TRACE = {"on": False, "seen": set(), "requests_patched": False}
 
 # Addons run in one shared Python process and sometimes patch urllib,
 # http.client, requests or socket globally. Those patches leak into every
@@ -211,7 +211,8 @@ _NET_TRACE = {"on": False, "seen": set()}
 # network stdlib modules around each run so every addon starts clean.
 _NET_STDLIB_TOPS = frozenset((
     "urllib", "http", "ssl", "socket", "email", "mimetypes", "ftplib",
-    "smtplib", "xmlrpc",
+    "smtplib", "xmlrpc", "requests", "urllib3", "certifi", "idna",
+    "charset_normalizer", "chardet", "brotli", "brotlicffi",
 ))
 _NET_COMPAT_ALIASES = frozenset((
     "urllib2", "httplib", "cookielib", "Cookie", "urlparse",
@@ -222,17 +223,31 @@ _NET_COMPAT_ALIASES = frozenset((
 def _configure_ssl_certs():
     # Chaquopy's OpenSSL build has no default CA store on Android, so
     # urllib.request/ResolveURL/urllib3 fail certificate verification.
-    # Point SSL_CERT_FILE at the bundled certifi CA bundle and add Android's
-    # system CA directory (also covers user/operator-installed CAs).
+    # Point SSL_CERT_FILE/REQUESTS_CA_BUNDLE at the bundled certifi CA
+    # bundle and add Android's system CA directory (also covers
+    # user/operator-installed CAs). Locate certifi without leaving it in
+    # sys.modules, so slyguy can import its own bundled copy.
     try:
         cert_file = ""
         try:
-            import certifi
-            cert_file = certifi.where()
+            import importlib.util
+            spec = importlib.util.find_spec("certifi")
+            if spec and spec.origin:
+                candidate = os.path.join(os.path.dirname(spec.origin), "cacert.pem")
+                if os.path.isfile(candidate):
+                    cert_file = candidate
         except Exception:
             pass
+        if not cert_file:
+            try:
+                import certifi
+                cert_file = certifi.where()
+                sys.modules.pop("certifi", None)
+            except Exception:
+                pass
         if cert_file and os.path.isfile(cert_file):
             os.environ["SSL_CERT_FILE"] = cert_file
+            os.environ["REQUESTS_CA_BUNDLE"] = cert_file
         cert_dir = "/system/etc/security/cacerts"
         if os.path.isdir(cert_dir) and "SSL_CERT_DIR" not in os.environ:
             os.environ["SSL_CERT_DIR"] = cert_dir
@@ -261,6 +276,7 @@ def _reset_net_env():
             del sys.modules[name]
     _NET_TRACE["on"] = False
     _NET_TRACE["seen"].clear()
+    _NET_TRACE["requests_patched"] = False
     return saved
 
 
@@ -288,6 +304,38 @@ def _net_log(kind, host, detail):
             return
         _NET_TRACE["seen"].add(key)
         _state.log_line("net: " + kind + " " + host + " " + detail)
+    except Exception:
+        pass
+
+
+def _patch_requests_trace():
+    """Wrap requests.Session.request without importing requests ourselves.
+    The shim importing requests would load Chaquopy's copy before the
+    addon's dependency paths are on sys.path."""
+    if _NET_TRACE.get("requests_patched"):
+        return
+    try:
+        sessions = sys.modules.get("requests.sessions")
+        if sessions is None or not hasattr(sessions, "Session"):
+            return
+        _orig_request = sessions.Session.request
+
+        def _traced_request(self, *a, **kw):
+            import urllib.parse as _up2
+            method = a[0] if a else kw.get("method", "?")
+            url = a[1] if len(a) > 1 else kw.get("url", "")
+            host = _up2.urlparse(str(url)).netloc
+            action = str(method).upper()
+            try:
+                resp = _orig_request(self, *a, **kw)
+            except Exception as exc:
+                _net_log("requests", host, action + " ERR " + type(exc).__name__)
+                raise
+            _net_log("requests", host, action + " " + str(getattr(resp, "status_code", "?")))
+            return resp
+
+        sessions.Session.request = _traced_request
+        _NET_TRACE["requests_patched"] = True
     except Exception:
         pass
 
@@ -322,38 +370,19 @@ def _install_net_trace():
     except Exception:
         pass
     try:
-        import requests as _rq
-
-        _orig_request = _rq.sessions.Session.request
-
-        def _traced_request(self, *a, **kw):
-            import urllib.parse as _up2
-            method = a[0] if a else kw.get("method", "?")
-            url = a[1] if len(a) > 1 else kw.get("url", "")
-            host = _up2.urlparse(str(url)).netloc
-            action = str(method).upper()
-            try:
-                resp = _orig_request(self, *a, **kw)
-            except Exception as exc:
-                _net_log("requests", host, action + " ERR " + type(exc).__name__)
-                raise
-            _net_log("requests", host, action + " " + str(resp.status_code))
-            return resp
-
-        _rq.sessions.Session.request = _traced_request
-    except Exception:
-        pass
-    try:
         import builtins as _bi
 
         _orig_import = _bi.__import__
 
         def _traced_import(name, globals=None, locals=None, fromlist=(), level=0):
             try:
-                return _orig_import(name, globals, locals, fromlist, level)
+                mod = _orig_import(name, globals, locals, fromlist, level)
             except (ImportError, ModuleNotFoundError) as exc:
                 _net_log("import", name, type(exc).__name__)
                 raise
+            if name == "requests" or name.startswith("requests."):
+                _patch_requests_trace()
+            return mod
 
         _bi.__import__ = _traced_import
     except Exception:
@@ -385,7 +414,6 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     _net_env = _reset_net_env()
     _py2_compat.install()
     _configure_ssl_certs()
-    _install_net_trace()
     _state.STATE["current_handle"] = handle
     addon_abs = os.path.abspath(addon_path)
     entry = os.path.join(addon_abs, entry_name or "default.py")
@@ -450,6 +478,8 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     if addon_abs in sys.path:
         sys.path.remove(addon_abs)
     sys.path.insert(0, addon_abs)
+    _state.CONFIG["current_plugin_url"] = plugin_base + query_text
+    _install_net_trace()
     old_socket_timeout = socket.getdefaulttimeout()
     try:
         socket.setdefaulttimeout(60.0)
