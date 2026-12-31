@@ -1,4 +1,5 @@
 """Bridge between Kotlin (KodiRunner) and the running Kodi plugin."""
+import copy
 import importlib
 import io
 import json
@@ -206,6 +207,7 @@ def request_abort():
 
 
 _NET_TRACE = {"on": False, "seen": set(), "requests_patched": False}
+_RESOLVE_DEPTH = 0
 
 # Addons run in one shared Python process and sometimes patch urllib,
 # http.client, requests or socket globally. Those patches leak into every
@@ -391,6 +393,24 @@ def _install_net_trace():
     except Exception:
         pass
     try:
+        import threading as _threading
+
+        _orig_thread_run = _threading.Thread.run
+
+        def _traced_thread_run(self):
+            target = getattr(self, "_target", None)
+            name = (getattr(target, "__name__", None) or getattr(self, "name", "thread"))[:60]
+            _net_log("thread", name, "start")
+            try:
+                return _orig_thread_run(self)
+            except Exception as exc:
+                _net_log("thread", name, "ERR " + type(exc).__name__ + ": " + str(exc)[:160])
+                raise
+
+        _threading.Thread.run = _traced_thread_run
+    except Exception:
+        pass
+    try:
         import concurrent.futures as _cf
 
         _orig_submit = _cf.ThreadPoolExecutor.submit
@@ -537,6 +557,89 @@ def _ensure_addon_sqlite_db(addon_abs, addon_data_dir, addon_id):
             con.close()
     except Exception as exc:
         _state.log_line("addon: sqlite init " + type(exc).__name__ + ": " + str(exc))
+
+
+def _play_target_of(state):
+    """Return (container_key, url, item) for a resolved/playRequest target."""
+    resolved = state.get("resolved")
+    if isinstance(resolved, dict):
+        item = resolved.get("item")
+        if isinstance(item, dict):
+            path = str(item.get("path") or "")
+            if path:
+                return "resolved", path, item
+        if resolved.get("url"):
+            return "resolved", str(resolved.get("url")), item
+    play = state.get("play_request")
+    if isinstance(play, dict):
+        item = play.get("item")
+        url = str(play.get("url") or (item.get("path") if isinstance(item, dict) else "") or "")
+        if url:
+            return "play_request", url, item
+    return "", "", None
+
+
+def _resolve_plugin_play_target(state, plugin_url, handle):
+    """Kodi evaluates a plugin:// URL handed to setResolvedUrl/Player.play by
+    running that addon and using the stream it resolves to. Do the same here so
+    addons that pass a nested play link (RTL+ play_vod) reach mpv as a URL."""
+    global _RESOLVE_DEPTH
+    seen = set()
+    for _ in range(4):
+        if _RESOLVE_DEPTH >= 4:
+            return
+        kind, url, _item = _play_target_of(state)
+        if not url.startswith("plugin://") or url in seen:
+            return
+        seen.add(url)
+        parsed = _up_urlparse(url)
+        addon_id = parsed.netloc
+        addons_dir = _state.CONFIG.get("addons_dir", "")
+        addon_abs = os.path.abspath(os.path.join(addons_dir, addon_id))
+        if not addon_id or not addons_dir or not os.path.isdir(addon_abs):
+            return
+        plugin_lib, _, _ = _addon_entry_points(addon_abs)
+        if not plugin_lib:
+            _state.log_line("plugin play resolution: no plugin entry for " + addon_id)
+            return
+        parent_state = copy.deepcopy(_state.STATE)
+        cfg_keys = ("current_addon_id", "addon_path", "settings")
+        parent_cfg = {k: copy.deepcopy(_state.CONFIG.get(k)) for k in cfg_keys}
+        _RESOLVE_DEPTH += 1
+        try:
+            run_plugin(addon_abs, plugin_lib, url, handle, parsed.query)
+            child = _state.STATE
+            _ckind, child_url, child_item = _play_target_of(child)
+            child_logs = [str(x) for x in child.get("logs", [])[-20:]]
+        finally:
+            _RESOLVE_DEPTH -= 1
+            _state.STATE.clear()
+            _state.STATE.update(parent_state)
+            for k, v in parent_cfg.items():
+                if v is None:
+                    _state.CONFIG.pop(k, None)
+                else:
+                    _state.CONFIG[k] = v
+        if not child_url or child_url.startswith("plugin://"):
+            _state.log_line("plugin play resolution: " + addon_id + " returned no direct URL")
+            if child_logs:
+                _state.log_line("plugin play resolution log: " + child_logs[-1][:160])
+            return
+        for line in child_logs[-6:]:
+            _state.log_line("resolved " + addon_id + ": " + line[:180])
+        _state.log_line("plugin play resolution: " + addon_id + " -> stream")
+        if kind == "resolved" and isinstance(state.get("resolved"), dict):
+            state["resolved"]["item"] = copy.deepcopy(child_item) if child_item else {}
+            state["resolved"]["item"]["path"] = child_url
+            state["resolved"]["succeeded"] = True
+        elif isinstance(state.get("play_request"), dict):
+            state["play_request"]["url"] = child_url
+            state["play_request"]["item"] = copy.deepcopy(child_item) if child_item else {}
+
+
+def _up_urlparse(url):
+    from urllib.parse import urlparse
+    return urlparse(url)
 
 
 def run_plugin(addon_path, entry_name, plugin_url, handle, query):
@@ -712,6 +815,7 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
         if line.strip():
             _state.log_line(line)
     state = _state.STATE
+    _resolve_plugin_play_target(state, plugin_base + query_text, state.get("current_handle", handle))
     _translate_play_urls(state)
     return json.dumps({
         "items": state.get("items", []),
