@@ -458,6 +458,18 @@ def _install_net_trace():
 
         _pk.walk_packages = _traced_walk
         _net_log("loader", "FileFinder", "find_module=" + str(hasattr(_mach.FileFinder, "find_module")) + " srcload=" + str(hasattr(_mach.SourceFileLoader, "load_module")))
+        if not getattr(_mach.SourceFileLoader.load_module, "_kodi_traced", False):
+            _orig_load_module = _mach.SourceFileLoader.load_module
+
+            def _traced_load_module(self, fullname):
+                try:
+                    return _orig_load_module(self, fullname)
+                except Exception as exc:
+                    _net_log("loadmodule", str(fullname)[-60:], "ERR " + type(exc).__name__ + ": " + str(exc)[:120])
+                    raise
+
+            _traced_load_module._kodi_traced = True
+            _mach.SourceFileLoader.load_module = _traced_load_module
     except Exception:
         pass
 

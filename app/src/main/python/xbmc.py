@@ -537,6 +537,12 @@ def executebuiltin(command, *args, **kwargs):
                                 item = key[9:] + "=" + eff + "/chk:" + chk
                                 (enabled if eff.lower() != "false" and chk.lower() != "false" else disabled).append(item)
                         _state.log_line("shim: xship providers enabled=" + str(len(enabled)) + " disabled=" + str(len(disabled)) + " " + ",".join(disabled[:20]))
+                        settings_file = os.path.join(addon._path, "resources", "settings.xml")
+                        sample = [(p, addon.getSetting("provider." + p)) for p in ("aniworld", "vavoo", "kinox_fast", "einschalten")]
+                        _state.log_line("shim: xship settings path=" + str(addon._path) + " xml=" + str(os.path.isfile(settings_file)) + " keys=" + str(len(defaults)) + " first=" + ",".join(sorted(defaults)[:10]) + " overrides=" + str(len(overrides)) + " sample=" + str(sample))
+                        pov = [(k, v) for k, v in sorted(overrides.items()) if str(k).startswith("provider.")][:12]
+                        if pov:
+                            _state.log_line("shim: xship provider-overrides " + str(pov))
                     except Exception:
                         pass
         except Exception:

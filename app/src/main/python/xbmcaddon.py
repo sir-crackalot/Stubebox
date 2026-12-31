@@ -55,6 +55,10 @@ def _parse_addon_xml(path):
 
 def _setting_defaults(path):
     _settings_file = os.path.join(path, "resources", "settings.xml") if path else ""
+    if path and not os.path.isfile(_settings_file):
+        _alt_file = os.path.join(path, "settings.xml")
+        if os.path.isfile(_alt_file):
+            _settings_file = _alt_file
     try:
         _sstamp = os.path.getmtime(_settings_file)
     except Exception:
@@ -64,7 +68,7 @@ def _setting_defaults(path):
         return _shit
     result = {}
     try:
-        root = ET.parse(os.path.join(path, "resources", "settings.xml")).getroot()
+        root = ET.parse(_settings_file).getroot()
         for setting in root.iter("setting"):
             sid = setting.attrib.get("id")
             if not sid:
