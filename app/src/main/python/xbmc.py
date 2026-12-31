@@ -523,6 +523,22 @@ def executebuiltin(command, *args, **kwargs):
                 frame = frame.f_back
             if frames:
                 _state.log_line("shim: idle@ " + " <- ".join(frames))
+                if "getSources" in "\n".join(frames) and _state.CONFIG.get("current_addon_id") == "plugin.video.xship":
+                    try:
+                        import xbmcaddon as _xaddon
+                        addon = _xaddon.Addon("plugin.video.xship")
+                        defaults = _xaddon._setting_defaults(addon._path)
+                        overrides = _state.CONFIG.get("settings", {}) or {}
+                        enabled, disabled = [], []
+                        for key, val in sorted(defaults.items()):
+                            if key.startswith("provider.") and not key.endswith((".domain", ".check")):
+                                eff = str(overrides.get(key, "") or val)
+                                chk = str(overrides.get(key + ".check", "") or defaults.get(key + ".check", ""))
+                                item = key[9:] + "=" + eff + "/chk:" + chk
+                                (enabled if eff.lower() != "false" and chk.lower() != "false" else disabled).append(item)
+                        _state.log_line("shim: xship providers enabled=" + str(len(enabled)) + " disabled=" + str(len(disabled)) + " " + ",".join(disabled[:20]))
+                    except Exception:
+                        pass
         except Exception:
             pass
 

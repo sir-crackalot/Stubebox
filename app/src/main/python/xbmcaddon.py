@@ -417,6 +417,13 @@ class Addon:
         _state.STATE.setdefault("settings_dirty", {})[str(setting_id)] = text
         settings = _state.CONFIG.setdefault("settings", {})
         settings[str(setting_id)] = text
+        if _state.CONFIG.get("current_addon_id") == "plugin.video.xship" and str(setting_id).startswith("provider.") and text.lower() == "false":
+            try:
+                import sys as _sys
+                frame = _sys._getframe(1)
+                _state.log_line("shim: xship provider-disabled " + str(setting_id) + " at " + os.path.basename(frame.f_code.co_filename) + ":" + str(frame.f_lineno))
+            except Exception:
+                pass
 
     def setSettingBool(self, setting_id, value):
         self.setSetting(setting_id, "true" if value else "false")
