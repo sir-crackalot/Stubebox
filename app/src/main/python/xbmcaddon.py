@@ -318,7 +318,7 @@ class Addon:
                     return str(alt["version"])
         return str(self._info.get(name, ""))
 
-    def getSetting(self, setting_id):
+    def getSetting(self, setting_id, default=""):
         overrides = _state.CONFIG.get("settings", {}) or {}
         key = str(setting_id)
         value = ""
@@ -341,7 +341,7 @@ class Addon:
             return "12 Std."
         if lower.endswith("_days") or lower.endswith("_day") or lower.endswith("_cnt"):
             return "0"
-        return ""
+        return str(default) if default not in (None, "") else ""
 
     def getSettingBool(self, setting_id):
         return self.getSetting(setting_id).strip().lower() in ("true", "1", "yes")
@@ -425,7 +425,8 @@ class Addon:
         self.setSetting(setting_id, str(int(value)))
 
     def openSettings(self, *args, **kwargs):
-        pass
+        import xbmc as _xbmc
+        _xbmc.executebuiltin("Addon.OpenSettings(%s)" % self._id)
 
     def __getattr__(self, name):
         if name.startswith("__") and name.endswith("__"):

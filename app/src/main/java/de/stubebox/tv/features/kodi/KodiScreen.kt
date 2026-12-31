@@ -191,6 +191,10 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                 onPlayKodiUrl(target)
                 status = doneText
             } else if (outcome.openSettingsId != null) {
+                // The addon still built its main menu before asking for settings
+                // (e.g. TLC's first-run settings.xml check). Keep the directory
+                // frame behind the settings page so Back returns to the menu.
+                dirStack = dirStack + KodiDirFrame(title = frameTitle, addon = addon, items = outcome.items)
                 val settingsTarget = installed.firstOrNull { it.id == outcome.openSettingsId } ?: addon
                 openSettingsPage(settingsTarget)
                 status = doneText

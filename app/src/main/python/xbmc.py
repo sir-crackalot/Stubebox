@@ -490,6 +490,24 @@ def executebuiltin(command, *args, **kwargs):
     if script_match:
         _state.log_line("Runscript ignored (background scripts unsupported): " + script_match.group(1).strip())
         return
+    settings_match = re.match(r"Addon\.OpenSettings\(([^)]+)\)", text)
+    if settings_match:
+        # Some addons (TLC) decide whether to open settings by checking for
+        # their profile settings.xml. Create a valid empty one on first open so
+        # the Back button does not send the user straight back into settings.
+        addon_id = settings_match.group(1).strip().strip("'\"")
+        userdata = _state.CONFIG.get("userdata_dir", "")
+        if addon_id and userdata:
+            try:
+                import os as _os
+                profile = _os.path.join(userdata, "addon_data", addon_id)
+                settings_file = _os.path.join(profile, "settings.xml")
+                if not _os.path.isfile(settings_file):
+                    _os.makedirs(profile, exist_ok=True)
+                    with open(settings_file, "w", encoding="utf-8") as fh:
+                        fh.write('<settings version="2">\n</settings>\n')
+            except Exception:
+                pass
     _state.log_line("executebuiltin: " + text)
 
 

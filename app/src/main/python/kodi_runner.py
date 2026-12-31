@@ -391,6 +391,24 @@ def _install_net_trace():
     except Exception:
         pass
     try:
+        import concurrent.futures as _cf
+
+        _orig_submit = _cf.ThreadPoolExecutor.submit
+
+        def _traced_submit(self, fn, /, *args, **kwargs):
+            def _traced_fn(*a, **kw):
+                try:
+                    return fn(*a, **kw)
+                except Exception as exc:
+                    name = getattr(fn, "__name__", type(fn).__name__)
+                    _net_log("thread", name, "ERR " + type(exc).__name__ + ": " + str(exc)[:160])
+                    raise
+            return _orig_submit(self, _traced_fn, *args, **kwargs)
+
+        _cf.ThreadPoolExecutor.submit = _traced_submit
+    except Exception:
+        pass
+    try:
         import importlib.machinery as _mach
         import pkgutil as _pk
 
