@@ -433,6 +433,94 @@ def _addon_entry_points(addon_abs):
     return result
 
 
+def _addon_sqlite_setup_script(path):
+    """Read the literal DDL assigned to _setupScript in an addon's SQLite setup."""
+    try:
+        import ast
+        with open(path, "r", encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Assign):
+                continue
+            value = getattr(node.value, "value", None)
+            if not isinstance(value, str):
+                continue
+            for target in node.targets:
+                if (isinstance(target, ast.Attribute) and target.attr == "_setupScript") or (
+                        isinstance(target, ast.Name) and target.id == "_setupScript"):
+                    return value
+    except Exception:
+        pass
+    return ""
+
+
+def _addon_sqlite_db_name(addon_abs):
+    """Read databaseFilename from the addon's StoreSQLite implementation."""
+    for rel in ("resources/lib/storeSqlite.py", "resources/lib/storeSQLite.py"):
+        path = os.path.join(addon_abs, rel)
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                text = fh.read()
+            match = re.search(r"databaseFilename\s*=\s*['\"]([^'\"]+)['\"]", text)
+            if match:
+                return match.group(1)
+        except Exception:
+            pass
+    return ""
+
+
+def _ensure_addon_sqlite_db(addon_abs, addon_data_dir, addon_id):
+    """Initialize an xbmc.service addon's SQLite database when Kodi-Light does
+    not launch services. Only runs on a database without its film table so an
+    existing populated filmliste is never overwritten."""
+    setup_path = os.path.join(addon_abs, "resources", "lib", "storeSqliteSetup.py")
+    if not setup_path or not os.path.isfile(setup_path) or not addon_data_dir:
+        return
+    db_name = _addon_sqlite_db_name(addon_abs) or "filmliste-v3.db"
+    db_path = os.path.join(addon_data_dir, db_name)
+    try:
+        import sqlite3
+        con = sqlite3.connect(db_path, timeout=30)
+        try:
+            has_film = con.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='film'"
+            ).fetchone()
+            if has_film:
+                try:
+                    con.execute("SELECT 1 FROM status").fetchone()
+                except Exception:
+                    con.execute('CREATE TABLE "status" ("status" TEXT(32,0), "lastupdate" integer(11,0), '
+                                '"lastFullUpdate" integer(11,0), "filmupdate" integer(11,0), "version" integer(11,0))')
+                    con.execute("INSERT INTO status (status, lastupdate, lastFullUpdate, filmupdate, version) "
+                                "values ('IDLE', 0, 0, 0, 3)")
+                    con.commit()
+                return
+            script = _addon_sqlite_setup_script(setup_path)
+            if not script:
+                return
+            con.executescript(script)
+            con.commit()
+            _state.log_line("addon: initialized " + db_name + " schema for " + str(addon_id))
+            # Mirror the status table into addon settings so the DB info view
+            # reports IDLE instead of "Kein Status verfügbar" (settings.xml's
+            # default "0"), and so the updater skips StoreSQLiteSetup.
+            settings = _state.CONFIG.setdefault("settings", {})
+            dirty = _state.STATE.setdefault("settings_dirty", {})
+            if str(settings.get("databaseStatus", "")) in ("", "0"):
+                for key, val in (("databaseStatus", "IDLE"), ("databaseVersion", "3"),
+                                 ("lastUpdate", "0"), ("lastFullUpdate", "0")):
+                    settings[key] = val
+                    dirty[key] = val
+            _state.STATE.setdefault("notifications", []).append(
+                "MediathekView-Datenbank initialisiert. Filmliste bitte einmalig aktualisieren.")
+        finally:
+            con.close()
+    except Exception as exc:
+        _state.log_line("addon: sqlite init " + type(exc).__name__ + ": " + str(exc))
+
+
 def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     _state.reset()
     _net_env = _reset_net_env()
@@ -485,6 +573,8 @@ def run_plugin(addon_path, entry_name, plugin_url, handle, query):
     # the handle and URL as router parameters and crash with
     # "KeyError: 'pop from an empty set'".
     _plugin_lib, _script_lib, _service_lib = _addon_entry_points(addon_abs)
+    if _service_lib:
+        _ensure_addon_sqlite_db(addon_abs, addon_data_dir, _state.CONFIG["current_addon_id"])
     _entry_rel = os.path.relpath(os.path.abspath(entry), addon_abs).replace(os.sep, "/")
     _is_script_entry = (
         (not _plugin_lib or _plugin_lib.replace("\\", "/") != _entry_rel)
