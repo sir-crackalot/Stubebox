@@ -395,19 +395,31 @@ def _install_net_trace():
     try:
         import threading as _threading
 
-        _orig_thread_run = _threading.Thread.run
+        # Wrap Thread.start rather than Thread.run: xShip's resources/lib/workers.py
+        # subclasses Thread and overrides run(), so a global Thread.run patch
+        # never sees those scraper threads. Guarding the bound run at start()
+        # covers both plain threads and subclasses.
+        if not getattr(_threading.Thread.start, "_kodi_traced", False):
+            _orig_thread_start = _threading.Thread.start
 
-        def _traced_thread_run(self):
-            target = getattr(self, "_target", None)
-            name = (getattr(target, "__name__", None) or getattr(self, "name", "thread"))[:60]
-            _net_log("thread", name, "start")
-            try:
-                return _orig_thread_run(self)
-            except Exception as exc:
-                _net_log("thread", name, "ERR " + type(exc).__name__ + ": " + str(exc)[:160])
-                raise
+            def _traced_thread_start(self):
+                target = getattr(self, "_target", None)
+                name = (getattr(target, "__name__", None) or getattr(self, "name", "thread"))[:60]
+                _net_log("thread", name, "start")
+                orig_run = self.run
 
-        _threading.Thread.run = _traced_thread_run
+                def _guarded_run():
+                    try:
+                        return orig_run()
+                    except Exception as exc:
+                        _net_log("thread", name, "ERR " + type(exc).__name__ + ": " + str(exc)[:160])
+                        raise
+
+                self.run = _guarded_run
+                return _orig_thread_start(self)
+
+            _traced_thread_start._kodi_traced = True
+            _threading.Thread.start = _traced_thread_start
     except Exception:
         pass
     try:

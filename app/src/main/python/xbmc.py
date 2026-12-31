@@ -509,6 +509,22 @@ def executebuiltin(command, *args, **kwargs):
             except Exception:
                 pass
     _state.log_line("executebuiltin: " + text)
+    if text.startswith("Dialog.Close("):
+        # Addons such as xShip call control.idle() before giving up on sources.
+        # Log the addon-side caller so a silent abort can be located without
+        # needing the addon's exact source version.
+        try:
+            frames = []
+            frame = sys._getframe(1)
+            while frame is not None and len(frames) < 7:
+                filename = frame.f_code.co_filename.replace("\\", "/")
+                if "addons" in filename:
+                    frames.append(os.path.basename(filename) + ":" + str(frame.f_lineno) + " " + frame.f_code.co_name)
+                frame = frame.f_back
+            if frames:
+                _state.log_line("shim: idle@ " + " <- ".join(frames))
+        except Exception:
+            pass
 
 
 def getGlobalSetting(key):
