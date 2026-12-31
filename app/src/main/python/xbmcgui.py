@@ -174,6 +174,26 @@ class ListItem:
     def setProperty(self, key, value):
         self._data["properties"][str(key)] = str(value)
 
+    def setProperties(self, *args, **kwargs):
+        """Kodi's bulk property setter (dict positional and/or keyword args)."""
+        values = {}
+        for arg in args:
+            if isinstance(arg, dict):
+                values.update(arg)
+            elif isinstance(arg, (list, tuple)):
+                for entry in arg:
+                    if isinstance(entry, (list, tuple)) and len(entry) > 1:
+                        values[entry[0]] = entry[1]
+        values.update(kwargs)
+        for key, value in values.items():
+            if value is not None:
+                self.setProperty(key, value)
+
+    def setDateTime(self, date):
+        """Kodi's ListItem.setDateTime() records the date info label."""
+        if date is not None:
+            self._data["info"]["date"] = str(date)
+
     def setMimeType(self, mime_type):
         self._data["mimeType"] = str(mime_type)
 
@@ -490,20 +510,27 @@ class Window:
     def __init__(self, *args, **kwargs):
         self._window_id = str(args[0]) if args else "10001"
 
+    def _prop_key(self, key):
+        return self._window_id + ":" + str(key)
+
     def getFocusId(self):
         return 10001
 
     def getProperty(self, key):
-        props = _state.STATE.setdefault("window_properties", {})
-        return props.get(self._window_id + ":" + str(key), "")
+        prop_key = self._prop_key(key)
+        local = _state.STATE.setdefault("window_properties", {})
+        return local.get(prop_key, _state.CONFIG.setdefault("window_properties", {}).get(prop_key, ""))
 
     def setProperty(self, key, value):
-        props = _state.STATE.setdefault("window_properties", {})
-        props[self._window_id + ":" + str(key)] = str(value)
+        prop_key = self._prop_key(key)
+        text = str(value)
+        _state.STATE.setdefault("window_properties", {})[prop_key] = text
+        _state.CONFIG.setdefault("window_properties", {})[prop_key] = text
 
     def clearProperty(self, key):
-        props = _state.STATE.setdefault("window_properties", {})
-        props.pop(self._window_id + ":" + str(key), None)
+        prop_key = self._prop_key(key)
+        _state.STATE.setdefault("window_properties", {}).pop(prop_key, None)
+        _state.CONFIG.setdefault("window_properties", {}).pop(prop_key, None)
 
     def doModal(self, *args, **kwargs):
         # No real modal loop in Kodi-Light: return immediately so addons

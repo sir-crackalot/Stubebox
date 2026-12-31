@@ -432,6 +432,13 @@ def executeJSONRPC(request):
         result = "pong"
     elif method == "Application.GetProperties":
         result = {"version": {"major": 21, "minor": 0, "tag": "Omega", "revision": "21.0.0"}}
+    elif method in ("VideoLibrary.GetMovies", "VideoLibrary.GetTVShows", "VideoLibrary.GetEpisodes"):
+        # Kodi-Light has no local library; returning an empty result instead of
+        # -32601 lets addons such as TMDb Helper fall back to their own data.
+        key = method.split(".", 1)[1].lower()
+        if key.startswith("get"):
+            key = key[3:]
+        result = {key: [], "limits": {"start": 0, "end": 0, "total": 0}}
     else:
         error = {"code": -32601, "message": "Method not found"}
     response = {"jsonrpc": "2.0", "id": req_id}
@@ -478,6 +485,10 @@ def executebuiltin(command, *args, **kwargs):
     if run_match:
         _state.STATE["refresh"] = {"url": run_match.group(1).strip().strip(chr(34)).strip(chr(39))}
         _state.log_line("RunPlugin: " + run_match.group(1).strip())
+        return
+    script_match = re.match(r"Run\s*[Ss]cript\(([^)]+)\)", text)
+    if script_match:
+        _state.log_line("Runscript ignored (background scripts unsupported): " + script_match.group(1).strip())
         return
     _state.log_line("executebuiltin: " + text)
 

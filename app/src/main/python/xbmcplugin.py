@@ -102,6 +102,14 @@ def setResolvedUrl(handle, succeeded, listitem=None):
     return True
 
 
+def setProperty(handle, key, value):
+    """Kodi's xbmcplugin.setProperty() writes a shared plugin window property."""
+    prop_key = "10000:" + str(key)
+    text = str(value)
+    _state.STATE.setdefault("window_properties", {})[prop_key] = text
+    _state.CONFIG.setdefault("window_properties", {})[prop_key] = text
+
+
 def __getattr__(name):
     if name.startswith("__") and name.endswith("__"):
         raise AttributeError(name)
