@@ -1,5 +1,7 @@
 """Minimal xbmcaddon module for Kodi-Light (Phase 1b)."""
+import html
 import os
+import re
 import xml.etree.ElementTree as ET
 
 import _kodi_state as _state
@@ -19,6 +21,7 @@ def _noop(*args, **kwargs):
 
 _ADDON_XML_CACHE = {}
 _SETTINGS_CACHE = {}
+_SETTINGS_DIAG = {}
 _PO_CACHE = {}
 _PO_GLOBAL_CACHE = {}
 
@@ -53,37 +56,106 @@ def _parse_addon_xml(path):
     return info
 
 
-def _setting_defaults(path):
-    _settings_file = os.path.join(path, "resources", "settings.xml") if path else ""
-    if path and not os.path.isfile(_settings_file):
-        _alt_file = os.path.join(path, "settings.xml")
-        if os.path.isfile(_alt_file):
-            _settings_file = _alt_file
-    try:
-        _sstamp = os.path.getmtime(_settings_file)
-    except Exception:
-        _sstamp = None
-    _shit = _SETTINGS_CACHE.get((_settings_file, _sstamp))
-    if _shit is not None:
-        return _shit
+def _settings_decode(raw):
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return raw[3:].decode("utf-8", errors="replace")
+    if raw.startswith(b"\xff\xfe") or raw.startswith(b"\xfe\xff"):
+        return raw.decode("utf-16", errors="replace")
+    if b"\x00" in raw[:200]:
+        return raw.decode("utf-16", errors="replace")
+    return raw.decode("utf-8", errors="replace")
+
+
+def _settings_attr(attrs, name):
+    match = re.search(r"(?:^|\s)" + re.escape(name) + r"\s*=\s*(\"[^\"]*\"|'[^']*')", attrs, re.S)
+    if not match:
+        return ""
+    return html.unescape(match.group(1)[1:-1])
+
+
+def _parse_settings_file(path):
+    info = {"size": 0, "err": "", "root": "", "count": 0, "source": "", "head": ""}
     result = {}
     try:
-        root = ET.parse(_settings_file).getroot()
-        for setting in root.iter("setting"):
-            sid = setting.attrib.get("id")
-            if not sid:
-                continue
-            value = setting.attrib.get("default", "")
-            default_el = setting.find("default")
-            if default_el is not None and default_el.text is not None:
-                value = default_el.text
-            if not value and "values" in setting.attrib:
-                value = setting.attrib["values"].split("|")[0].strip()
-            result[sid] = value
-    except Exception:
-        pass
-    _SETTINGS_CACHE[(_settings_file, _sstamp)] = result
+        with open(path, "rb") as fh:
+            raw = fh.read()
+        info["size"] = len(raw)
+        info["head"] = "".join(chr(c) if 32 <= c < 127 else "." for c in raw[:60])
+        info["head"] = info["head"].replace("[", "<").replace("]", ">")
+        text = _settings_decode(raw)
+        clean = re.sub(r"<\?xml[^>]*\?>", "", text, flags=re.I)
+        clean = re.sub(r"<!DOCTYPE[^>]*>", "", clean, flags=re.I)
+        clean = clean.lstrip("\ufeff \t\r\n")
+        clean = re.sub(r"&(?!#?[A-Za-z0-9]+;)", "&amp;", clean)
+        try:
+            root = ET.fromstring(clean)
+            info["root"] = str(root.tag).split("}")[-1]
+            for el in root.iter():
+                tag = str(el.tag).split("}")[-1] if isinstance(el.tag, str) else ""
+                if tag != "setting":
+                    continue
+                sid = el.attrib.get("id")
+                if not sid:
+                    continue
+                value = el.attrib.get("default", "")
+                default_el = el.find("default")
+                if default_el is not None and default_el.text is not None:
+                    value = default_el.text
+                if not value and "values" in el.attrib:
+                    value = el.attrib["values"].split("|")[0].strip()
+                result[sid] = value
+            if result:
+                info["source"] = "etree"
+        except Exception as exc:
+            info["err"] = type(exc).__name__ + ":" + str(exc)[:80]
+        if not result:
+            for match in re.finditer(r"<setting\b([^>]*)>", clean, re.I | re.S):
+                attrs = match.group(1)
+                sid = _settings_attr(attrs, "id")
+                if not sid:
+                    continue
+                value = _settings_attr(attrs, "default")
+                if not value:
+                    body = clean[match.end():match.end() + 200]
+                    dm = re.search(r"<default[^>]*>(.*?)</default>", body, re.I | re.S)
+                    if dm:
+                        value = html.unescape(dm.group(1)).strip()
+                if not value:
+                    values = _settings_attr(attrs, "values")
+                    if values:
+                        value = values.split("|")[0].strip()
+                result[sid] = value
+            if result:
+                info["source"] = (info["source"] + "+" if info["source"] else "") + "regex"
+        info["count"] = len(result)
+    except Exception as exc:
+        info["err"] = type(exc).__name__ + ":" + str(exc)[:80]
+    _SETTINGS_DIAG[path] = info
     return result
+
+
+def _setting_defaults(path):
+    candidates = [os.path.join(path, "resources", "settings.xml"),
+                  os.path.join(path, "settings.xml")] if path else []
+    stamps = []
+    for candidate in candidates:
+        try:
+            stamps.append((candidate, os.path.getmtime(candidate)))
+        except Exception:
+            stamps.append((candidate, None))
+    cache_key = ("settings", path, tuple(stamps))
+    hit = _SETTINGS_CACHE.get(cache_key)
+    if hit is not None:
+        return hit
+    best = {}
+    for settings_file, stamp in stamps:
+        if stamp is None:
+            continue
+        parsed = _parse_settings_file(settings_file)
+        if len(parsed) > len(best):
+            best = parsed
+    _SETTINGS_CACHE[cache_key] = best
+    return best
 
 
 

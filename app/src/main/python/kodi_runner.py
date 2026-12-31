@@ -461,9 +461,15 @@ def _install_net_trace():
         if not getattr(_mach.SourceFileLoader.load_module, "_kodi_traced", False):
             _orig_load_module = _mach.SourceFileLoader.load_module
 
+            _loadmodule_ok = [0]
+
             def _traced_load_module(self, fullname):
                 try:
-                    return _orig_load_module(self, fullname)
+                    mod = _orig_load_module(self, fullname)
+                    if _loadmodule_ok[0] < 25:
+                        _loadmodule_ok[0] += 1
+                        _net_log("loadmodule", str(fullname)[-60:], "ok")
+                    return mod
                 except Exception as exc:
                     _net_log("loadmodule", str(fullname)[-60:], "ERR " + type(exc).__name__ + ": " + str(exc)[:120])
                     raise

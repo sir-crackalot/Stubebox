@@ -538,11 +538,21 @@ def executebuiltin(command, *args, **kwargs):
                                 (enabled if eff.lower() != "false" and chk.lower() != "false" else disabled).append(item)
                         _state.log_line("shim: xship providers enabled=" + str(len(enabled)) + " disabled=" + str(len(disabled)) + " " + ",".join(disabled[:20]))
                         settings_file = os.path.join(addon._path, "resources", "settings.xml")
-                        sample = [(p, addon.getSetting("provider." + p)) for p in ("aniworld", "vavoo", "kinox_fast", "einschalten")]
-                        _state.log_line("shim: xship settings path=" + str(addon._path) + " xml=" + str(os.path.isfile(settings_file)) + " keys=" + str(len(defaults)) + " first=" + ",".join(sorted(defaults)[:10]) + " overrides=" + str(len(overrides)) + " sample=" + str(sample))
+                        alt_file = os.path.join(addon._path, "settings.xml")
+                        sample = [(p, addon.getSetting("provider." + p) + "/" + addon.getSetting("provider." + p + ".check")) for p in ("aniworld", "burningseries", "einschalten", "vavoo")]
+                        sample_text = ",".join(p + ":" + v for p, v in sample)
+                        _state.log_line("shim: xship settings path=" + str(addon._path) + " xml=" + str(os.path.isfile(settings_file)) + " keys=" + str(len(defaults)) + " first=" + ",".join(sorted(defaults)[:10]) + " overrides=" + str(len(overrides)) + " sample=" + sample_text)
+                        for fpath in (settings_file, alt_file):
+                            try:
+                                diag = _xaddon._SETTINGS_DIAG.get(fpath)
+                                if diag:
+                                    _state.log_line("shim: xship xmlfile=" + fpath[-45:] + " size=" + str(diag["size"]) + " err=" + diag["err"].replace("[", "<").replace("]", ">") + " root=" + diag["root"] + " count=" + str(diag["count"]) + " src=" + diag["source"] + " head=" + diag["head"])
+                            except Exception:
+                                pass
+                        _state.log_line("shim: xship providers-enabled " + ",".join(enabled[:16]))
                         pov = [(k, v) for k, v in sorted(overrides.items()) if str(k).startswith("provider.")][:12]
                         if pov:
-                            _state.log_line("shim: xship provider-overrides " + str(pov))
+                            _state.log_line("shim: xship provider-overrides " + str(pov).replace("[", "<").replace("]", ">"))
                     except Exception:
                         pass
         except Exception:
