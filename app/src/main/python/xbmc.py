@@ -523,7 +523,10 @@ def executebuiltin(command, *args, **kwargs):
                 frame = frame.f_back
             if frames:
                 _state.log_line("shim: idle@ " + " <- ".join(frames))
-                if "getSources" in "\n".join(frames) and _state.CONFIG.get("current_addon_id") == "plugin.video.xship":
+                if (_state.CONFIG.get("current_addon_id") == "plugin.video.xship"
+                        and not _state.STATE.get("xship_settings_diag_sent")
+                        and ("sources.py" in "\n".join(frames) or "default.py" in "\n".join(frames))):
+                    _state.STATE["xship_settings_diag_sent"] = True
                     try:
                         import xbmcaddon as _xaddon
                         addon = _xaddon.Addon("plugin.video.xship")

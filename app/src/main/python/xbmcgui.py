@@ -579,7 +579,40 @@ class TVWindow(Window):
 
 
 class Control(Window):
-    pass
+    def setEnabled(self, enabled):
+        self._enabled = bool(enabled)
+        return None
+
+    def isEnabled(self):
+        return bool(getattr(self, "_enabled", True))
+
+    def setVisible(self, visible):
+        self._visible = bool(visible)
+        return None
+
+    def isVisible(self):
+        return bool(getattr(self, "_visible", True))
+
+    def setLabel(self, *args, **kwargs):
+        return None
+
+    def getLabel(self):
+        return ""
+
+    def setPosition(self, *args, **kwargs):
+        return None
+
+    def setWidth(self, width):
+        return None
+
+    def setHeight(self, height):
+        return None
+
+    def setAlpha(self, alpha):
+        return None
+
+    def setAnimations(self, *args, **kwargs):
+        return None
 
 
 class ControlLabel(Control):
