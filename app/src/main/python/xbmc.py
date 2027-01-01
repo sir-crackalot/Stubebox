@@ -583,7 +583,15 @@ def getLocalizedString(code):
 
 def getLanguage(*args, **kwargs):
     fmt = args[0] if args else kwargs.get("format", ISO_639_1)
-    return "ger" if fmt == ISO_639_2 else "de"
+    lang = str(_state.CONFIG.get("language") or "de").strip().lower()
+    two = lang[:2] if len(lang) >= 2 else "de"
+    three = {
+        "de": "ger", "en": "eng", "fr": "fre", "es": "spa", "it": "ita",
+        "nl": "dut", "pl": "pol", "pt": "por", "ru": "rus", "sv": "swe",
+        "tr": "tur", "cs": "cze", "da": "dan", "fi": "fin", "hu": "hun",
+        "no": "nor", "uk": "ukr", "zh": "chi",
+    }.get(two, two)
+    return three if fmt == ISO_639_2 else two
 
 
 def getSkinDir(*args, **kwargs):

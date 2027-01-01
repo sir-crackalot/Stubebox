@@ -719,15 +719,23 @@ private fun kodiSettingCurrent(entry: KodiSettingEntry, values: Map<String, Stri
 private fun kodiSettingBool(text: String): Boolean =
     text.trim().equals("true", true) || text.trim() == "1"
 
+private fun kodiSettingEnumIndex(entry: KodiSettingEntry, current: String): Int {
+    val direct = entry.enumValues.indexOf(current)
+    if (direct >= 0) return direct
+    val asIndex = current.toIntOrNull()
+    if (asIndex != null && asIndex in entry.enumLabels.indices) return asIndex
+    return entry.enumLabels.indexOf(current)
+}
+
 private fun kodiSettingEnumLabel(entry: KodiSettingEntry, current: String): String {
-    val index = entry.enumValues.indexOf(current)
+    val index = kodiSettingEnumIndex(entry, current)
     return if (index >= 0 && index < entry.enumLabels.size) entry.enumLabels[index] else current
 }
 
 private fun kodiSettingCycleEnum(entry: KodiSettingEntry, current: String, direction: Int): String {
     if (entry.enumValues.isEmpty()) return current
-    val index = entry.enumValues.indexOf(current)
-    if (index < 0) return entry.enumValues.first()
+    val index = kodiSettingEnumIndex(entry, current)
+    if (index < 0) return if (direction > 0) entry.enumValues.first() else entry.enumValues.last()
     val size = entry.enumValues.size
     val next = (((index + direction) % size) + size) % size
     return entry.enumValues[next]

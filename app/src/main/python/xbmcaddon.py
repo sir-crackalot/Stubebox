@@ -174,65 +174,108 @@ def _po_unescape(text):
 
 
 def _parse_po_file(path):
+    """Parse Kodi's gettext PO: multiline msgctxt/msgid/msgstr, msgid fallback for en_gb."""
     result = {}
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as handle:
             lines = handle.read().splitlines()
     except Exception:
         return result
-    current = None
-    in_msgstr = False
+    current = {"msgctxt": [], "msgid": [], "msgstr": []}
+    field = ""
+
+    def flush():
+        ctx = "".join(current["msgctxt"]).strip().lstrip("#").strip()
+        try:
+            key = int(ctx)
+        except Exception:
+            return
+        translated = "".join(current["msgstr"])
+        if not translated.strip():
+            translated = "".join(current["msgid"])
+        text = _po_unescape(translated).strip()
+        if text:
+            result[key] = text
+
     for raw in lines:
         line = raw.strip()
-        if line.startswith("msgctxt"):
-            token = _quoted_value(line).lstrip("#").strip()
-            try:
-                current = int(token)
-            except Exception:
-                current = None
-            in_msgstr = False
+        if not line:
+            flush()
+            current = {"msgctxt": [], "msgid": [], "msgstr": []}
+            field = ""
+        elif line.startswith("#"):
+            continue
+        elif line.startswith("msgctxt"):
+            field = "msgctxt"
+            current[field].append(_quoted_value(line))
+        elif line.startswith("msgid_plural"):
+            field = "msgid_plural"
+        elif line.startswith("msgid"):
+            field = "msgid"
+            current[field].append(_quoted_value(line))
         elif line.startswith("msgstr"):
-            if current is not None:
-                result[current] = _po_unescape(_quoted_value(line))
-            in_msgstr = True
-        elif in_msgstr and current is not None and line.startswith('"'):
-            result[current] = result.get(current, "") + _po_unescape(_quoted_value(line))
+            field = "msgstr"
+            current[field].append(_quoted_value(line))
+        elif line.startswith('"') and field in current:
+            current[field].append(_quoted_value(line))
+    flush()
     return result
 
 
-def _localized_strings(addon_path):
-    if not addon_path:
-        return {}
-    lang_root = os.path.join(addon_path, "resources", "language")
+def _preferred_language():
+    lang = str(_state.CONFIG.get("language") or "de").strip().lower()
+    return {"ger": "de", "eng": "en", "fre": "fr", "spa": "es", "ita": "it",
+            "dut": "nl", "pol": "pl", "por": "pt", "rus": "ru", "swe": "sv",
+            "tur": "tr", "cze": "cs", "dan": "da", "fin": "fi", "hun": "hu",
+            "nor": "no", "ukr": "uk", "chi": "zh"}.get(lang, lang[:2] if len(lang) >= 2 else "de")
+
+
+def _po_language(path):
+    folder = os.path.basename(os.path.dirname(path)).lower()
+    match = re.search(r"(?:^|[._-])([a-z]{2})(?:[_-][a-z]{2,4})?$", folder)
+    return match.group(1) if match else ""
+
+
+def _po_rank(path, desired):
+    lang = _po_language(path)
+    return (0 if lang == desired else 1 if lang == "en" else 2, path.lower())
+
+
+def _po_files(lang_root):
     try:
         names = sorted(os.listdir(lang_root))
     except Exception:
+        return []
+    return [os.path.join(lang_root, name, "strings.po")
+            for name in names if os.path.isfile(os.path.join(lang_root, name, "strings.po"))]
+
+
+def _localized_strings(addon_path, desired=None):
+    if not addon_path:
         return {}
-    chosen = ""
-    for name in names:
-        if "de" in name:
-            chosen = name
-            break
-    if not chosen:
-        for name in names:
-            if "en" in name:
-                chosen = name
-                break
-    if not chosen and names:
-        chosen = names[0]
-    if not chosen:
+    lang_root = os.path.join(addon_path, "resources", "language")
+    desired = desired or _preferred_language()
+    files = _po_files(lang_root)
+    if not files:
         return {}
-    po_path = os.path.join(lang_root, chosen, "strings.po")
-    try:
-        stamp = os.path.getmtime(po_path)
-    except Exception:
-        stamp = None
-    cache_key = (po_path, stamp)
-    if cache_key in _PO_CACHE:
-        return _PO_CACHE[cache_key]
-    parsed = _parse_po_file(po_path)
-    _PO_CACHE[cache_key] = parsed
-    return parsed
+    files.sort(key=lambda p: _po_rank(p, desired))
+    stamps = []
+    for po_path in files:
+        try:
+            stamps.append((po_path, os.path.getmtime(po_path)))
+        except Exception:
+            stamps.append((po_path, None))
+    cache_key = (desired, tuple(stamps))
+    hit = _PO_CACHE.get(cache_key)
+    if hit is not None:
+        return hit
+    result = {}
+    for po_path, _ in stamps:
+        for key, text in _parse_po_file(po_path).items():
+            if text and key not in result:
+                result[key] = text
+    _PO_CACHE[cache_key] = result
+    return result
 
 
 def _global_po_index():
@@ -245,8 +288,9 @@ def _global_po_index():
         stamp = os.path.getmtime(addons_dir)
     except Exception:
         stamp = None
+    desired = _preferred_language()
     hit = _PO_GLOBAL_CACHE.get("index")
-    if hit is not None and hit.get("dir") == addons_dir and hit.get("stamp") == stamp:
+    if hit is not None and hit.get("dir") == addons_dir and hit.get("stamp") == stamp and hit.get("lang") == desired:
         return hit["map"]
     try:
         addons = sorted(os.listdir(addons_dir))
@@ -257,19 +301,13 @@ def _global_po_index():
         lang_root = os.path.join(addons_dir, addon_id, "resources", "language")
         if not os.path.isdir(lang_root):
             continue
-        try:
-            langs = sorted(os.listdir(lang_root))
-        except Exception:
-            continue
-        langs.sort(key=lambda n: (0 if "de" in n else 1 if "en" in n else 2, n))
-        for lang in langs:
-            po_path = os.path.join(lang_root, lang, "strings.po")
-            if not os.path.isfile(po_path):
-                continue
+        files = _po_files(lang_root)
+        files.sort(key=lambda p: _po_rank(p, desired))
+        for po_path in files:
             for key, text in _parse_po_file(po_path).items():
                 if text and key not in result:
                     result[key] = text
-    _PO_GLOBAL_CACHE["index"] = {"dir": addons_dir, "stamp": stamp, "map": result}
+    _PO_GLOBAL_CACHE["index"] = {"dir": addons_dir, "stamp": stamp, "lang": desired, "map": result}
     return result
 
 
@@ -479,7 +517,7 @@ class Addon:
         except Exception:
             return str(code)
         if self._localized is None:
-            self._localized = _localized_strings(self._path)
+            self._localized = _localized_strings(self._path, _preferred_language())
         text = self._localized.get(code_id, "")
         if text:
             return text

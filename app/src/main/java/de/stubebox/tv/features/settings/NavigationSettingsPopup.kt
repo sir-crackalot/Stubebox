@@ -159,7 +159,6 @@ private val MenuSections = listOf(
     MainSection.EPG to StubeboxIcon.EPG,
     MainSection.MOVIES to StubeboxIcon.MOVIES,
     MainSection.SERIES to StubeboxIcon.SERIES,
-    MainSection.KODI to StubeboxIcon.GRID,
     MainSection.DOWNLOADS to StubeboxIcon.DOWNLOADS,
 )
 

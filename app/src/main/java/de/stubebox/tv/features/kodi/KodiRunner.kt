@@ -92,6 +92,7 @@ object KodiRunner {
         config.put("userdata_dir", userdataDir.absolutePath)
         config.put("home_dir", File(root, "home").absolutePath)
         config.put("root_dir", root.absolutePath)
+        config.put("language", context.resources.configuration.locales[0].language)
         val modulePaths = JSONArray()
         for (path in KodiStore.modulePathsFor(context, addon)) modulePaths.put(path)
         config.put("module_paths", modulePaths)

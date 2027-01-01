@@ -2,6 +2,7 @@ package de.stubebox.tv.features.kodi
 
 import android.content.Context
 import java.io.File
+import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 import org.w3c.dom.Node
@@ -24,11 +25,11 @@ data class KodiSettingEntry(
 
 /**
  * Reads and writes Kodi addon settings natively (Phase 1c):
- * entries come from the addon resources settings.xml in both the old
- * category format and the newer section/group format. Current values
- * merge the profile settings.xml written by addons that manage their
- * own file with the simulator preference overrides. Writes go to both
- * stores so shim based addons and file based addons see the same value.
+ * entries come from the addon settings.xml (resources/settings.xml or root settings.xml)
+ * in both the old category format and the newer section/group format. Labels are
+ * localized from the installed strings.po files matching the app language, with
+ * English (msgid) and then any language as fallback. Current values merge the
+ * profile settings.xml written by addons with the simulator preference overrides.
  */
 object KodiAddonSettings {
 
@@ -42,13 +43,19 @@ object KodiAddonSettings {
     const val TYPE_INFO = "info"
 
     fun load(context: Context, addon: KodiInstalledAddon): Pair<List<KodiSettingEntry>, Map<String, String>> {
-        val entries = parseEntries(addon)
+        val entries = parseEntries(context, addon)
         val values = LinkedHashMap<String, String>()
         for (entry in entries) {
             if (entry.id.isNotBlank()) values[entry.id] = entry.defaultValue
         }
-        values.putAll(profileValues(context, addon.id))
-        values.putAll(KodiRunner.settingsOverrides(context, addon.id))
+        // Empty strings in a saved profile/override must not shadow a settings.xml default
+        // (Kodi addons such as ARDundZDF call int(getSetting(...)) on those keys).
+        for ((key, value) in profileValues(context, addon.id)) {
+            if (value.isNotEmpty()) values[key] = value
+        }
+        for ((key, value) in KodiRunner.settingsOverrides(context, addon.id)) {
+            if (value.isNotEmpty()) values[key] = value
+        }
         return Pair(entries, values)
     }
 
@@ -109,6 +116,44 @@ object KodiAddonSettings {
         DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
     }.getOrNull()
 
+    private fun decodeXml(raw: ByteArray): String = when {
+        raw.size >= 3 && raw[0] == 0xEF.toByte() && raw[1] == 0xBB.toByte() && raw[2] == 0xBF.toByte() ->
+            raw.copyOfRange(3, raw.size).toString(Charsets.UTF_8)
+        raw.size >= 2 && ((raw[0] == 0xFF.toByte() && raw[1] == 0xFE.toByte()) ||
+                (raw[0] == 0xFE.toByte() && raw[1] == 0xFF.toByte())) ->
+            raw.toString(Charsets.UTF_16)
+        else -> raw.toString(Charsets.UTF_8)
+    }
+
+    private fun parseDocumentText(text: String): Element? = runCatching {
+        val clean = text
+            .replace(Regex("""(?i)<\?xml[^>]*\?>"""), "")
+            .replace(Regex("""(?i)<!DOCTYPE[^>]*>"""), "")
+            .trimStart('\uFEFF')
+            .replace(Regex("""&(?!(?:#\d+|#x[0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]+);)"""), "&amp;")
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        factory.newDocumentBuilder().parse(org.xml.sax.InputSource(java.io.StringReader(clean))).documentElement
+    }.getOrNull()
+
+    /** Parses settings.xml tolerantly: bad entities, BOM/UTF-16, namespaces, or bare & are recovered. */
+    private fun readSettingsRoot(file: File): Element? {
+        val text = decodeXml(runCatching { file.readBytes() }.getOrNull() ?: return null)
+        val direct = parseDocumentText(text)
+        if (direct != null && direct.getElementsByTagNameNS("*", "setting").length > 0) return direct
+        // Regex recovery: rebuild a clean document from the individual <setting ...> tags.
+        val recovered = StringBuilder("<settings>")
+        val tagRegex = Regex("""<setting\b[^>]*/?>""", RegexOption.IGNORE_CASE)
+        val hasId = Regex("""\bid\s*=""", RegexOption.IGNORE_CASE)
+        for (match in tagRegex.findAll(text)) {
+            val tag = match.value
+            if (!hasId.containsMatchIn(tag)) continue
+            recovered.append(tag)
+            if (!tag.trimEnd().endsWith("/>")) recovered.append("</setting>")
+        }
+        recovered.append("</settings>")
+        return parseDocumentText(recovered.toString())
+    }
+
     private fun childElements(element: Element): List<Element> {
         val out = ArrayList<Element>()
         val nodes = element.childNodes
@@ -121,10 +166,12 @@ object KodiAddonSettings {
         return out
     }
 
+    private fun localName(element: Element): String = element.tagName.substringAfter(':')
+
     private fun directChild(element: Element?, tag: String): Element? {
         if (element == null) return null
         for (child in childElements(element)) {
-            if (child.tagName == tag) return child
+            if (localName(child) == tag) return child
         }
         return null
     }
@@ -134,19 +181,29 @@ object KodiAddonSettings {
         return (child.textContent ?: "").trim().ifBlank { null }
     }
 
-    private fun parseEntries(addon: KodiInstalledAddon): List<KodiSettingEntry> {
-        val file = File(File(addon.folder, "resources"), "settings.xml")
-        if (!file.isFile) return emptyList()
-        val root = parseDocument(file) ?: return emptyList()
-        val localize = loadLocalize(addon)
-        val out = ArrayList<KodiSettingEntry>()
-        walk(root, "", localize, out)
-        return out
+    private fun parseEntries(context: Context, addon: KodiInstalledAddon): List<KodiSettingEntry> {
+        val candidates = listOf(
+            File(File(addon.folder, "resources"), "settings.xml"),
+            File(addon.folder, "settings.xml"),
+        ).filter { it.isFile }
+        if (candidates.isEmpty()) return emptyList()
+        val language = runCatching {
+            context.resources.configuration.locales[0].language
+        }.getOrDefault(Locale.getDefault().language)
+        val localize = loadLocalize(addon, language)
+        var best = emptyList<KodiSettingEntry>()
+        for (file in candidates) {
+            val root = readSettingsRoot(file) ?: continue
+            val parsed = ArrayList<KodiSettingEntry>()
+            walk(root, "", localize, parsed)
+            if (parsed.size > best.size) best = parsed
+        }
+        return best
     }
 
     private fun walk(element: Element, category: String, localize: Map<String, String>, out: MutableList<KodiSettingEntry>) {
         for (child in childElements(element)) {
-            when (child.tagName) {
+            when (localName(child)) {
                 "category" -> {
                     val rawLabel = child.getAttribute("label").ifBlank { childText(child, "label").orEmpty() }
                     val label = resolveLabel(rawLabel, localize)
@@ -167,12 +224,14 @@ object KodiAddonSettings {
         val rawLabel = element.getAttribute("label").ifBlank { childText(element, "label").orEmpty() }
         val label = cleanLabel(resolveLabel(rawLabel, localize), settingId).ifBlank { settingId }
         val optionsElement = directChild(element, "options") ?: directChild(meta, "options")
+        val entries = element.getAttribute("entries").split("|").map { it.trim() }
         val enumLabels = ArrayList<String>()
         val enumValues = ArrayList<String>()
         if (optionsElement != null) {
-            for (option in childElements(optionsElement)) {
-                if (option.tagName != "option") continue
-                val stored = (option.textContent ?: "").trim()
+            for ((index, option) in childElements(optionsElement).withIndex()) {
+                if (localName(option) != "option") continue
+                val stored = entries.getOrNull(index).takeUnless { it.isNullOrEmpty() }
+                    ?: (option.textContent ?: "").trim()
                 val optionLabelRaw = option.getAttribute("label").ifBlank { childText(option, "label").orEmpty() }
                 val optionLabel = cleanLabel(resolveLabel(optionLabelRaw, localize), stored).ifBlank { stored }
                 enumLabels.add(optionLabel)
@@ -181,18 +240,28 @@ object KodiAddonSettings {
         }
         if (enumValues.isEmpty()) {
             val valuesAttr = element.getAttribute("values")
-            if (valuesAttr.isNotBlank()) {
-                val labels = valuesAttr.split("|").map { it.trim() }.filter { it.isNotEmpty() }
-                for ((index, optionLabel) in labels.withIndex()) {
-                    val cleanedLabel = cleanLabel(resolveLabel(optionLabel, localize), optionLabel)
-                    enumLabels.add(cleanedLabel)
-                    enumValues.add(if (rawType == "select") cleanedLabel else index.toString())
+            val lvaluesAttr = element.getAttribute("lvalues")
+            // Kodi: lvalues is a '|' list of localization IDs; values is a '|' list of literal
+            // labels; entries overrides the stored value at each index.
+            val localized = lvaluesAttr.isNotBlank()
+            val rawOptions = (if (localized) lvaluesAttr else valuesAttr)
+                .split("|").map { it.trim() }.filter { it.isNotEmpty() }
+            for ((index, token) in rawOptions.withIndex()) {
+                val cleanedLabel = cleanLabel(resolveLabel(token, localize), token)
+                enumLabels.add(cleanedLabel)
+                val stored = entries.getOrNull(index).takeUnless { it.isNullOrEmpty() } ?: when {
+                    localized && rawType == "labelenum" -> cleanedLabel
+                    localized -> index.toString()
+                    rawType == "select" || rawType == "labelenum" -> token
+                    else -> index.toString()
                 }
+                enumValues.add(stored)
             }
         }
         val defaultValue = element.getAttribute("default")
             .ifBlank { childText(element, "default").orEmpty() }
             .ifBlank { childText(meta, "default").orEmpty() }
+            .ifBlank { enumValues.firstOrNull().orEmpty() }
         var minimum = childText(meta, "minimum")?.toDoubleOrNull() ?: 0.0
         var maximum = childText(meta, "maximum")?.toDoubleOrNull() ?: Double.MAX_VALUE
         var step = childText(meta, "stepsize")?.toDoubleOrNull()
@@ -227,7 +296,7 @@ object KodiAddonSettings {
             baseType == "lsep" -> TYPE_LSEP
             baseType == "action" -> TYPE_ACTION
             baseType == "bool" || baseType == "boolean" || baseType == "toggle" -> TYPE_BOOL
-            baseType == "enum" -> TYPE_ENUM
+            baseType == "enum" || baseType == "labelenum" -> TYPE_ENUM
             baseType == "slider" -> TYPE_SLIDER
             baseType == "select" -> TYPE_ENUM
             baseType == "number" || baseType == "integer" || baseType == "int" || baseType == "float" -> TYPE_NUMBER
@@ -258,34 +327,100 @@ object KodiAddonSettings {
     private fun resolveLabel(raw: String, localize: Map<String, String>): String {
         val trimmed = raw.trim()
         if (trimmed.startsWith("\$LOCALIZE[") && trimmed.endsWith("]")) {
-            val number = trimmed.removePrefix("\$LOCALIZE[").removeSuffix("]").trim()
-            return localize[number] ?: trimmed
+            val number = trimmed.removePrefix("\$LOCALIZE[").removeSuffix("]").trim().trim('#')
+            if (number.isNotEmpty() && number.all { it.isDigit() }) {
+                return localize[number] ?: trimmed
+            }
         }
-        if (trimmed.isNotEmpty() && trimmed.all { it.isDigit() }) {
-            return localize[trimmed] ?: trimmed
+        val plain = trimmed.trim('#')
+        if (plain.isNotEmpty() && plain.all { it.isDigit() }) {
+            return localize[plain] ?: trimmed
         }
         return trimmed
     }
 
-    private fun loadLocalize(addon: KodiInstalledAddon): Map<String, String> {
+    /** Language code of the PO folder (resource.language.de_de, English, de, values-de, ...). */
+    private fun poLanguage(file: File): String {
+        val folder = file.parentFile?.name?.lowercase(Locale.ROOT).orEmpty()
+        val match = Regex("""(?:^|[._-])([a-z]{2})(?:[_-][a-z]{2,4})?$""").find(folder)
+        return match?.groupValues?.getOrNull(1).orEmpty()
+    }
+
+    /** Loads all strings.po files: current language first, English (msgid) next, then others. */
+    private fun loadLocalize(addon: KodiInstalledAddon, preferredLanguage: String): Map<String, String> {
         val langRoot = File(File(addon.folder, "resources"), "language")
         if (!langRoot.isDirectory) return emptyMap()
-        val files = langRoot.walkTopDown().filter { it.isFile && it.name == "strings.po" }.toList()
+        val files = langRoot.walkTopDown().filter { it.isFile && it.name.equals("strings.po", true) }.toList()
         if (files.isEmpty()) return emptyMap()
-        val preferred = files.firstOrNull { it.path.lowercase().contains("de_") || it.path.lowercase().contains("_de") }
-            ?: files.first()
+        val desired = preferredLanguage.lowercase(Locale.ROOT).take(2).ifBlank { "de" }
+        val ranked = files.sortedWith(
+            compareBy<File>(
+                {
+                    when (poLanguage(it)) {
+                        desired -> 0
+                        "en" -> 1
+                        else -> 2
+                    }
+                },
+                { it.path.lowercase(Locale.ROOT) },
+            ),
+        )
         val out = LinkedHashMap<String, String>()
-        var currentId = ""
-        for (line in preferred.readLines()) {
-            val trimmed = line.trim()
-            if (trimmed.startsWith("msgctxt")) {
-                currentId = quotedPart(trimmed).trim().trim('#')
-            } else if (trimmed.startsWith("msgstr") && currentId.isNotEmpty()) {
-                val value = unescapePo(quotedPart(trimmed))
-                if (value.isNotEmpty()) out[currentId] = value
-                currentId = ""
+        for (file in ranked) {
+            for ((id, value) in parsePo(file)) {
+                if (value.isNotBlank() && !out.containsKey(id)) out[id] = value
             }
         }
+        return out
+    }
+
+    /** Parses gettext PO with multiline msgctxt/msgid/msgstr; falls back to msgid for en_gb files. */
+    private fun parsePo(file: File): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        val msgctxt = StringBuilder()
+        val msgid = StringBuilder()
+        val msgstr = StringBuilder()
+        var field = ""
+        fun flush() {
+            val id = msgctxt.toString().trim().trim('#')
+            if (id.isNotEmpty()) {
+                val msgstrText = msgstr.toString()
+                val raw = if (msgstrText.isNotBlank()) msgstrText else msgid.toString()
+                val value = unescapePo(raw).trim()
+                if (value.isNotEmpty()) out.putIfAbsent(id, value)
+            }
+            msgctxt.setLength(0)
+            msgid.setLength(0)
+            msgstr.setLength(0)
+        }
+        for (line in runCatching { file.readLines() }.getOrDefault(emptyList())) {
+            val trimmed = line.trim()
+            when {
+                trimmed.isEmpty() -> flush().also { field = "" }
+                trimmed.startsWith("#") -> Unit
+                trimmed.startsWith("msgctxt") -> {
+                    flush()
+                    field = "msgctxt"
+                    msgctxt.append(quotedPart(trimmed))
+                }
+                trimmed.startsWith("msgid_plural") -> field = "msgid_plural"
+                trimmed.startsWith("msgid") -> {
+                    field = "msgid"
+                    msgid.append(quotedPart(trimmed))
+                }
+                trimmed.startsWith("msgstr") -> {
+                    field = "msgstr"
+                    msgstr.append(quotedPart(trimmed))
+                }
+                trimmed.startsWith("\"") -> when (field) {
+                    "msgctxt" -> msgctxt.append(quotedPart(trimmed))
+                    "msgid" -> msgid.append(quotedPart(trimmed))
+                    "msgstr" -> msgstr.append(quotedPart(trimmed))
+                    else -> Unit
+                }
+            }
+        }
+        flush()
         return out
     }
 

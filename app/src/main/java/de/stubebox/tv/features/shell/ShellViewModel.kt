@@ -266,7 +266,10 @@ class ShellViewModel(
 
     /** Which browse sections currently show as icons in the rail (v4.3.0 — Nav menu customization).
      *  The rule itself lives in core's [NavVisibility], shared with the mobile app's bottom bar. */
+    // Kodi (Addons) is pinned alongside Search/More so hiding nav items or DYNAMIC caps can never
+    // remove the Addons menu from the rail or auto-redirect away from it.
     val visibleSections: StateFlow<Set<MainSection>> = navVisibility.visibleSections()
+        .map { it + MainSection.KODI }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MainSection.allBrowse)
 
     init {
@@ -282,6 +285,7 @@ class ShellViewModel(
                 if (current in visible ||
                     current == MainSection.SETTINGS ||
                     current == MainSection.SEARCH ||
+                    current == MainSection.KODI ||
                     current == MainSection.MORE
                 ) {
                     return@onEach
