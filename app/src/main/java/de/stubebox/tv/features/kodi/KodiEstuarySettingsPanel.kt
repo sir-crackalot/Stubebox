@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -39,6 +41,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -100,6 +103,7 @@ private class EstuarySkin(
                 "textures/buttons/dialogbutton-fo.png",
                 "textures/dialogs/separator-grey.png",
                 "textures/icons/settings.png",
+                "textures/overlays/arrowdown.png",
             )
             val textures = LinkedHashMap<String, ImageBitmap>()
             for (path in paths) {
@@ -129,6 +133,47 @@ private fun EstuaryTexture(
         alpha = alpha,
         colorFilter = tint?.let { ColorFilter.tint(it, BlendMode.SrcIn) },
     )
+}
+
+/** Estuary UpDownArrows: down (next) and up (previous) chevrons for spinner settings. */
+@Composable
+private fun EstuarySpinner(
+    skin: EstuarySkin,
+    scale: Float,
+    focused: Boolean,
+    enabled: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    fun s(v: Number): Dp = (v.toFloat() * scale).mpx
+    val tint = if (focused) skin.color("button_focus", 0xFF12A0C7L) else skin.color("grey", 0xFFA0A0A0L)
+    val alpha = if (enabled) 1f else 0.4f
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(width = s(42), height = s(28))
+                .clickable(enabled = enabled, indication = null, interactionSource = remember { MutableInteractionSource() }) { onNext() },
+        ) {
+            EstuaryTexture(
+                skin.bitmap("textures/overlays/arrowdown.png"),
+                Modifier.fillMaxSize(),
+                tint,
+                alpha,
+                ContentScale.Fit,
+            )
+        }
+        Box(
+            Modifier.size(width = s(42), height = s(28))
+                .clickable(enabled = enabled, indication = null, interactionSource = remember { MutableInteractionSource() }) { onPrevious() },
+        ) {
+            EstuaryTexture(
+                skin.bitmap("textures/overlays/arrowdown.png"),
+                Modifier.fillMaxSize().scale(scaleX = 1f, scaleY = -1f),
+                tint,
+                alpha,
+                ContentScale.Fit,
+            )
+        }
+    }
 }
 
 /** Appends the nearest group/category or the raw setting ID when an addon reuses a label. */
@@ -244,11 +289,13 @@ fun KodiEstuarySettingsList(
             fun minH(size: Number, factor: Float, designHeight: Number): Dp =
                 maxOf(s(designHeight), with(density) { f(size).toDp() } * factor)
 
+            val catCount = categories.size.coerceAtLeast(1)
+            val catGap = s(25)
+            val catH = minOf(minH(24, 1.6f, 120), (s(596) + catGap * (catCount - 1)) / catCount)
+            val catStep = (catH - catGap).coerceAtLeast(s(60))
             val rowH = minH(26, 1.5f, 70)
-            val catH = minH(24, 1.6f, 120)
-            val catStep = (catH - s(25)).coerceAtLeast(s(70))
-            val buttonH = minH(24, 1.5f, 76)
-            val buttonStep = (buttonH - s(10)).coerceAtLeast(s(60))
+            val buttonH = minH(24, 1.5f, 100)
+            val buttonStep = buttonH - s(10)
 
             Box(
                 Modifier.width(s(1820)).height(s(900)).align(Alignment.Center)
@@ -278,7 +325,7 @@ fun KodiEstuarySettingsList(
                 // Categories Area (Estuary XML: left 29, top 80, width 400, height 596, itemgap -25).
                 Column(
                     Modifier.offset(x = s(29), y = s(80)).width(s(390)).height(s(596)),
-                    verticalArrangement = Arrangement.spacedBy(s(25) - catH),
+                    verticalArrangement = Arrangement.spacedBy(catStep - catH),
                 ) {
                     categories.forEach { category ->
                         val interaction = remember { MutableInteractionSource() }
@@ -387,6 +434,7 @@ fun KodiEstuarySettingsList(
                                         val current = kodiSettingCurrent(setting, values)
                                         val enabled = setting.enabled
                                         val isBool = setting.type == KodiAddonSettings.TYPE_BOOL
+                                        val isEnum = setting.type == KodiAddonSettings.TYPE_ENUM
                                         val display = when {
                                             isBool -> if (kodiSettingBool(current)) onText else offText
                                             setting.type == KodiAddonSettings.TYPE_ENUM -> kodiSettingEnumLabel(setting, current)
@@ -399,6 +447,28 @@ fun KodiEstuarySettingsList(
                                                 .onFocusChanged {
                                                     hasFocus = it.isFocused
                                                     if (it.isFocused) focusedIndex = index
+                                                }
+                                                .onKeyEvent { keyEvent ->
+                                                    if (!enabled || (!isEnum && setting.type != KodiAddonSettings.TYPE_SLIDER && setting.type != KodiAddonSettings.TYPE_NUMBER)) {
+                                                        false
+                                                    } else {
+                                                        val dir = when (keyEvent.nativeKeyCode) {
+                                                            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1
+                                                            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+                                                            else -> 0
+                                                        }
+                                                        if (dir == 0) {
+                                                            false
+                                                        } else {
+                                                            focusedIndex = index
+                                                            onValue(
+                                                                setting.id,
+                                                                if (isEnum) kodiSettingCycleEnum(setting, current, dir)
+                                                                else kodiSettingCycleNumber(setting, current, dir),
+                                                            )
+                                                            true
+                                                        }
+                                                    }
                                                 }
                                                 .clickable(interactionSource = interaction, indication = null) {
                                                     if (!enabled) return@clickable
@@ -443,20 +513,40 @@ fun KodiEstuarySettingsList(
                                                             modifier = Modifier.width(s(60)).height(s(30)),
                                                         )
                                                     } else {
-                                                        Text(
-                                                            display,
-                                                            style = estuaryStyle(25),
-                                                            color = if (!enabled) {
-                                                                skin.color("grey", 0xFFA0A0A0L).copy(alpha = 0.5f)
-                                                            } else if (hasFocus) {
-                                                                skin.color("white", 0xFFF0F0F0L)
-                                                            } else {
-                                                                skin.color("grey", 0xFFA0A0A0L)
-                                                            },
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis,
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(s(6)),
                                                             modifier = Modifier.padding(start = s(24)),
-                                                        )
+                                                        ) {
+                                                            Text(
+                                                                display,
+                                                                style = estuaryStyle(25),
+                                                                color = if (!enabled) {
+                                                                    skin.color("grey", 0xFFA0A0A0L).copy(alpha = 0.5f)
+                                                                } else if (hasFocus) {
+                                                                    skin.color("white", 0xFFF0F0F0L)
+                                                                } else {
+                                                                    skin.color("grey", 0xFFA0A0A0L)
+                                                                },
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.widthIn(max = s(400)),
+                                                            )
+                                                            if (isEnum) {
+                                                                EstuarySpinner(
+                                                                    skin = skin,
+                                                                    scale = scale,
+                                                                    focused = hasFocus,
+                                                                    enabled = enabled,
+                                                                    onPrevious = {
+                                                                        onValue(setting.id, kodiSettingCycleEnum(setting, current, -1))
+                                                                    },
+                                                                    onNext = {
+                                                                        onValue(setting.id, kodiSettingCycleEnum(setting, current, 1))
+                                                                    },
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -477,7 +567,7 @@ fun KodiEstuarySettingsList(
                 // OK / Abbrechen / Standardwerte buttons (Estuary XML: left 1510, top 92, width 300).
                 Column(
                     Modifier.offset(x = s(1510), y = s(92)).width(s(300)),
-                    verticalArrangement = Arrangement.spacedBy(s(10) - buttonH),
+                    verticalArrangement = Arrangement.spacedBy(buttonStep - buttonH),
                 ) {
                     listOf(
                         okText to onBack,

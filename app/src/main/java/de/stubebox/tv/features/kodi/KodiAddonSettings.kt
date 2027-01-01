@@ -261,19 +261,25 @@ object KodiAddonSettings {
         val metaType = childText(meta, "type")?.lowercase().orEmpty()
         val rawLabel = element.getAttribute("label").ifBlank { childText(element, "label").orEmpty() }
         val label = cleanLabel(resolveLabel(rawLabel, localize), settingId).ifBlank { settingId }
+        val control = directChild(element, "control")
+        val constraints = directChild(element, "constraints") ?: directChild(meta, "constraints")
         val optionsElement = directChild(element, "options") ?: directChild(meta, "options")
+            ?: directChild(constraints, "options")
         val entries = element.getAttribute("entries").split("|").map { it.trim() }
         val enumLabels = ArrayList<String>()
         val enumValues = ArrayList<String>()
+        val enumLabelTokens = ArrayList<String>()
         if (optionsElement != null) {
             for ((index, option) in childElements(optionsElement).withIndex()) {
                 if (localName(option) != "option") continue
-                val stored = entries.getOrNull(index).takeUnless { it.isNullOrEmpty() }
-                    ?: (option.textContent ?: "").trim()
+                val optionText = (option.textContent ?: "").trim()
                 val optionLabelRaw = option.getAttribute("label").ifBlank { childText(option, "label").orEmpty() }
+                val stored = entries.getOrNull(index).takeUnless { it.isNullOrEmpty() }
+                    ?: optionText.ifBlank { resolveLabel(optionLabelRaw, localize) }
                 val optionLabel = cleanLabel(resolveLabel(optionLabelRaw, localize), stored).ifBlank { stored }
                 enumLabels.add(optionLabel)
                 enumValues.add(stored)
+                enumLabelTokens.add(optionLabelRaw)
             }
         }
         if (enumValues.isEmpty()) {
@@ -294,15 +300,26 @@ object KodiAddonSettings {
                     else -> index.toString()
                 }
                 enumValues.add(stored)
+                enumLabelTokens.add(token)
             }
         }
-        val defaultValue = element.getAttribute("default")
+        var defaultValue = element.getAttribute("default")
             .ifBlank { childText(element, "default").orEmpty() }
             .ifBlank { childText(meta, "default").orEmpty() }
             .ifBlank { enumValues.firstOrNull().orEmpty() }
-        var minimum = childText(meta, "minimum")?.toDoubleOrNull() ?: 0.0
-        var maximum = childText(meta, "maximum")?.toDoubleOrNull() ?: Double.MAX_VALUE
-        var step = childText(meta, "stepsize")?.toDoubleOrNull()
+        // Kodi addons sometimes default a spinner to a localization ID instead of its stored value.
+        if (defaultValue.isNotBlank() && enumValues.isNotEmpty() && defaultValue !in enumValues) {
+            val match = enumLabelTokens.indexOf(defaultValue).takeIf { it >= 0 }
+                ?: enumLabels.indexOf(defaultValue)
+            if (match >= 0) defaultValue = enumValues[match]
+        }
+        var minimum = childText(constraints, "minimum")?.toDoubleOrNull()
+            ?: childText(meta, "minimum")?.toDoubleOrNull() ?: 0.0
+        var maximum = childText(constraints, "maximum")?.toDoubleOrNull()
+            ?: childText(meta, "maximum")?.toDoubleOrNull() ?: Double.MAX_VALUE
+        var step = childText(constraints, "step")?.toDoubleOrNull()
+            ?: childText(constraints, "stepsize")?.toDoubleOrNull()
+            ?: childText(meta, "stepsize")?.toDoubleOrNull()
             ?: childText(meta, "step")?.toDoubleOrNull()
             ?: 1.0
         val rangeParts = element.getAttribute("range").split(",").map { it.trim().toDoubleOrNull() }
@@ -335,17 +352,17 @@ object KodiAddonSettings {
         } else {
             rawAction.trim()
         }
+        val controlType = control?.getAttribute("type")?.trim()?.lowercase().orEmpty()
         val baseType = rawType.ifBlank { metaType }
         val type = when {
             baseType == "lsep" -> TYPE_LSEP
             baseType == "action" -> TYPE_ACTION
             baseType == "bool" || baseType == "boolean" || baseType == "toggle" -> TYPE_BOOL
-            baseType == "enum" || baseType == "labelenum" -> TYPE_ENUM
-            baseType == "slider" -> TYPE_SLIDER
-            baseType == "select" -> TYPE_ENUM
+            baseType == "enum" || baseType == "labelenum" || baseType == "select" ||
+                controlType == "spinner" || enumValues.isNotEmpty() -> TYPE_ENUM
+            baseType == "slider" || controlType == "slider" -> TYPE_SLIDER
             baseType == "number" || baseType == "integer" || baseType == "int" || baseType == "float" -> TYPE_NUMBER
             baseType == "label" -> TYPE_INFO
-            enumValues.isNotEmpty() -> TYPE_ENUM
             settingId.isBlank() -> TYPE_INFO
             else -> TYPE_STRING
         }
