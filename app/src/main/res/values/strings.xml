@@ -67,4 +67,6 @@
     <string name="kodi_browser_sources">Sources</string>
     <string name="kodi_browser_remove_short">Remove</string>
     <string name="kodi_browser_back">Back</string>
+    <string name="kodi_estuary_context_separator" translatable="false"> · </string>
+    <string name="kodi_estuary_masked_value" translatable="false">••••••</string>
 </resources>

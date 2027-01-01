@@ -21,6 +21,12 @@ data class KodiSettingEntry(
     val step: Double,
     val integer: Boolean,
     val actionUrl: String,
+    /** Nearest preceding lsep heading, for disambiguating repeated labels. */
+    val group: String = "",
+    /** Optional help text from help="" or <help>. */
+    val help: String = "",
+    /** option="hidden": mask the value on screen (API keys, passwords). */
+    val hidden: Boolean = false,
 )
 
 /**
@@ -202,20 +208,26 @@ object KodiAddonSettings {
     }
 
     private fun walk(element: Element, category: String, localize: Map<String, String>, out: MutableList<KodiSettingEntry>) {
+        var group = ""
         for (child in childElements(element)) {
             when (localName(child)) {
                 "category" -> {
                     val rawLabel = child.getAttribute("label").ifBlank { childText(child, "label").orEmpty() }
                     val label = resolveLabel(rawLabel, localize)
                     walk(child, label.ifBlank { category }, localize, out)
+                    group = ""
                 }
-                "setting" -> parseSetting(child, category, localize)?.let { out.add(it) }
+                "setting" -> {
+                    val parsed = parseSetting(child, category, group, localize) ?: continue
+                    out.add(parsed)
+                    if (parsed.type == TYPE_LSEP) group = parsed.label
+                }
                 else -> walk(child, category, localize, out)
             }
         }
     }
 
-    private fun parseSetting(element: Element, category: String, localize: Map<String, String>): KodiSettingEntry? {
+    private fun parseSetting(element: Element, category: String, group: String, localize: Map<String, String>): KodiSettingEntry? {
         if (element.getAttribute("visible").trim().equals("false", true)) return null
         val settingId = element.getAttribute("id").trim()
         val rawType = element.getAttribute("type").trim().lowercase()
@@ -282,8 +294,12 @@ object KodiAddonSettings {
             if (hi != null) maximum = hi
         }
         if (step <= 0.0) step = 1.0
-        val integer = element.getAttribute("option").trim().equals("int", true) ||
+        val optionTokens = element.getAttribute("option").trim().split("|").map { it.trim() }
+        val integer = optionTokens.any { it.equals("int", true) } ||
             rawType == "integer" || rawType == "int" || metaType == "integer" || metaType == "int"
+        val hidden = optionTokens.any { it.equals("hidden", true) } || metaType == "hidden"
+        val rawHelp = element.getAttribute("help").ifBlank { childText(element, "help").orEmpty() }
+        val help = cleanLabel(resolveLabel(rawHelp, localize), "")
         val rawAction = element.getAttribute("action")
         val actionAt = rawAction.indexOf("plugin://")
         val actionUrl = if (actionAt >= 0) {
@@ -318,6 +334,9 @@ object KodiAddonSettings {
             step = step,
             integer = integer,
             actionUrl = actionUrl,
+            group = group,
+            help = help,
+            hidden = hidden,
         )
     }
 

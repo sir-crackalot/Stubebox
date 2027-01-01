@@ -111,6 +111,9 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
         }
     }
     val settingsEmptyText = stringResource(R.string.kodi_addon_settings_empty)
+    val settingsLabels = remember(settingsEntries) {
+        kodiSettingDisambiguatedLabels(settingsEntries, stringResource(R.string.kodi_estuary_context_separator))
+    }
     val settingsOnText = stringResource(R.string.common_on)
     val settingsOffText = stringResource(R.string.common_off)
     val cannotRunText = stringResource(R.string.kodi_cannot_run)
@@ -266,7 +269,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     val editing = editingSetting
     if (editing != null) {
         TextInputDialog(
-            title = editing.label,
+            title = settingsLabels[editing.id] ?: editing.label,
             initial = settingsValues[editing.id].orEmpty(),
             onConfirm = { value ->
                 val currentAddon = settingsAddon
@@ -308,7 +311,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
         val frame = dirStack.lastOrNull()
         val settingsTarget = settingsAddon
         if (settingsTarget != null) {
-            KodiAddonSettingsList(
+            KodiEstuarySettingsList(
                 addon = settingsTarget,
                 entries = settingsEntries,
                 values = settingsValues,
@@ -322,6 +325,7 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                     runPlugin(settingsTarget, setting.actionUrl, queryOf(setting.actionUrl), setting.label)
                 },
                 onEditText = { setting -> editingSetting = setting },
+                onBack = { settingsAddon = null },
             )
         } else if (bannersOnly && sectionSettings) {
             KodiSectionSettingsList(
@@ -713,13 +717,13 @@ private fun KodiBannerCard(addon: KodiInstalledAddon, modifier: Modifier = Modif
     }
 }
 
-private fun kodiSettingCurrent(entry: KodiSettingEntry, values: Map<String, String>): String =
+internal fun kodiSettingCurrent(entry: KodiSettingEntry, values: Map<String, String>): String =
     values[entry.id] ?: entry.defaultValue
 
-private fun kodiSettingBool(text: String): Boolean =
+internal fun kodiSettingBool(text: String): Boolean =
     text.trim().equals("true", true) || text.trim() == "1"
 
-private fun kodiSettingEnumIndex(entry: KodiSettingEntry, current: String): Int {
+internal fun kodiSettingEnumIndex(entry: KodiSettingEntry, current: String): Int {
     val direct = entry.enumValues.indexOf(current)
     if (direct >= 0) return direct
     val asIndex = current.toIntOrNull()
@@ -727,12 +731,12 @@ private fun kodiSettingEnumIndex(entry: KodiSettingEntry, current: String): Int 
     return entry.enumLabels.indexOf(current)
 }
 
-private fun kodiSettingEnumLabel(entry: KodiSettingEntry, current: String): String {
+internal fun kodiSettingEnumLabel(entry: KodiSettingEntry, current: String): String {
     val index = kodiSettingEnumIndex(entry, current)
     return if (index >= 0 && index < entry.enumLabels.size) entry.enumLabels[index] else current
 }
 
-private fun kodiSettingCycleEnum(entry: KodiSettingEntry, current: String, direction: Int): String {
+internal fun kodiSettingCycleEnum(entry: KodiSettingEntry, current: String, direction: Int): String {
     if (entry.enumValues.isEmpty()) return current
     val index = kodiSettingEnumIndex(entry, current)
     if (index < 0) return if (direction > 0) entry.enumValues.first() else entry.enumValues.last()
@@ -741,7 +745,7 @@ private fun kodiSettingCycleEnum(entry: KodiSettingEntry, current: String, direc
     return entry.enumValues[next]
 }
 
-private fun kodiSettingCycleNumber(entry: KodiSettingEntry, current: String, direction: Int): String {
+internal fun kodiSettingCycleNumber(entry: KodiSettingEntry, current: String, direction: Int): String {
     val parsed = current.toDoubleOrNull() ?: entry.defaultValue.toDoubleOrNull() ?: entry.minimum
     var next = parsed + direction * entry.step
     if (next > entry.maximum) next = entry.minimum
