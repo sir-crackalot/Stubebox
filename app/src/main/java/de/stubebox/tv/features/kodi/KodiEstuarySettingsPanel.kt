@@ -41,11 +41,16 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Text
@@ -156,13 +161,34 @@ internal fun kodiSettingDisambiguatedLabels(entries: List<KodiSettingEntry>, sep
     return out
 }
 
+@Composable
+private fun EstuaryToggle(
+    checked: Boolean,
+    skin: EstuarySkin,
+    modifier: Modifier,
+) {
+    val track = if (checked) skin.color("button_focus", 0xFF12A0C7L) else skin.color("grey", 0xFF6A6A6AL)
+    Box(
+        modifier.clip(RoundedCornerShape(50)),
+    ) {
+        Box(Modifier.fillMaxSize().background(track.copy(alpha = 0.85f)))
+        Box(
+            Modifier.align(if (checked) Alignment.CenterEnd else Alignment.CenterStart)
+                .padding(horizontal = 2.mpx)
+                .size(20.mpx)
+                .clip(RoundedCornerShape(50))
+                .background(skin.color("white", 0xFFF0F0F0L)),
+        )
+    }
+}
+
 /**
- * Estuary's DialogAddonSettings.xml rendered natively: the real Estuary palette, textures and
- * 1820x900 layout proportions, but with responsive spacing and the app's own font family / font
- * size setting (Darstellung > Schriften & Textgroesse). Typography uses mpxSp (so the APK's font
- * size and UI zoom settings apply), and row/button heights derive from those sp sizes so larger
- * fonts never squash or overlap. The bottom description bar shows group/category/ID and <help>
- * so duplicate labels (API-Key etc.) are unambiguous; hidden values are masked.
+ * Estuary's DialogAddonSettings.xml rendered natively at its exact 1820x900 proportions
+ * (categories rail, Standard level button, control area, OK/Cancel/Default buttons,
+ * scrollbar and description area), using the shipped Estuary palette/textures and the
+ * APK's font family / font size setting (Darstellung > Schriften & Textgroesse).
+ * Typography uses mpxSp so the user's font settings apply; row and button heights grow
+ * with the font so bigger text never clips or overlaps.
  */
 @Composable
 fun KodiEstuarySettingsList(
@@ -178,12 +204,18 @@ fun KodiEstuarySettingsList(
     onEditText: (KodiSettingEntry) -> Unit,
     onBack: () -> Unit,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val density = LocalDensity.current
     val fontFamily = LocalMainFontFamily.current
     val skin = remember(context) { EstuarySkin.load(context) }
     val separatorText = stringResource(R.string.kodi_estuary_context_separator)
     val maskedText = stringResource(R.string.kodi_estuary_masked_value)
+    val titleText = stringResource(R.string.kodi_estuary_settings_for, addon.name)
+    val okText = stringResource(R.string.kodi_estuary_ok)
+    val cancelText = stringResource(R.string.kodi_estuary_cancel)
+    val defaultsText = stringResource(R.string.kodi_estuary_defaults)
+    val standardText = stringResource(R.string.kodi_estuary_default)
+    val restartText = stringResource(R.string.kodi_estuary_restart_required)
     val labels = remember(entries, separatorText) { kodiSettingDisambiguatedLabels(entries, separatorText) }
     val categories = remember(entries) { entries.map { it.category }.distinct() }
     var selectedCategory by remember(addon.id) { mutableStateOf(categories.firstOrNull().orEmpty()) }
@@ -195,69 +227,66 @@ fun KodiEstuarySettingsList(
         runCatching { entry.requestFocus() }
     }
 
-    fun estuaryStyle(size: Number, weight: FontWeight = FontWeight.Normal) = TextStyle(
-        fontFamily = fontFamily,
-        fontSize = size.mpxSp,
-        fontWeight = weight,
-    )
-
     Dialog(
         onDismissRequest = onBack,
         properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = false, usePlatformDefaultWidth = false),
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(skin.color("black", 0xFF000000L).copy(alpha = 0.55f))) {
-            val pad = 14.mpx
-            val gap = 10.mpx
-            val innerW = maxWidth - pad * 2
-            val innerH = maxHeight - pad * 2
-            val headerH = with(density) { 34.mpxSp.toDp() } + 24.mpx
-            val footerH = with(density) { 22.mpxSp.toDp() } + 24.mpx
-            val bodyTop = headerH + gap
-            val bodyH = (innerH - bodyTop - footerH - gap * 2).coerceAtLeast(60.mpx)
-            val railW = (innerW * 0.28f).coerceIn(110.mpx, 300.mpx)
-            val panelX = railW + gap
-            val panelW = (innerW - panelX).coerceAtLeast(80.mpx)
-            val rowH = (with(density) { 28.mpxSp.toDp() } * 1.9f).coerceAtLeast(44.mpx)
-            val catH = (with(density) { 24.mpxSp.toDp() } * 2.0f).coerceAtLeast(46.mpx)
-            val inner = 10.mpx
+        BoxWithConstraints(Modifier.fillMaxSize().background(skin.color("black", 0xFF000000L).copy(alpha = 0.5f))) {
+            val scale = minOf(maxWidth / 1820.mpx, maxHeight / 900.mpx).coerceIn(0.22f, 1f)
+            fun s(v: Number): Dp = (v.toFloat() * scale).mpx
+            fun f(v: Number): TextUnit = v.mpxSp
+            fun estuaryStyle(size: Number, weight: FontWeight = FontWeight.Normal, italic: Boolean = false) = TextStyle(
+                fontFamily = fontFamily,
+                fontSize = f(size),
+                fontWeight = weight,
+                fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
+            )
+            fun minH(size: Number, factor: Float, designHeight: Number): Dp =
+                maxOf(s(designHeight), with(density) { f(size).toDp() } * factor)
+
+            val rowH = minH(26, 1.5f, 70)
+            val catH = minH(24, 1.6f, 120)
+            val catStep = (catH - s(25)).coerceAtLeast(s(70))
+            val buttonH = minH(24, 1.5f, 76)
+            val buttonStep = (buttonH - s(10)).coerceAtLeast(s(60))
 
             Box(
-                Modifier.offset(x = pad, y = pad).width(innerW).height(innerH)
-                    .clip(RoundedCornerShape(12.mpx))
+                Modifier.width(s(1820)).height(s(900)).align(Alignment.Center)
+                    .clip(RoundedCornerShape(s(12)))
                     .background(skin.color("dialog_tint", 0xFF1A2123L)),
             ) {
                 // DialogBackgroundCommons: colors/white.png tinted dialog_tint + cyan header bar.
                 EstuaryTexture(skin.bitmap("textures/colors/white.png"), Modifier.fillMaxSize(), skin.color("dialog_tint", 0xFF1A2123L))
-                Box(Modifier.fillMaxWidth().height(headerH).background(skin.color("button_focus", 0xFF12A0C7L).copy(alpha = 0.18f))) {
+                Box(Modifier.fillMaxWidth().height(s(70)).background(skin.color("button_focus", 0xFF12A0C7L).copy(alpha = 0.18f))) {
                     EstuaryTexture(skin.bitmap("textures/colors/white70.png"), Modifier.fillMaxSize(), skin.color("button_focus", 0xFF12A0C7L))
                 }
                 Row(
-                    Modifier.fillMaxWidth().height(headerH).padding(start = 20.mpx, end = 20.mpx),
+                    Modifier.fillMaxWidth().height(s(70)).padding(start = s(40), end = s(40)),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.mpx),
                 ) {
-                    EstuaryTexture(skin.bitmap("textures/icons/settings.png"), Modifier.size(28.mpx), skin.color("button_focus", 0xFF12A0C7L))
                     Text(
-                        addon.name,
-                        style = estuaryStyle(34, FontWeight.Bold).copy(shadow = Shadow(skin.color("black", 0xFF000000L), androidx.compose.ui.geometry.Offset.Zero, with(density) { 2.mpx.toPx() })),
+                        titleText,
+                        style = estuaryStyle(32, FontWeight.Bold).copy(shadow = Shadow(skin.color("black", 0xFF000000L), androidx.compose.ui.geometry.Offset.Zero, with(density) { s(2).toPx() })),
                         color = skin.color("white", 0xFFF0F0F0L),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
+                    EstuaryTexture(skin.bitmap("textures/icons/settings.png"), Modifier.size(s(32)), skin.color("white", 0xFFF0F0F0L))
                 }
 
-                // Categories Area (Estuary left rail).
-                LazyColumn(
-                    Modifier.offset(y = bodyTop).width(railW).height(bodyH),
-                    verticalArrangement = Arrangement.spacedBy(6.mpx),
+                // Categories Area (Estuary XML: left 29, top 80, width 400, height 596, itemgap -25).
+                Column(
+                    Modifier.offset(x = s(29), y = s(80)).width(s(390)).height(s(596)),
+                    verticalArrangement = Arrangement.spacedBy(s(25) - catH),
                 ) {
-                    itemsIndexed(categories) { index, category ->
+                    categories.forEach { category ->
                         val interaction = remember { MutableInteractionSource() }
                         var hasFocus by remember { mutableStateOf(false) }
                         val active = category == selectedCategory || hasFocus
                         Box(
                             Modifier.fillMaxWidth().height(catH)
-                                .clip(RoundedCornerShape(10.mpx))
+                                .clip(RoundedCornerShape(s(40)))
                                 .background(if (active) skin.color("button_focus", 0xFF12A0C7L) else skin.color("dialog_tint", 0xFF1A2123L))
                                 .clickable(interactionSource = interaction, indication = null) {
                                     selectedCategory = category
@@ -269,59 +298,77 @@ fun KodiEstuarySettingsList(
                                 skin.bitmap(if (active) "textures/buttons/dialogbutton-fo.png" else "textures/buttons/dialogbutton-nofo.png"),
                                 Modifier.fillMaxSize(),
                                 if (active) skin.color("button_focus", 0xFF12A0C7L) else skin.color("dialog_tint", 0xFF1A2123L),
-                                alpha = 0.35f,
+                                alpha = 0.55f,
                             )
                             Text(
                                 category.ifBlank { addon.name },
-                                style = estuaryStyle(24, FontWeight.Bold),
+                                style = estuaryStyle(25, FontWeight.Bold),
                                 color = if (active) skin.color("white", 0xFFF0F0F0L) else skin.color("grey", 0xFFA0A0A0L),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.fillMaxSize().padding(start = 10.mpx, end = 10.mpx),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.fillMaxSize().padding(start = s(20), end = s(20)),
+                                textAlign = TextAlign.Center,
                             )
-                        }
-                        if (index < categories.lastIndex) {
-                            EstuaryTexture(skin.bitmap("textures/dialogs/separator-grey.png"), Modifier.fillMaxWidth().height(2.mpx), skin.color("grey", 0xFFA0A0A0L))
                         }
                     }
                 }
 
-                // Control area panel.
-                Box(
-                    Modifier.offset(x = panelX, y = bodyTop).width(panelW).height(bodyH)
-                        .clip(RoundedCornerShape(10.mpx)),
-                ) {
+                // Standard / settings level button (Estuary XML: left 29, top 700, width 390, height 120).
+                Column(Modifier.offset(x = s(29), y = s(700)).width(s(390))) {
+                    Row(
+                        Modifier.fillMaxWidth().height(s(110)),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(s(20)),
+                    ) {
+                        EstuaryTexture(skin.bitmap("textures/icons/settings.png"), Modifier.size(s(40)), skin.color("button_focus", 0xFF12A0C7L))
+                        Text(
+                            standardText,
+                            style = estuaryStyle(25, FontWeight.Bold),
+                            color = skin.color("white", 0xFFF0F0F0L),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        restartText,
+                        style = estuaryStyle(18, FontWeight.Normal, italic = true),
+                        color = skin.color("button_focus", 0xFF12A0C7L),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                // Control area panel (Estuary XML: left 410, top 80, width 1100, height 740).
+                Box(Modifier.offset(x = s(410), y = s(80)).width(s(1100)).height(s(740))) {
                     EstuaryTexture(skin.bitmap("textures/buttons/dialogbutton-nofo.png"), Modifier.fillMaxSize(), skin.color("dialog_tint", 0xFF1A2123L))
                 }
 
-                Box(
-                    Modifier.offset(x = panelX + inner, y = bodyTop + inner)
-                        .width(panelW - inner * 2).height(bodyH - inner * 2),
-                ) {
+                // Control area (Estuary XML: left 429, top 100, width 1060, height 700).
+                Box(Modifier.offset(x = s(429), y = s(100)).width(s(1060)).height(s(700))) {
                     if (visible.isEmpty()) {
                         Text(
                             emptyText,
-                            style = estuaryStyle(26),
+                            style = estuaryStyle(25),
                             color = skin.color("grey", 0xFFA0A0A0L),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 12.mpx, top = 12.mpx),
+                            modifier = Modifier.padding(start = s(40), top = s(20)),
                         )
                     } else {
-                        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.mpx)) {
+                        LazyColumn(Modifier.fillMaxSize()) {
                             itemsIndexed(visible) { index, setting ->
                                 when (setting.type) {
                                     KodiAddonSettings.TYPE_LSEP, KodiAddonSettings.TYPE_INFO -> {
-                                        Column(Modifier.padding(top = 8.mpx)) {
+                                        Column {
                                             EstuaryTexture(
                                                 skin.bitmap("textures/dialogs/separator-grey.png"),
-                                                Modifier.fillMaxWidth().height(2.mpx),
+                                                Modifier.fillMaxWidth().height(s(3)),
                                                 skin.color("grey", 0xFFA0A0A0L),
+                                                alpha = 0.67f,
                                             )
                                             Text(
                                                 cleanMarkup(setting.label),
-                                                style = estuaryStyle(24, FontWeight.Bold),
+                                                style = estuaryStyle(25, FontWeight.Bold),
                                                 color = if (setting.type == KodiAddonSettings.TYPE_LSEP) {
                                                     skin.color("button_focus", 0xFF12A0C7L)
                                                 } else {
@@ -329,7 +376,8 @@ fun KodiEstuarySettingsList(
                                                 },
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.padding(start = 12.mpx, top = 8.mpx, bottom = 4.mpx),
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth().padding(start = s(40), end = s(40), top = s(12), bottom = s(8)),
                                             )
                                         }
                                     }
@@ -337,8 +385,10 @@ fun KodiEstuarySettingsList(
                                         val interaction = remember { MutableInteractionSource() }
                                         var hasFocus by remember { mutableStateOf(false) }
                                         val current = kodiSettingCurrent(setting, values)
+                                        val enabled = setting.enabled
+                                        val isBool = setting.type == KodiAddonSettings.TYPE_BOOL
                                         val display = when {
-                                            setting.type == KodiAddonSettings.TYPE_BOOL -> if (kodiSettingBool(current)) onText else offText
+                                            isBool -> if (kodiSettingBool(current)) onText else offText
                                             setting.type == KodiAddonSettings.TYPE_ENUM -> kodiSettingEnumLabel(setting, current)
                                             setting.hidden && setting.type == KodiAddonSettings.TYPE_STRING -> maskedText
                                             else -> current
@@ -351,6 +401,7 @@ fun KodiEstuarySettingsList(
                                                     if (it.isFocused) focusedIndex = index
                                                 }
                                                 .clickable(interactionSource = interaction, indication = null) {
+                                                    if (!enabled) return@clickable
                                                     focusedIndex = index
                                                     when (setting.type) {
                                                         KodiAddonSettings.TYPE_BOOL -> onValue(setting.id, if (kodiSettingBool(current)) "false" else "true")
@@ -369,26 +420,44 @@ fun KodiEstuarySettingsList(
                                                 alpha = if (hasFocus) 1f else 0.85f,
                                             )
                                             Row(
-                                                Modifier.fillMaxSize().padding(start = 16.mpx, end = 16.mpx),
+                                                Modifier.fillMaxSize().padding(start = s(40), end = s(40)),
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
                                                 Text(
-                                                    labels[setting.id] ?: cleanMarkup(setting.label),
-                                                    style = estuaryStyle(28),
-                                                    color = skin.color("white", 0xFFF0F0F0L),
+                                                    cleanMarkup(setting.label),
+                                                    style = estuaryStyle(25),
+                                                    color = if (!enabled) {
+                                                        skin.color("grey", 0xFFA0A0A0L).copy(alpha = 0.5f)
+                                                    } else {
+                                                        skin.color("white", 0xFFF0F0F0L)
+                                                    },
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.weight(1f),
                                                 )
                                                 if (setting.type != KodiAddonSettings.TYPE_ACTION) {
-                                                    Text(
-                                                        display,
-                                                        style = estuaryStyle(28),
-                                                        color = if (hasFocus) skin.color("white", 0xFFF0F0F0L) else skin.color("grey", 0xFFA0A0A0L),
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.padding(start = 12.mpx),
-                                                    )
+                                                    if (isBool) {
+                                                        EstuaryToggle(
+                                                            checked = kodiSettingBool(current),
+                                                            skin = skin,
+                                                            modifier = Modifier.width(s(60)).height(s(30)),
+                                                        )
+                                                    } else {
+                                                        Text(
+                                                            display,
+                                                            style = estuaryStyle(25),
+                                                            color = if (!enabled) {
+                                                                skin.color("grey", 0xFFA0A0A0L).copy(alpha = 0.5f)
+                                                            } else if (hasFocus) {
+                                                                skin.color("white", 0xFFF0F0F0L)
+                                                            } else {
+                                                                skin.color("grey", 0xFFA0A0A0L)
+                                                            },
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.padding(start = s(24)),
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -399,13 +468,60 @@ fun KodiEstuarySettingsList(
                     }
                 }
 
-                // Scrollbar.
+                // Scrollbar (Estuary XML: left 1489, top 100, width 12, height 700).
                 Box(
-                    Modifier.offset(x = panelX + panelW - 6.mpx, y = bodyTop).width(4.mpx).height(bodyH)
-                        .background(skin.color("border_alpha", 0x60FFFFFFL), RoundedCornerShape(2.mpx)),
+                    Modifier.offset(x = s(1489), y = s(100)).width(s(12)).height(s(700))
+                        .background(skin.color("border_alpha", 0x60FFFFFFL), RoundedCornerShape(s(6))),
                 )
 
-                // Description area (Estuary font12 / button_focus).
+                // OK / Abbrechen / Standardwerte buttons (Estuary XML: left 1510, top 92, width 300).
+                Column(
+                    Modifier.offset(x = s(1510), y = s(92)).width(s(300)),
+                    verticalArrangement = Arrangement.spacedBy(s(10) - buttonH),
+                ) {
+                    listOf(
+                        okText to onBack,
+                        cancelText to onBack,
+                        defaultsText to {
+                            for (setting in entries) {
+                                if (setting.type != KodiAddonSettings.TYPE_LSEP &&
+                                    setting.type != KodiAddonSettings.TYPE_INFO &&
+                                    setting.type != KodiAddonSettings.TYPE_ACTION
+                                ) {
+                                    onValue(setting.id, setting.defaultValue)
+                                }
+                            }
+                        },
+                    ).forEach { (label, action) ->
+                        val interaction = remember { MutableInteractionSource() }
+                        var hasFocus by remember { mutableStateOf(false) }
+                        Box(
+                            Modifier.fillMaxWidth().height(buttonH)
+                                .clip(RoundedCornerShape(s(8)))
+                                .background(if (hasFocus) skin.color("button_focus", 0xFF12A0C7L) else skin.color("dialog_tint", 0xFF1A2123L))
+                                .clickable(interactionSource = interaction, indication = null, onClick = action)
+                                .onFocusChanged { hasFocus = it.isFocused },
+                        ) {
+                            EstuaryTexture(
+                                skin.bitmap(if (hasFocus) "textures/buttons/dialogbutton-fo.png" else "textures/buttons/dialogbutton-nofo.png"),
+                                Modifier.fillMaxSize(),
+                                if (hasFocus) skin.color("button_focus", 0xFF12A0C7L) else skin.color("dialog_tint", 0xFF1A2123L),
+                                alpha = 0.5f,
+                            )
+                            Text(
+                                label,
+                                style = estuaryStyle(24, FontWeight.Bold),
+                                color = skin.color("white", 0xFFF0F0F0L),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxSize().padding(start = s(10), end = s(10)),
+                            )
+                        }
+                    }
+                }
+
+                // Description area (Estuary XML: left 50, top 815, right 50, height 70, font12, button_focus).
                 val described = visible.getOrNull(focusedIndex)
                 val description = buildString {
                     if (described != null) {
@@ -418,12 +534,12 @@ fun KodiEstuarySettingsList(
                 }
                 Text(
                     description,
-                    style = estuaryStyle(22),
+                    style = estuaryStyle(22, FontWeight.Normal, italic = true),
                     color = skin.color("button_focus", 0xFF12A0C7L),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.offset(x = 12.mpx, y = innerH - footerH)
-                        .width(innerW - 24.mpx).height(footerH),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.offset(x = s(50), y = s(815)).width(s(1720)).height(s(70)),
                 )
             }
         }

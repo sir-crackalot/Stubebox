@@ -27,6 +27,8 @@ data class KodiSettingEntry(
     val help: String = "",
     /** option="hidden": mask the value on screen (API keys, passwords). */
     val hidden: Boolean = false,
+    /** enable="false": show greyed out and ignore edits. */
+    val enabled: Boolean = true,
 )
 
 /**
@@ -207,8 +209,8 @@ object KodiAddonSettings {
         return best
     }
 
-    private fun walk(element: Element, category: String, localize: Map<String, String>, out: MutableList<KodiSettingEntry>) {
-        var group = ""
+    private fun walk(element: Element, category: String, localize: Map<String, String>, out: MutableList<KodiSettingEntry>, inheritedGroup: String = "") {
+        var group = inheritedGroup
         for (child in childElements(element)) {
             when (localName(child)) {
                 "category" -> {
@@ -217,12 +219,36 @@ object KodiAddonSettings {
                     walk(child, label.ifBlank { category }, localize, out)
                     group = ""
                 }
+                "group" -> {
+                    val rawLabel = child.getAttribute("label").ifBlank { childText(child, "label").orEmpty() }
+                    val groupLabel = cleanLabel(resolveLabel(rawLabel, localize), "")
+                    if (groupLabel.isNotBlank()) {
+                        out.add(
+                            KodiSettingEntry(
+                                id = "",
+                                label = groupLabel,
+                                type = TYPE_LSEP,
+                                category = category,
+                                defaultValue = "",
+                                enumLabels = emptyList(),
+                                enumValues = emptyList(),
+                                minimum = 0.0,
+                                maximum = 0.0,
+                                step = 1.0,
+                                integer = false,
+                                actionUrl = "",
+                                group = group,
+                            ),
+                        )
+                    }
+                    walk(child, category, localize, out, groupLabel.ifBlank { group })
+                }
                 "setting" -> {
                     val parsed = parseSetting(child, category, group, localize) ?: continue
                     out.add(parsed)
                     if (parsed.type == TYPE_LSEP) group = parsed.label
                 }
-                else -> walk(child, category, localize, out)
+                else -> walk(child, category, localize, out, group)
             }
         }
     }
@@ -298,6 +324,8 @@ object KodiAddonSettings {
         val integer = optionTokens.any { it.equals("int", true) } ||
             rawType == "integer" || rawType == "int" || metaType == "integer" || metaType == "int"
         val hidden = optionTokens.any { it.equals("hidden", true) } || metaType == "hidden"
+        val enabled = element.getAttribute("enable").ifBlank { element.getAttribute("enabled") }
+            .trim().equals("false", true).not()
         val rawHelp = element.getAttribute("help").ifBlank { childText(element, "help").orEmpty() }
         val help = cleanLabel(resolveLabel(rawHelp, localize), "")
         val rawAction = element.getAttribute("action")
@@ -337,6 +365,7 @@ object KodiAddonSettings {
             group = group,
             help = help,
             hidden = hidden,
+            enabled = enabled,
         )
     }
 

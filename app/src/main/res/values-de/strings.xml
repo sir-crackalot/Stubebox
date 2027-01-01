@@ -65,4 +65,10 @@
     <string name="kodi_browser_back">Zurück</string>
     <string name="kodi_estuary_context_separator" translatable="false"> · </string>
     <string name="kodi_estuary_masked_value" translatable="false">••••••</string>
+    <string name="kodi_estuary_settings_for">Einstellungen - %1$s</string>
+    <string name="kodi_estuary_ok">OK</string>
+    <string name="kodi_estuary_cancel">Abbrechen</string>
+    <string name="kodi_estuary_defaults">Standardwerte</string>
+    <string name="kodi_estuary_default">Standard</string>
+    <string name="kodi_estuary_restart_required">(Neustart erforderlich)</string>
 </resources>
