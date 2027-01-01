@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
@@ -453,7 +452,7 @@ fun KodiEstuarySettingsList(
                                                     if (!enabled || (!isEnum && setting.type != KodiAddonSettings.TYPE_SLIDER && setting.type != KodiAddonSettings.TYPE_NUMBER)) {
                                                         false
                                                     } else {
-                                                        val dir = when (keyEvent.key.nativeKeyCode) {
+                                                        val dir = when (keyEvent.nativeKeyEvent.keyCode) {
                                                             android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1
                                                             android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
                                                             else -> 0
