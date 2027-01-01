@@ -235,8 +235,9 @@ fun KodiAddonsBrowser(entry: FocusRequester, modifier: Modifier = Modifier) {
     }
 
     val editing = editingSetting
-    val settingsLabels = remember(settingsEntries) {
-        kodiSettingDisambiguatedLabels(settingsEntries, stringResource(R.string.kodi_estuary_context_separator))
+    val settingsSeparatorText = stringResource(R.string.kodi_estuary_context_separator)
+    val settingsLabels = remember(settingsEntries, settingsSeparatorText) {
+        kodiSettingDisambiguatedLabels(settingsEntries, settingsSeparatorText)
     }
     if (editing != null) {
         TextInputDialog(

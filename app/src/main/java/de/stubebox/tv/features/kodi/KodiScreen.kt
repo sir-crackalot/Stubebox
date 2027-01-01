@@ -111,8 +111,9 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
         }
     }
     val settingsEmptyText = stringResource(R.string.kodi_addon_settings_empty)
-    val settingsLabels = remember(settingsEntries) {
-        kodiSettingDisambiguatedLabels(settingsEntries, stringResource(R.string.kodi_estuary_context_separator))
+    val settingsSeparatorText = stringResource(R.string.kodi_estuary_context_separator)
+    val settingsLabels = remember(settingsEntries, settingsSeparatorText) {
+        kodiSettingDisambiguatedLabels(settingsEntries, settingsSeparatorText)
     }
     val settingsOnText = stringResource(R.string.common_on)
     val settingsOffText = stringResource(R.string.common_off)
