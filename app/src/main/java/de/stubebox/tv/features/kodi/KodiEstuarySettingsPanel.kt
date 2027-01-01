@@ -452,7 +452,7 @@ fun KodiEstuarySettingsList(
                                                     if (!enabled || (!isEnum && setting.type != KodiAddonSettings.TYPE_SLIDER && setting.type != KodiAddonSettings.TYPE_NUMBER)) {
                                                         false
                                                     } else {
-                                                        val dir = when (keyEvent.nativeKeyCode) {
+                                                        val dir = when (keyEvent.key.nativeKeyCode) {
                                                             android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1
                                                             android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
                                                             else -> 0
