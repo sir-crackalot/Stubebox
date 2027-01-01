@@ -29,6 +29,10 @@ data class KodiSettingEntry(
     val hidden: Boolean = false,
     /** enable="false": show greyed out and ignore edits. */
     val enabled: Boolean = true,
+    /** <control><multiselect>true</multiselect> / option="multiselect": list picker. */
+    val multiple: Boolean = false,
+    /** <control><heading> title used by the list picker dialog. */
+    val heading: String = "",
 )
 
 /**
@@ -214,12 +218,14 @@ object KodiAddonSettings {
         for (child in childElements(element)) {
             when (localName(child)) {
                 "category" -> {
+                    if (isHiddenElement(child)) continue
                     val rawLabel = child.getAttribute("label").ifBlank { childText(child, "label").orEmpty() }
                     val label = resolveLabel(rawLabel, localize)
                     walk(child, label.ifBlank { category }, localize, out)
                     group = ""
                 }
                 "group" -> {
+                    if (isHiddenElement(child)) continue
                     val rawLabel = child.getAttribute("label").ifBlank { childText(child, "label").orEmpty() }
                     val groupLabel = cleanLabel(resolveLabel(rawLabel, localize), "")
                     if (groupLabel.isNotBlank()) {
@@ -254,7 +260,7 @@ object KodiAddonSettings {
     }
 
     private fun parseSetting(element: Element, category: String, group: String, localize: Map<String, String>): KodiSettingEntry? {
-        if (element.getAttribute("visible").trim().equals("false", true)) return null
+        if (isHiddenElement(element)) return null
         val settingId = element.getAttribute("id").trim()
         val rawType = element.getAttribute("type").trim().lowercase()
         val meta = directChild(element, "meta")
@@ -342,6 +348,8 @@ object KodiAddonSettings {
             rawType == "integer" || rawType == "int" || metaType == "integer" || metaType == "int"
         val hidden = optionTokens.any { it.equals("hidden", true) } || metaType == "hidden"
         val enabled = element.getAttribute("enable").ifBlank { element.getAttribute("enabled") }
+            .ifBlank { childText(element, "enable").orEmpty() }
+            .ifBlank { childText(element, "enabled").orEmpty() }
             .trim().equals("false", true).not()
         val rawHelp = element.getAttribute("help").ifBlank { childText(element, "help").orEmpty() }
         val help = cleanLabel(resolveLabel(rawHelp, localize), "")
@@ -353,6 +361,12 @@ object KodiAddonSettings {
             rawAction.trim()
         }
         val controlType = control?.getAttribute("type")?.trim()?.lowercase().orEmpty()
+        val multiple = optionTokens.any { it.equals("multiselect", true) } ||
+            childText(constraints, "allowmultiple")?.equals("true", true) == true ||
+            childText(constraints, "multiselect")?.equals("true", true) == true ||
+            childText(control, "multiselect")?.equals("true", true) == true ||
+            childText(element, "multiselect")?.equals("true", true) == true
+        val heading = cleanLabel(resolveLabel(childText(control, "heading").orEmpty(), localize), "")
         val baseType = rawType.ifBlank { metaType }
         val type = when {
             baseType == "lsep" -> TYPE_LSEP
@@ -383,7 +397,18 @@ object KodiAddonSettings {
             help = help,
             hidden = hidden,
             enabled = enabled,
+            multiple = multiple,
+            heading = heading,
         )
+    }
+
+    /** Kodi hides settings, groups and categories via visible="false", <visible>false</visible> or level >= 4. */
+    private fun isHiddenElement(element: Element): Boolean {
+        if (element.getAttribute("visible").trim().equals("false", true)) return true
+        if (childText(element, "visible")?.equals("false", true) == true) return true
+        val level = childText(element, "level")?.toIntOrNull()
+            ?: element.getAttribute("level").trim().toIntOrNull()
+        return level != null && level >= 4
     }
 
     private fun cleanLabel(text: String, fallback: String): String =

@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -176,6 +177,196 @@ private fun EstuarySpinner(
     }
 }
 
+/** Estuary's DefaultDialogSelectLayout (1220x750) used for multiselect list settings. */
+@Composable
+private fun EstuaryMultiSelectDialog(
+    skin: EstuarySkin,
+    fontFamily: FontFamily?,
+    title: String,
+    options: List<String>,
+    values: List<String>,
+    selected: Set<String>,
+    okText: String,
+    cancelText: String,
+    entriesText: String,
+    onConfirm: (Set<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val density = LocalDensity.current
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = false, usePlatformDefaultWidth = false),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(skin.color("black", 0xFF000000L).copy(alpha = 0.5f))) {
+            val scale = minOf(maxWidth / 1220.mpx, maxHeight / 750.mpx).coerceIn(0.22f, 1f)
+            fun s(v: Number): Dp = (v.toFloat() * scale).mpx
+            fun f(v: Number): TextUnit = v.mpxSp
+            fun estuaryStyle(size: Number, weight: FontWeight = FontWeight.Normal) = TextStyle(
+                fontFamily = fontFamily,
+                fontSize = f(size),
+                fontWeight = weight,
+            )
+            fun minH(size: Number, factor: Float, designHeight: Number): Dp =
+                maxOf(s(designHeight), with(density) { f(size).toDp() } * factor)
+            val rowH = minH(22, 1.45f, 70)
+            val buttonH = minH(24, 1.5f, 100)
+            val buttonStep = buttonH - s(10)
+            var chosen by remember(title) { mutableStateOf(selected) }
+            var focused by remember(title) { mutableStateOf(0) }
+            val listFocus = remember { FocusRequester() }
+            LaunchedEffect(title) {
+                delay(30)
+                runCatching { listFocus.requestFocus() }
+            }
+            fun toggle(index: Int) {
+                if (index < 0 || index >= options.size) return
+                focused = index
+                val value = values.getOrNull(index) ?: options[index]
+                chosen = if (value in chosen) chosen - value else chosen + value
+            }
+            Box(
+                Modifier.width(s(1220)).height(s(750)).align(Alignment.Center)
+                    .clip(RoundedCornerShape(s(12)))
+                    .background(skin.color("dialog_tint", 0xFF1A2123L)),
+            ) {
+                EstuaryTexture(skin.bitmap("textures/colors/white.png"), Modifier.fillMaxSize(), skin.color("dialog_tint", 0xFF1A2123L))
+                Box(Modifier.fillMaxWidth().height(s(70)).background(skin.color("button_focus", 0xFF12A0C7L).copy(alpha = 0.18f))) {
+                    EstuaryTexture(skin.bitmap("textures/colors/white70.png"), Modifier.fillMaxSize(), skin.color("button_focus", 0xFF12A0C7L))
+                }
+                Row(
+                    Modifier.fillMaxWidth().height(s(70)).padding(start = s(40), end = s(40)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        title,
+                        style = estuaryStyle(32, FontWeight.Bold),
+                        color = skin.color("white", 0xFFF0F0F0L),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    EstuaryTexture(skin.bitmap("textures/icons/settings.png"), Modifier.size(s(32)), skin.color("white", 0xFFF0F0F0L))
+                }
+                Box(Modifier.offset(x = s(0), y = s(80)).width(s(920)).height(s(668))) {
+                    EstuaryTexture(skin.bitmap("textures/buttons/dialogbutton-nofo.png"), Modifier.fillMaxSize(), skin.color("dialog_tint", 0xFF1A2123L))
+                }
+                Box(
+                    Modifier.offset(x = s(20), y = s(100)).width(s(880)).height(s(630))
+                        .focusRequester(listFocus)
+                        .onKeyEvent { keyEvent ->
+                            when (keyEvent.nativeKeyEvent.keyCode) {
+                                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                    focused = (focused + 1).coerceAtMost(options.lastIndex)
+                                    true
+                                }
+                                android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+                                    focused = (focused - 1).coerceAtLeast(0)
+                                    true
+                                }
+                                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER -> {
+                                    toggle(focused)
+                                    true
+                                }
+                                else -> false
+                            }
+                        },
+                ) {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        itemsIndexed(options) { index, option ->
+                            val isFocused = index == focused
+                            val isSelected = (values.getOrNull(index) ?: option) in chosen
+                            Box(
+                                Modifier.fillMaxWidth().height(rowH)
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                        toggle(index)
+                                    },
+                            ) {
+                                EstuaryTexture(
+                                    skin.bitmap(if (isFocused) "textures/lists/focus.png" else "textures/colors/white.png"),
+                                    Modifier.fillMaxSize(),
+                                    skin.color(if (isFocused) "button_focus" else "dialog_tint", if (isFocused) 0xFF12A0C7L else 0xFF1A2123L),
+                                    alpha = if (isFocused) 1f else 0.85f,
+                                )
+                                Row(
+                                    Modifier.fillMaxSize().padding(start = s(40), end = s(40)),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        option,
+                                        style = estuaryStyle(24),
+                                        color = if (isFocused) skin.color("white", 0xFFF0F0F0L) else skin.color("grey", 0xFFA0A0A0L),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (isSelected) {
+                                        Box(
+                                            Modifier.size(s(18)).clip(RoundedCornerShape(50))
+                                                .background(skin.color("button_focus", 0xFF12A0C7L)),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Box(
+                    Modifier.offset(x = s(910), y = s(100)).width(s(12)).height(s(630))
+                        .background(skin.color("border_alpha", 0x60FFFFFFL), RoundedCornerShape(s(6))),
+                )
+                val perPage = with(density) { (s(630).toPx() / rowH.toPx()).toInt() }.coerceAtLeast(1)
+                val page = focused / perPage + 1
+                val pages = (options.size + perPage - 1) / perPage
+                Text(
+                    options.size.toString() + " " + entriesText + "  " + page.toString() + "/" + pages.toString(),
+                    style = estuaryStyle(18),
+                    color = skin.color("grey", 0xFFA0A0A0L),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Right,
+                    modifier = Modifier.offset(x = s(925), y = s(710)).width(s(275)).height(s(35)),
+                )
+                Column(
+                    Modifier.offset(x = s(920), y = s(80)).width(s(280)),
+                    verticalArrangement = Arrangement.spacedBy(buttonStep - buttonH),
+                ) {
+                    listOf(
+                        okText to { onConfirm(chosen) },
+                        cancelText to onDismiss,
+                    ).forEach { (label, action) ->
+                        val interaction = remember { MutableInteractionSource() }
+                        var hasFocus by remember { mutableStateOf(false) }
+                        Box(
+                            Modifier.fillMaxWidth().height(buttonH)
+                                .clip(RoundedCornerShape(s(8)))
+                                .background(if (hasFocus) skin.color("button_focus", 0xFF12A0C7L) else skin.color("dialog_tint", 0xFF1A2123L))
+                                .clickable(interactionSource = interaction, indication = null, onClick = action)
+                                .onFocusChanged { hasFocus = it.isFocused },
+                        ) {
+                            EstuaryTexture(
+                                skin.bitmap(if (hasFocus) "textures/buttons/dialogbutton-fo.png" else "textures/buttons/dialogbutton-nofo.png"),
+                                Modifier.fillMaxSize(),
+                                if (hasFocus) skin.color("button_focus", 0xFF12A0C7L) else skin.color("dialog_tint", 0xFF1A2123L),
+                                alpha = 0.5f,
+                            )
+                            Text(
+                                label,
+                                style = estuaryStyle(24, FontWeight.Bold),
+                                color = skin.color("white", 0xFFF0F0F0L),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxSize().padding(start = s(10), end = s(10)),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
 /** Appends the nearest group/category or the raw setting ID when an addon reuses a label. */
 internal fun kodiSettingDisambiguatedLabels(entries: List<KodiSettingEntry>, separator: String): Map<String, String> {
     val editable = entries.filter { it.type != KodiAddonSettings.TYPE_LSEP && it.type != KodiAddonSettings.TYPE_INFO }
@@ -258,6 +449,7 @@ fun KodiEstuarySettingsList(
     val titleText = stringResource(R.string.kodi_estuary_settings_for, addon.name)
     val okText = stringResource(R.string.kodi_estuary_ok)
     val cancelText = stringResource(R.string.kodi_estuary_cancel)
+    val entriesText = stringResource(R.string.kodi_estuary_entries)
     val defaultsText = stringResource(R.string.kodi_estuary_defaults)
     val standardText = stringResource(R.string.kodi_estuary_default)
     val restartText = stringResource(R.string.kodi_estuary_restart_required)
@@ -266,6 +458,7 @@ fun KodiEstuarySettingsList(
     var selectedCategory by remember(addon.id) { mutableStateOf(categories.firstOrNull().orEmpty()) }
     val visible = remember(entries, selectedCategory) { entries.filter { it.category == selectedCategory } }
     var focusedIndex by remember(addon.id, selectedCategory) { mutableStateOf(0) }
+    var multiSetting by remember(addon.id) { mutableStateOf<KodiSettingEntry?>(null) }
 
     LaunchedEffect(selectedCategory, visible.size) {
         delay(30)
@@ -435,8 +628,14 @@ fun KodiEstuarySettingsList(
                                         val enabled = setting.enabled
                                         val isBool = setting.type == KodiAddonSettings.TYPE_BOOL
                                         val isEnum = setting.type == KodiAddonSettings.TYPE_ENUM
+                                        val isMulti = isEnum && setting.multiple
+                                        val selectedValues = current.split("|").toSet()
                                         val display = when {
                                             isBool -> if (kodiSettingBool(current)) onText else offText
+                                            isMulti -> setting.enumValues.indices
+                                                .filter { setting.enumValues[it] in selectedValues }
+                                                .mapNotNull { setting.enumLabels.getOrNull(it) ?: setting.enumValues.getOrNull(it) }
+                                                .joinToString(", ")
                                             setting.type == KodiAddonSettings.TYPE_ENUM -> kodiSettingEnumLabel(setting, current)
                                             setting.hidden && setting.type == KodiAddonSettings.TYPE_STRING -> maskedText
                                             else -> current
@@ -449,7 +648,13 @@ fun KodiEstuarySettingsList(
                                                     if (it.isFocused) focusedIndex = index
                                                 }
                                                 .onKeyEvent { keyEvent ->
-                                                    if (!enabled || (!isEnum && setting.type != KodiAddonSettings.TYPE_SLIDER && setting.type != KodiAddonSettings.TYPE_NUMBER)) {
+                                                    if (!enabled) {
+                                                        false
+                                                    } else if (isMulti && (keyEvent.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                                                            keyEvent.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ENTER)) {
+                                                        multiSetting = setting
+                                                        true
+                                                    } else if (!isEnum && setting.type != KodiAddonSettings.TYPE_SLIDER && setting.type != KodiAddonSettings.TYPE_NUMBER) {
                                                         false
                                                     } else {
                                                         val dir = when (keyEvent.nativeKeyEvent.keyCode) {
@@ -475,7 +680,11 @@ fun KodiEstuarySettingsList(
                                                     focusedIndex = index
                                                     when (setting.type) {
                                                         KodiAddonSettings.TYPE_BOOL -> onValue(setting.id, if (kodiSettingBool(current)) "false" else "true")
-                                                        KodiAddonSettings.TYPE_ENUM -> onValue(setting.id, kodiSettingCycleEnum(setting, current, 1))
+                                                        KodiAddonSettings.TYPE_ENUM -> if (setting.multiple) {
+                                                            multiSetting = setting
+                                                        } else {
+                                                            onValue(setting.id, kodiSettingCycleEnum(setting, current, 1))
+                                                        }
                                                         KodiAddonSettings.TYPE_SLIDER, KodiAddonSettings.TYPE_NUMBER -> onValue(setting.id, kodiSettingCycleNumber(setting, current, 1))
                                                         KodiAddonSettings.TYPE_STRING -> onEditText(setting)
                                                         KodiAddonSettings.TYPE_ACTION -> onAction(setting)
@@ -538,11 +747,15 @@ fun KodiEstuarySettingsList(
                                                                     scale = scale,
                                                                     focused = hasFocus,
                                                                     enabled = enabled,
-                                                                    onPrevious = {
-                                                                        onValue(setting.id, kodiSettingCycleEnum(setting, current, -1))
+                                                                    onPrevious = if (isMulti) {
+                                                                        { multiSetting = setting }
+                                                                    } else {
+                                                                        { onValue(setting.id, kodiSettingCycleEnum(setting, current, -1)) }
                                                                     },
-                                                                    onNext = {
-                                                                        onValue(setting.id, kodiSettingCycleEnum(setting, current, 1))
+                                                                    onNext = if (isMulti) {
+                                                                        { multiSetting = setting }
+                                                                    } else {
+                                                                        { onValue(setting.id, kodiSettingCycleEnum(setting, current, 1)) }
                                                                     },
                                                                 )
                                                             }
@@ -632,6 +845,29 @@ fun KodiEstuarySettingsList(
                     modifier = Modifier.offset(x = s(50), y = s(815)).width(s(1720)).height(s(70)),
                 )
             }
+        }
+    }
+    val activeMulti = multiSetting
+    if (activeMulti != null) {
+        val multiOptions = if (activeMulti.enumLabels.isNotEmpty()) activeMulti.enumLabels else activeMulti.enumValues
+        if (multiOptions.isNotEmpty()) {
+            val stored = values[activeMulti.id].orEmpty().split("|").toSet()
+            EstuaryMultiSelectDialog(
+                skin = skin,
+                fontFamily = fontFamily,
+                title = activeMulti.heading.ifBlank { activeMulti.label },
+                options = multiOptions,
+                values = activeMulti.enumValues.takeIf { it.size == multiOptions.size } ?: multiOptions,
+                selected = stored,
+                okText = okText,
+                cancelText = cancelText,
+                entriesText = entriesText,
+                onConfirm = { chosen ->
+                    onValue(activeMulti.id, chosen.joinToString("|"))
+                    multiSetting = null
+                },
+                onDismiss = { multiSetting = null },
+            )
         }
     }
 }

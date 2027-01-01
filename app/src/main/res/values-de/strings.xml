@@ -71,4 +71,5 @@
     <string name="kodi_estuary_defaults">Standardwerte</string>
     <string name="kodi_estuary_default">Standard</string>
     <string name="kodi_estuary_restart_required">(Neustart erforderlich)</string>
+    <string name="kodi_estuary_entries">Einträge</string>
 </resources>
