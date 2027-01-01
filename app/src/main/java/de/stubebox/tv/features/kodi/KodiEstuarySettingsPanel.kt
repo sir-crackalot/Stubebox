@@ -228,7 +228,7 @@ fun KodiEstuarySettingsList(
                     EstuaryTexture(skin.bitmap("textures/icons/settings.png"), Modifier.size(s(32)), skin.color("button_focus", 0xFF12A0C7L))
                     Text(
                         addon.name,
-                        style = estuaryStyle(32, FontWeight.Bold).copy(shadow = Shadow(skin.color("black", 0xFF000000L), androidx.compose.ui.unit.Offset.Zero, s(2).toPx())),
+                        style = estuaryStyle(32, FontWeight.Bold).copy(shadow = Shadow(skin.color("black", 0xFF000000L), androidx.compose.ui.unit.Offset.Zero, with(androidx.compose.ui.platform.LocalDensity.current) { s(2).toPx() })),
                         color = skin.color("white", 0xFFF0F0F0L),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

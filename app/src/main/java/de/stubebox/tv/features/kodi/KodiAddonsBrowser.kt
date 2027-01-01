@@ -235,9 +235,12 @@ fun KodiAddonsBrowser(entry: FocusRequester, modifier: Modifier = Modifier) {
     }
 
     val editing = editingSetting
+    val settingsLabels = remember(settingsEntries) {
+        kodiSettingDisambiguatedLabels(settingsEntries, stringResource(R.string.kodi_estuary_context_separator))
+    }
     if (editing != null) {
         TextInputDialog(
-            title = editing.label,
+            title = settingsLabels[editing.id] ?: editing.label,
             initial = settingsValues[editing.id].orEmpty(),
             onConfirm = { value ->
                 (screen as? AddonBrowserScreen.AddonSettings)?.let { s ->
@@ -472,7 +475,7 @@ fun KodiAddonsBrowser(entry: FocusRequester, modifier: Modifier = Modifier) {
                     status = status,
                 )
                 if (addon != null) {
-                    KodiAddonSettingsList(
+                    KodiEstuarySettingsList(
                         addon = addon,
                         entries = settingsEntries,
                         values = settingsValues,
@@ -483,6 +486,7 @@ fun KodiAddonsBrowser(entry: FocusRequester, modifier: Modifier = Modifier) {
                         onValue = { settingId, value -> persistSetting(addon, settingId, value) },
                         onAction = {},
                         onEditText = { setting -> editingSetting = setting },
+                        onBack = { goBack() },
                     )
                 }
             }
