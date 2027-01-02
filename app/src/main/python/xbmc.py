@@ -452,6 +452,19 @@ def executeJSONRPC(request):
 def executebuiltin(command, *args, **kwargs):
     text = str(command)
     addon_id = str(_state.CONFIG.get("current_addon_id") or "")
+
+    def _plugin_url(url):
+        clean = str(url or "").strip().strip(chr(34)).strip(chr(39))
+        if addon_id:
+            clean = clean.replace("plugin://$ID", "plugin://" + addon_id).replace("$ID", addon_id)
+            if not clean:
+                clean = "plugin://" + addon_id + "/"
+            elif clean.startswith("?"):
+                clean = "plugin://" + addon_id + "/" + clean
+            elif clean.startswith(addon_id + "?"):
+                clean = "plugin://" + clean
+        return clean
+
     builtins = _state.STATE.setdefault("builtins", [])
     builtins.append(text)
     if len(builtins) > 100:
@@ -478,17 +491,13 @@ def executebuiltin(command, *args, **kwargs):
         _state.STATE["viewmode"] = viewmode_match.group(1).strip()
     refresh_match = re.match(r"Container\.(Refresh|Update)(?:\(([^)]*)\))?", text, re.IGNORECASE)
     if refresh_match:
-        refresh_url = (refresh_match.group(2) or "").strip().strip(chr(34)).strip(chr(39))
-        if addon_id:
-            refresh_url = refresh_url.replace("$ID", addon_id)
+        refresh_url = _plugin_url(refresh_match.group(2) or "")
         _state.STATE["refresh"] = {"url": refresh_url}
         _state.log_line("Container.Refresh: " + refresh_url)
         return
     run_match = re.match(r"RunPlugin\(([^)]+)\)", text, re.IGNORECASE)
     if run_match:
-        run_url = run_match.group(1).strip().strip(chr(34)).strip(chr(39))
-        if addon_id:
-            run_url = run_url.replace("$ID", addon_id)
+        run_url = _plugin_url(run_match.group(1))
         _state.STATE["refresh"] = {"url": run_url}
         _state.log_line("RunPlugin: " + run_url)
         return

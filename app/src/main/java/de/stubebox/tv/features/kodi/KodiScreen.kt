@@ -226,12 +226,16 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
     }
 
     fun openItem(frame: KodiDirFrame, item: KodiDirItem) {
-        if (item.isFolder) {
-            runPlugin(frame.addon, item.url, queryOf(item.url), item.label)
-        } else if (item.url.startsWith("plugin://")) {
-            runPlugin(frame.addon, item.url, queryOf(item.url), item.label)
+        val raw = item.url.trim()
+        val url = when {
+            raw.startsWith("?") -> "plugin://" + frame.addon.id + "/" + raw
+            raw.isEmpty() && item.isFolder -> "plugin://" + frame.addon.id + "/"
+            else -> raw
+        }
+        if (item.isFolder || url.startsWith("plugin://")) {
+            runPlugin(frame.addon, url, queryOf(url), item.label)
         } else {
-            onPlayKodiUrl(KodiRunner.directTarget(item.url, item.label))
+            onPlayKodiUrl(KodiRunner.directTarget(url, item.label))
         }
     }
 
@@ -322,8 +326,11 @@ fun KodiPage(entry: FocusRequester, modifier: Modifier = Modifier, onPlayKodiUrl
                 offText = settingsOffText,
                 onValue = { settingId, value -> persistSetting(settingsTarget, settingId, value) },
                 onAction = { setting ->
-                    settingsAddon = null
-                    runPlugin(settingsTarget, setting.actionUrl, queryOf(setting.actionUrl), setting.label)
+                    val actionUrl = KodiAddonSettings.actionPluginUrl(setting.actionUrl, settingsTarget.id)
+                    if (actionUrl.isNotBlank()) {
+                        settingsAddon = null
+                        runPlugin(settingsTarget, actionUrl, queryOf(actionUrl), setting.label)
+                    }
                 },
                 onEditText = { setting -> editingSetting = setting },
                 onBack = { settingsAddon = null },

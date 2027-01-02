@@ -84,8 +84,15 @@ object KodiRunner {
         val root = KodiStore.rootDir(context)
         val tempDir = File(context.cacheDir, "kodi/temp").apply { mkdirs() }
         val userdataDir = File(root, "userdata").apply { mkdirs() }
-        val baseUrl = pluginUrl.substringBefore("?")
-        val effectiveQuery = query.ifBlank { pluginUrl.substringAfter("?", "").let { if (it.isEmpty()) "" else "?" + it } }
+        val fallbackBase = "plugin://" + addon.id + "/"
+        val normalizedPluginUrl = when {
+            pluginUrl.isBlank() -> fallbackBase
+            pluginUrl.startsWith("?") -> fallbackBase + pluginUrl.trimStart('?')
+            pluginUrl.startsWith("/") -> "plugin://" + addon.id + pluginUrl
+            else -> pluginUrl
+        }
+        val baseUrl = normalizedPluginUrl.substringBefore("?")
+        val effectiveQuery = query.ifBlank { normalizedPluginUrl.substringAfter("?", "").let { if (it.isEmpty()) "" else "?" + it } }
         val config = JSONObject()
         config.put("addons_dir", KodiStore.addonsDir(context).absolutePath)
         config.put("temp_dir", tempDir.absolutePath)

@@ -126,6 +126,29 @@ object KodiAddonSettings {
     private fun escapeAttr(text: String): String =
         escapeText(text).replace("\"", "&quot;")
 
+    /** Resolves a settings.xml action (<data>/action="") to a plugin URL for this addon. */
+    fun actionPluginUrl(raw: String, addonId: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        val builtin = Regex("""(?i)^(?:RunPlugin|Container\.(?:Refresh|Update))\((.*)\)$""")
+            .find(trimmed)?.groupValues?.get(1)?.trim()?.trim('"', '\'') ?: trimmed.trim('"', '\'')
+        val expanded = builtin.replace("plugin://$ID", "plugin://" + addonId)
+            .replace("$ID", addonId).trim()
+        val at = expanded.indexOf("plugin://")
+        val url = if (at >= 0) {
+            expanded.substring(at).substringBefore(')').trim().trim('"', '\'')
+        } else if (expanded.startsWith("?")) {
+            "plugin://" + addonId + "/" + expanded
+        } else if (expanded.isEmpty()) {
+            "plugin://" + addonId + "/"
+        } else if (expanded.startsWith(addonId + "?")) {
+            "plugin://" + expanded
+        } else {
+            expanded
+        }
+        return url
+    }
+
     private fun parseDocument(file: File): Element? = runCatching {
         DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
     }.getOrNull()
@@ -356,9 +379,11 @@ object KodiAddonSettings {
         val rawHelp = element.getAttribute("help").ifBlank { childText(element, "help").orEmpty() }
         val help = cleanLabel(resolveLabel(rawHelp, localize), "")
         val rawAction = element.getAttribute("action")
+            .ifBlank { childText(element, "data").orEmpty() }
+            .ifBlank { childText(element, "action").orEmpty() }
         val actionAt = rawAction.indexOf("plugin://")
         val actionUrl = if (actionAt >= 0) {
-            rawAction.substring(actionAt).trim().trimEnd('"', ')')
+            rawAction.substring(actionAt).substringBefore(')').trim().trimEnd('"', '\'')
         } else {
             rawAction.trim()
         }
