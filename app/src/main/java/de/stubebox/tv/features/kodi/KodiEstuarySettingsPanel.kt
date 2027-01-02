@@ -451,12 +451,37 @@ fun KodiEstuarySettingsList(
     val cancelText = stringResource(R.string.kodi_estuary_cancel)
     val entriesText = stringResource(R.string.kodi_estuary_entries)
     val defaultsText = stringResource(R.string.kodi_estuary_defaults)
-    val standardText = stringResource(R.string.kodi_estuary_default)
+    val levelNames = listOf(
+        stringResource(R.string.kodi_estuary_level_basic),
+        stringResource(R.string.kodi_estuary_default),
+        stringResource(R.string.kodi_estuary_level_advanced),
+        stringResource(R.string.kodi_estuary_level_expert),
+    )
     val restartText = stringResource(R.string.kodi_estuary_restart_required)
     val labels = remember(entries, separatorText) { kodiSettingDisambiguatedLabels(entries, separatorText) }
-    val categories = remember(entries) { entries.map { it.category }.distinct() }
+    val availableLevels = remember(entries) { (0..3).filter { lvl -> entries.any { it.level == lvl } } }
+    var settingsLevel by remember(addon.id) {
+        mutableStateOf(if (1 in availableLevels) 1 else (availableLevels.firstOrNull() ?: 1))
+    }
+    val levelText = levelNames[settingsLevel.coerceIn(0, 3)]
+    val allowed = remember(entries, settingsLevel) {
+        val shown = entries.filter { it.level <= settingsLevel }
+        val keepHeadings = HashSet<Int>()
+        var pendingHeading: Int? = null
+        for ((idx, entry) in shown.withIndex()) {
+            if (entry.type == KodiAddonSettings.TYPE_LSEP) {
+                pendingHeading = idx
+            } else if (entry.type != KodiAddonSettings.TYPE_INFO) {
+                pendingHeading?.let { keepHeadings.add(it) }
+                pendingHeading = null
+            }
+        }
+        shown.filterIndexed { idx, entry -> entry.type != KodiAddonSettings.TYPE_LSEP || idx in keepHeadings }
+    }
+    val categories = remember(allowed) { allowed.map { it.category }.distinct() }
     var selectedCategory by remember(addon.id) { mutableStateOf(categories.firstOrNull().orEmpty()) }
-    val visible = remember(entries, selectedCategory) { entries.filter { it.category == selectedCategory } }
+    val activeCategory = selectedCategory.takeIf { it in categories }.orEmpty().ifBlank { categories.firstOrNull().orEmpty() }
+    val visible = remember(allowed, activeCategory) { allowed.filter { it.category == activeCategory } }
     var focusedIndex by remember(addon.id, selectedCategory) { mutableStateOf(0) }
     var multiSetting by remember(addon.id) { mutableStateOf<KodiSettingEntry?>(null) }
 
@@ -554,7 +579,23 @@ fun KodiEstuarySettingsList(
                 }
 
                 // Standard / settings level button (Estuary XML: left 29, top 700, width 390, height 120).
-                Column(Modifier.offset(x = s(29), y = s(700)).width(s(390))) {
+                // Clicking cycles Basic / Standard / Advanced / Expert like Kodi's settings level selector.
+                val levelInteraction = remember { MutableInteractionSource() }
+                var levelFocused by remember { mutableStateOf(false) }
+                Column(
+                    Modifier.offset(x = s(29), y = s(700)).width(s(390))
+                        .clip(RoundedCornerShape(s(12)))
+                        .background(if (levelFocused) skin.color("button_focus", 0xFF12A0C7L).copy(alpha = 0.35f) else Color.Transparent)
+                        .clickable(interactionSource = levelInteraction, indication = null) {
+                            if (availableLevels.size > 1) {
+                                settingsLevel = availableLevels.firstOrNull { it > settingsLevel }
+                                    ?: availableLevels.first()
+                                selectedCategory = ""
+                                focusedIndex = 0
+                            }
+                        }
+                        .onFocusChanged { levelFocused = it.isFocused },
+                ) {
                     Row(
                         Modifier.fillMaxWidth().height(s(110)),
                         verticalAlignment = Alignment.CenterVertically,
@@ -562,9 +603,9 @@ fun KodiEstuarySettingsList(
                     ) {
                         EstuaryTexture(skin.bitmap("textures/icons/settings.png"), Modifier.size(s(40)), skin.color("button_focus", 0xFF12A0C7L))
                         Text(
-                            standardText,
+                            levelText,
                             style = estuaryStyle(25, FontWeight.Bold),
-                            color = skin.color("white", 0xFFF0F0F0L),
+                            color = if (levelFocused) skin.color("white", 0xFFF0F0F0L) else skin.color("grey", 0xFFA0A0A0L),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

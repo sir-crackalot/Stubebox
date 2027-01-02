@@ -33,6 +33,8 @@ data class KodiSettingEntry(
     val multiple: Boolean = false,
     /** <control><heading> title used by the list picker dialog. */
     val heading: String = "",
+    /** Kodi settings level: 0 Basic, 1 Standard, 2 Advanced, 3 Expert (4 Internal is hidden). */
+    val level: Int = 0,
 )
 
 /**
@@ -367,6 +369,8 @@ object KodiAddonSettings {
             childText(control, "multiselect")?.equals("true", true) == true ||
             childText(element, "multiselect")?.equals("true", true) == true
         val heading = cleanLabel(resolveLabel(childText(control, "heading").orEmpty(), localize), "")
+        val level = childText(element, "level")?.toIntOrNull()
+            ?: element.getAttribute("level").trim().toIntOrNull() ?: 0
         val baseType = rawType.ifBlank { metaType }
         val type = when {
             baseType == "lsep" -> TYPE_LSEP
@@ -399,6 +403,7 @@ object KodiAddonSettings {
             enabled = enabled,
             multiple = multiple,
             heading = heading,
+            level = level,
         )
     }
 

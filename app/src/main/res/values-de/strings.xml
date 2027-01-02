@@ -72,4 +72,7 @@
     <string name="kodi_estuary_default">Standard</string>
     <string name="kodi_estuary_restart_required">(Neustart erforderlich)</string>
     <string name="kodi_estuary_entries">Einträge</string>
+    <string name="kodi_estuary_level_basic">Basis</string>
+    <string name="kodi_estuary_level_advanced">Erweitert</string>
+    <string name="kodi_estuary_level_expert">Experte</string>
 </resources>

@@ -73,7 +73,10 @@
     <string name="kodi_estuary_ok">OK</string>
     <string name="kodi_estuary_cancel">Cancel</string>
     <string name="kodi_estuary_defaults">Default values</string>
-    <string name="kodi_estuary_default">Default</string>
+    <string name="kodi_estuary_default">Standard</string>
     <string name="kodi_estuary_restart_required">(Restart required)</string>
     <string name="kodi_estuary_entries">entries</string>
+    <string name="kodi_estuary_level_basic">Basic</string>
+    <string name="kodi_estuary_level_advanced">Advanced</string>
+    <string name="kodi_estuary_level_expert">Expert</string>
 </resources>
