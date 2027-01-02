@@ -132,8 +132,8 @@ object KodiAddonSettings {
         if (trimmed.isEmpty()) return ""
         val builtin = Regex("""(?i)^(?:RunPlugin|Container\.(?:Refresh|Update))\((.*)\)$""")
             .find(trimmed)?.groupValues?.get(1)?.trim()?.trim('"', '\'') ?: trimmed.trim('"', '\'')
-        val expanded = builtin.replace("plugin://$ID", "plugin://" + addonId)
-            .replace("$ID", addonId).trim()
+        val expanded = builtin.replace("plugin://\$ID", "plugin://" + addonId)
+            .replace("\$ID", addonId).trim()
         val at = expanded.indexOf("plugin://")
         val url = if (at >= 0) {
             expanded.substring(at).substringBefore(')').trim().trim('"', '\'')
